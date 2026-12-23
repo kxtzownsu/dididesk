@@ -1,7 +1,9 @@
 import type { Project } from "@opendesk/protocol";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
-import { projects } from "../database/schema.ts";
+import { machines, pairings, projects } from "../database/schema.ts";
+
+export const MAX_PROJECTS_PER_USER = 100;
 
 const project = { key: projects.key, name: projects.name, createdAt: projects.createdAt };
 
@@ -39,13 +41,18 @@ export async function saveProject(
   database: Database,
   entry: Project & { userId: string },
 ): Promise<Project | null> {
+  const { userId, key, name, createdAt } = entry;
   const [saved] = await database
     .insert(projects)
-    .values(entry)
+    .select(
+      sql`select ${key}, ${userId}, ${name}, ${createdAt}
+        where (select count(*) from ${projects} where ${projects.userId} = ${userId}) < ${MAX_PROJECTS_PER_USER}
+          or exists (select 1 from ${projects} where ${projects.key} = ${key})`,
+    )
     .onConflictDoUpdate({
       target: projects.key,
-      set: { name: entry.name },
-      setWhere: eq(projects.userId, entry.userId),
+      set: { name },
+      setWhere: eq(projects.userId, userId),
     })
     .returning(project);
   return saved ?? null;
@@ -55,6 +62,27 @@ export async function deleteProject(
   database: Database,
   userId: string,
   key: string,
-): Promise<void> {
-  await database.delete(projects).where(and(eq(projects.key, key), eq(projects.userId, userId)));
+): Promise<string[]> {
+  const machineIds: string[] = [];
+  while (await isProjectOf(database, userId, key)) {
+    machineIds.push(...(await deleteProjectMachines(database, key)));
+    await deleteEmptyProject(database, key);
+  }
+  return machineIds;
+}
+
+async function deleteProjectMachines(database: Database, key: string): Promise<string[]> {
+  const ofProject = eq(machines.projectKey, key);
+  const claimed = database.select({ id: machines.pairingId }).from(machines).where(ofProject);
+  await database.delete(pairings).where(inArray(pairings.id, claimed));
+  const deleted = await database.delete(machines).where(ofProject).returning({ id: machines.id });
+  return deleted.map(({ id }) => id);
+}
+
+async function deleteEmptyProject(database: Database, key: string): Promise<void> {
+  const remaining = database
+    .select({ id: machines.id })
+    .from(machines)
+    .where(eq(machines.projectKey, key));
+  await database.delete(projects).where(and(eq(projects.key, key), notExists(remaining)));
 }

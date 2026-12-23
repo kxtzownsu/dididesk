@@ -1,9 +1,11 @@
 import { accountSection } from "./sections/accounts.ts";
 import { admissionSection } from "./sections/admission.ts";
+import { attemptSection } from "./sections/attempts.ts";
 import { closedSignupSection } from "./sections/closed-signup.ts";
 import { configurationSection } from "./sections/configuration.ts";
 import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
+import { removalSection } from "./sections/removal.ts";
 import { signalingSection } from "./sections/signaling.ts";
 import {
   type ContractRunner,
@@ -48,6 +50,8 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       managementSection,
       admissionSection,
       signalingSection,
+      attemptSection,
+      removalSection,
     ]);
   });
   runner.describe("server contract with closed signup", () => {

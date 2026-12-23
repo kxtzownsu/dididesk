@@ -1,7 +1,9 @@
 import type { Device } from "@opendesk/protocol";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { devices } from "../database/schema.ts";
+
+export const MAX_DEVICES_PER_USER = 100;
 
 const device = { key: devices.key, label: devices.label, createdAt: devices.createdAt };
 
@@ -30,14 +32,18 @@ export async function isDeviceOf(
 export async function saveDevice(
   database: Database,
   entry: Device & { userId: string },
-): Promise<Device> {
+): Promise<Device | null> {
+  const { userId, key, label, createdAt } = entry;
   const [saved] = await database
     .insert(devices)
-    .values(entry)
-    .onConflictDoUpdate({ target: [devices.userId, devices.key], set: { label: entry.label } })
+    .select(
+      sql`select ${userId}, ${key}, ${label}, ${createdAt}
+        where (select count(*) from ${devices} where ${devices.userId} = ${userId}) < ${MAX_DEVICES_PER_USER}
+          or exists (select 1 from ${devices} where ${devices.userId} = ${userId} and ${devices.key} = ${key})`,
+    )
+    .onConflictDoUpdate({ target: [devices.userId, devices.key], set: { label } })
     .returning(device);
-  if (!saved) throw new Error("saving a device returned no row");
-  return saved;
+  return saved ?? null;
 }
 
 export async function deleteDevice(

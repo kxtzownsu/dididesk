@@ -6,6 +6,7 @@ import {
   parseMessage,
   type Route,
   type ServerErrorCode,
+  type ServerReady as ServerReadySchema,
   type SessionRequest as SessionRequestSchema,
 } from "@opendesk/protocol";
 import type * as v from "valibot";
@@ -14,9 +15,9 @@ import { describeError } from "../support/log.ts";
 import { CLOSE } from "./close-codes.ts";
 import { type Member, RoomMembers } from "./members.ts";
 import { send, sendError } from "./outbox.ts";
-import type { Peer, RoomConnection, ViewerPeer } from "./peers.ts";
+import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "./peers.ts";
 import { type LeaseServices, RelayLeases } from "./relay-leases.ts";
-import { findSession, withoutSession, withSession } from "./viewer-sessions.ts";
+import { concernsSession, findSession, withoutSession, withSession } from "./viewer-sessions.ts";
 
 const encoder = new TextEncoder();
 
@@ -24,8 +25,10 @@ export type RoomServices = LeaseServices & {
   routes: readonly Route[];
   routeTimeoutMs: number;
   limiter: RateLimiter;
+  machineIssuers: (machineId: string) => Promise<string[] | null>;
   machineSeen: (machineId: string, at: number) => Promise<void>;
 };
+type ServerReady = v.InferOutput<typeof ServerReadySchema>;
 type SessionRequest = v.InferOutput<typeof SessionRequestSchema>;
 
 export class SignalingRoom {
@@ -40,19 +43,27 @@ export class SignalingRoom {
   }
 
   async join(connection: RoomConnection): Promise<void> {
-    const { peer } = connection;
-    if (peer.role === "host") this.#replaceHosts(peer.id);
-    send(connection, {
-      type: "server.ready",
-      role: peer.role,
-      machineId: peer.machineId,
-      hostOnline: peer.role === "host" || this.hostOnline(),
-      routes: [...this.#services.routes],
-      routeTimeoutMs: this.#services.routeTimeoutMs,
-    });
-    if (peer.role === "host") {
-      this.#announceHost(true);
-      await this.#recordSeen(peer.machineId);
+    const { id, role, machineId } = connection.peer;
+    if (role === "host") this.#replaceHosts(id);
+    let issuers: string[] | null;
+    try {
+      issuers = await this.#services.machineIssuers(machineId);
+    } catch (error) {
+      const message = "reading the machine's issuers failed";
+      this.#services.log({ level: "error", message, machineId, error: describeError(error) });
+      connection.close(CLOSE.failed.code, CLOSE.failed.reason);
+      return;
+    }
+    const joined = this.#members.find(id);
+    if (!joined) return;
+    const { peer } = joined;
+    if (!issuers || (peer.role === "viewer" && !issuers.includes(peer.issuer))) {
+      joined.close(CLOSE.removed.code, CLOSE.removed.reason);
+    } else if (peer.role === "host") {
+      await this.#admitHost({ connection: joined, peer }, issuers);
+    } else {
+      joined.savePeer({ ...peer, ready: true });
+      this.#sendReady(joined, { hostOnline: this.hostOnline() });
     }
   }
 
@@ -61,7 +72,7 @@ export class SignalingRoom {
     data: string | ArrayBuffer | Uint8Array,
   ): Promise<void> {
     const { peer } = connection;
-    if (!this.#members.has(peer.id)) return;
+    if (!this.#members.find(peer.id)?.peer.ready) return;
     if (typeof data !== "string") {
       connection.close(CLOSE.unsupportedData.code, CLOSE.unsupportedData.reason);
     } else if (data === "ping") {
@@ -93,7 +104,39 @@ export class SignalingRoom {
   }
 
   async disconnectIssuer(issuer: string): Promise<void> {
+    for (const { connection, peer } of this.#members.hosts()) {
+      if (peer.ready) {
+        send(connection, { type: "server.revoked", issuer });
+      } else {
+        const revokedBeforeReady = [...peer.revokedBeforeReady, issuer];
+        connection.savePeer({ ...peer, revokedBeforeReady });
+      }
+    }
     await this.#disconnect((peer) => peer.role === "viewer" && peer.issuer === issuer);
+  }
+
+  async #admitHost(
+    { connection, peer }: Member<HostPeer>,
+    admitted: readonly string[],
+  ): Promise<void> {
+    connection.savePeer({ ...peer, ready: true, revokedBeforeReady: [] });
+    const issuers = admitted.filter((issuer) => !peer.revokedBeforeReady.includes(issuer));
+    this.#sendReady(connection, { hostOnline: true, issuers });
+    this.#announceHost(true);
+    await this.#recordSeen(peer.machineId);
+  }
+
+  #sendReady(connection: RoomConnection, state: Pick<ServerReady, "hostOnline" | "issuers">): void {
+    const { role, machineId } = connection.peer;
+    const { routes, routeTimeoutMs } = this.#services;
+    send(connection, {
+      type: "server.ready",
+      role,
+      machineId,
+      routes: [...routes],
+      routeTimeoutMs,
+      ...state,
+    });
   }
 
   async #disconnect(matches: (peer: Peer) => boolean): Promise<void> {
@@ -129,7 +172,8 @@ export class SignalingRoom {
       return;
     }
     const viewer = this.#members.viewerOf(message.sessionId);
-    if (!viewer) return;
+    const session = viewer && findSession(viewer.peer, message.sessionId);
+    if (!session || !concernsSession(session, message)) return;
     send(viewer.connection, message);
     if (message.type === "session.end" || message.type === "session.reject") {
       await this.#endSession(viewer, message.sessionId);
@@ -142,7 +186,9 @@ export class SignalingRoom {
       sendError(viewer.connection, "bad-message");
     } else if (message.type === "session.request") {
       await this.#openSession(viewer, message);
-    } else if (findSession(viewer.peer, message.sessionId)) {
+    } else {
+      const session = findSession(viewer.peer, message.sessionId);
+      if (!session || !concernsSession(session, message)) return;
       const host = this.#members.liveHost();
       if (host) send(host.connection, message);
       if (message.type === "session.end") await this.#endSession(viewer, message.sessionId);
@@ -222,8 +268,8 @@ export class SignalingRoom {
   }
 
   #announceHost(hostOnline: boolean): void {
-    for (const { connection } of this.#members.viewers()) {
-      send(connection, { type: "server.presence", hostOnline });
+    for (const { connection, peer } of this.#members.viewers()) {
+      if (peer.ready) send(connection, { type: "server.presence", hostOnline });
     }
   }
 

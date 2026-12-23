@@ -43,6 +43,8 @@ async function admitHost(
     role: "host",
     id: randomId(),
     machineId: machine.id,
+    ready: false,
+    revokedBeforeReady: [],
     pingedAt: now.getTime(),
   };
 }
@@ -62,6 +64,7 @@ async function admitViewer(
     role: "viewer",
     id: randomId(),
     machineId: machine.id,
+    ready: false,
     issuer,
     userHash: await sha256(user),
     sessions: [],

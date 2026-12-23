@@ -5,31 +5,9 @@ import { Machine, type SignalingMessage } from "@opendesk/protocol";
 import * as v from "valibot";
 import { expectBody } from "../support/client.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "../support/messages.ts";
-import { createDeviceUser, grantFor, type Host, type Issuer, pairHost } from "../support/people.ts";
-import {
-  type ContractServer,
-  COTURN_SECRET,
-  COTURN_URLS,
-  type Section,
-} from "../support/server.ts";
-import { openSocket } from "../support/socket.ts";
-
-async function openHost(server: ContractServer, host: Host) {
-  return openSocket(server, host.machineId, "host", await host.token());
-}
-
-async function openViewer(server: ContractServer, host: Host, issuer: Issuer) {
-  const grant = await grantFor(issuer.key, host.machineId);
-  return { grant, ...(await openSocket(server, host.machineId, "viewer", grant)) };
-}
-
-async function openRoom(server: ContractServer) {
-  const issuer = await createDeviceUser(server);
-  const machine = await pairHost(server, issuer);
-  const host = await openHost(server, machine);
-  const viewer = await openViewer(server, machine, issuer);
-  return { issuer, machine, host: host.socket, viewer: viewer.socket, grant: viewer.grant };
-}
+import { createDeviceUser, type Issuer, pairHost } from "../support/people.ts";
+import { openHost, openRoom, openViewer } from "../support/rooms.ts";
+import { COTURN_SECRET, COTURN_URLS, type Section } from "../support/server.ts";
 
 async function readMachine({ client }: Issuer): Promise<Machine | undefined> {
   return expectBody(await client.get("/api/machines"), 200, v.array(Machine))[0];
@@ -52,6 +30,7 @@ export const signalingSection: Section = ({ describe, test }, server) => {
 
       const { socket: host, ready: hostReady } = await openHost(server(), machine);
       assert.equal(hostReady.role, "host");
+      assert.deepEqual(hostReady.issuers, [issuer.key.publicKey]);
       assert.equal((await viewer.next("server.presence")).hostOnline, true);
       const online = await readMachine(issuer);
       assert.equal(online?.online, true);
@@ -112,7 +91,7 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       const fromViewer: SignalingMessage[] = [
         sessionAnswer(sessionId),
         { ...candidate, candidate: local },
-        { type: "session.end", sessionId, code: "viewer-left" },
+        { type: "session.end", sessionId, attempt: 1, code: "viewer-left" },
       ];
       for (const message of fromHost) {
         host.send(message);
@@ -178,7 +157,7 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       await host.next("session.request");
 
       other.send(sessionAnswer(sessionId));
-      other.send({ type: "session.end", sessionId, code: "viewer-left" });
+      other.send({ type: "session.end", sessionId, attempt: 1, code: "viewer-left" });
       other.send(sessionRequest(otherGrant, "direct", { sessionId, attempt: 2 }));
       assert.equal((await other.next("server.error")).code, "bad-message");
       await host.expectNothingPending();
@@ -196,15 +175,6 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       assert.equal((await viewer.next("server.presence")).hostOnline, true);
       await viewer.expectNothingPending();
       await newer.expectNothingPending();
-    });
-
-    test("disconnects a removed device and a removed machine", async () => {
-      const { issuer, machine, host, viewer } = await openRoom(server());
-      await issuer.client.delete(`/api/devices/${issuer.key.publicKey}`);
-      assert.equal(await viewer.closeCode(), 4001);
-      await host.expectNothingPending();
-      await issuer.client.delete(`/api/machines/${machine.machineId}`);
-      assert.equal(await host.closeCode(), 4001);
     });
   });
 };

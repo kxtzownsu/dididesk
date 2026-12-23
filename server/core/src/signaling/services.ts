@@ -2,6 +2,7 @@ import type { Configuration } from "../configuration.ts";
 import type { Database } from "../database/database.ts";
 import { createIceProviders } from "../ice/providers.ts";
 import type { RateLimiter } from "../limits/limiter.ts";
+import { listMachineIssuers } from "../store/issuers.ts";
 import { recordMachineSeen } from "../store/machines.ts";
 import { createStoredRelayUsage } from "../store/relay-usage.ts";
 import type { Clock } from "../support/clock.ts";
@@ -30,6 +31,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
       relayMinutesPerMonth === null
         ? null
         : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
+    machineIssuers: (machineId) => listMachineIssuers(database, machineId),
     machineSeen: (machineId, at) => recordMachineSeen(database, machineId, at),
   };
 }

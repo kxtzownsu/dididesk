@@ -20,8 +20,8 @@ export class RoomMembers {
     return [...this.#connections()];
   }
 
-  has(peerId: string): boolean {
-    return this.all().some(({ peer }) => peer.id === peerId);
+  find(peerId: string): RoomConnection | undefined {
+    return this.all().find(({ peer }) => peer.id === peerId);
   }
 
   hosts(): Member<HostPeer>[] {
@@ -41,7 +41,7 @@ export class RoomMembers {
   liveHost(): Member<HostPeer> | undefined {
     const oldest = this.#clock.now().getTime() - HOST_SILENCE_LIMIT_MS;
     let live: Member<HostPeer> | undefined;
-    for (const host of this.hosts()) {
+    for (const host of this.hosts().filter(({ peer }) => peer.ready)) {
       const pongAt = host.connection.automaticPongAt?.() ?? 0;
       if (Math.max(host.peer.pingedAt, pongAt) >= oldest) live = host;
       else host.connection.close(CLOSE.unresponsive.code, CLOSE.unresponsive.reason);

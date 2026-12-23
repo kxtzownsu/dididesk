@@ -28,17 +28,6 @@ export function listMachines(database: Database, actor: Actor): Promise<MachineR
   );
 }
 
-export async function listProjectMachineIds(
-  database: Database,
-  projectKey: string,
-): Promise<string[]> {
-  const records = await database
-    .select({ id: machines.id })
-    .from(machines)
-    .where(eq(machines.projectKey, projectKey));
-  return records.map((record) => record.id);
-}
-
 export async function claimMachine(
   database: Database,
   claim: { pairingId: string; actor: Actor; request: ClaimPairingRequest; now: number },

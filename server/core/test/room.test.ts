@@ -4,7 +4,13 @@ import type { Route } from "@opendesk/protocol";
 import type { IceProvider } from "../src/ice/provider.ts";
 import type { RelayUsage } from "../src/ice/usage.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "./contract/support/messages.ts";
-import { createFakeRoom, createRelayProvider, type FakeSocket } from "./support/fake-room.ts";
+import {
+  createFakeRoom,
+  createRelayProvider,
+  type FakeSocket,
+  ISSUER,
+  OTHER_ISSUER,
+} from "./support/fake-room.ts";
 
 const GRANT = "header.payload.signature";
 const failing: IceProvider = { issue: () => Promise.reject(new Error("provider is down")) };
@@ -106,9 +112,9 @@ describe("relay credentials", () => {
 
   test("are revoked when either side ends or rejects the session", async () => {
     for (const [sender, message] of [
-      ["viewer", { type: "session.end", code }],
-      ["host", { type: "session.end", code: "host-stopped" }],
-      ["host", { type: "session.reject", code: "busy" }],
+      ["viewer", { type: "session.end", attempt: 1, code }],
+      ["host", { type: "session.end", attempt: 1, code: "host-stopped" }],
+      ["host", { type: "session.reject", attempt: 1, code: "busy" }],
     ] as const) {
       const { provider, revoked } = createRelayProvider();
       const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
@@ -170,10 +176,91 @@ describe("relay credentials", () => {
     const started = await startSession({ iceProviders: { cloudflare: stubborn } }, "cloudflare");
     const { sessionId, host, logs } = started;
     host.take();
-    await started.deliver(started.viewer, { type: "session.end", sessionId, code });
+    await started.deliver(started.viewer, { type: "session.end", sessionId, attempt: 1, code });
     expect(types(host)).toEqual(["session.end"]);
     expect(logs[0]?.message).toBe("revoking relay credentials failed");
   });
+});
+
+describe("late endings", () => {
+  test("keep the credentials of the newer attempt", async () => {
+    const { provider, revoked } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { host, viewer, sessionId, deliver } = started;
+    await deliver(viewer, sessionRequest(GRANT, "cloudflare", { sessionId, attempt: 2 }));
+    expect(revoked).toEqual(["user-1"]);
+    const late = { type: "session.end", sessionId, attempt: 1 };
+    await deliver(host, { ...late, code: "route-failed" });
+    await deliver(host, { ...late, type: "session.reject", code: "busy" });
+    await deliver(viewer, { ...late, code: "route-failed" });
+    expect(revoked).toEqual(["user-1"]);
+    await deliver(host, { ...late, code: "access-removed" });
+    expect(revoked).toEqual(["user-1", "user-2"]);
+  });
+});
+
+function gatedIssuers() {
+  const gate = Promise.withResolvers<string[] | null>();
+  return { gate, machineIssuers: () => gate.promise };
+}
+
+describe("joining", () => {
+  test("drops a key that is revoked after the list was read", async () => {
+    const { gate, machineIssuers } = gatedIssuers();
+    const room = createFakeRoom({ machineIssuers });
+    const { socket: host, joined } = room.joinHost();
+    await room.freshRoom().disconnectIssuer(ISSUER);
+    expect(host.received).toEqual([]);
+    gate.resolve([ISSUER, OTHER_ISSUER]);
+    await joined;
+    expect(host.take()).toEqual([
+      expect.objectContaining({ type: "server.ready", issuers: [OTHER_ISSUER] }) as never,
+    ]);
+    await room.freshRoom().disconnectIssuer(OTHER_ISSUER);
+    expect(host.take()).toEqual([{ type: "server.revoked", issuer: OTHER_ISSUER }]);
+  });
+
+  test("keeps a host out of use until its list was sent", async () => {
+    const { gate, machineIssuers } = gatedIssuers();
+    const room = createFakeRoom({ machineIssuers });
+    const { socket: host, joined } = room.joinHost();
+    expect(room.freshRoom().hostOnline()).toBe(false);
+    await room.deliver(host, "{}");
+    expect(host.received).toEqual([]);
+    gate.resolve([]);
+    await joined;
+    expect(room.freshRoom().hostOnline()).toBe(true);
+  });
+
+  test("turns away a viewer whose key is missing and a host whose machine is gone", async () => {
+    const unknown = createFakeRoom({ machineIssuers: () => Promise.resolve([OTHER_ISSUER]) });
+    const viewer = await unknown.connectViewer();
+    const gone = createFakeRoom({ machineIssuers: () => Promise.resolve(null) });
+    const host = await gone.connectHost();
+    for (const socket of [viewer, host]) {
+      expect(socket.closeCode).toBe(4001);
+      expect(socket.received).toEqual([]);
+    }
+  });
+
+  test("never reports a removal when the database fails", async () => {
+    const room = createFakeRoom({
+      machineIssuers: () => Promise.reject(new Error("no database")),
+    });
+    const host = await room.connectHost();
+    expect(host.closeCode).toBe(1011);
+    expect(host.received).toEqual([]);
+    expect(room.logs).toHaveLength(1);
+  });
+});
+
+test("a host hears about a removed key before the viewer is closed", async () => {
+  const room = createFakeRoom();
+  await room.connectHost();
+  await room.connectViewer();
+  room.journal.length = 0;
+  await room.freshRoom().disconnectIssuer(ISSUER);
+  expect(room.journal).toEqual(["host server.revoked", "viewer 4001"]);
 });
 
 describe("removed connections", () => {
@@ -220,7 +307,7 @@ describe("relay usage", () => {
     for (const route of ["coturn", "direct"] as const) {
       const { clock, deliver, viewer, sessionId } = await startSession(changes, route);
       clock.advance(90_000);
-      await deliver(viewer, { type: "session.end", sessionId, code: "viewer-left" });
+      await deliver(viewer, { type: "session.end", sessionId, attempt: 1, code: "viewer-left" });
     }
     expect(recorded).toEqual([90]);
   });
