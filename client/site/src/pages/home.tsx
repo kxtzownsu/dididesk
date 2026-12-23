@@ -21,7 +21,7 @@ export function Home({ site }: { site: SiteConfig }) {
           <Island name="routes" id="route-demo" />
           <SelfHost site={site} />
           <Embed site={site} />
-          <Platforms />
+          <Platforms site={site} />
         </div>
       </main>
       <SiteFooter site={site} />
