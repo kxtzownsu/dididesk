@@ -98,7 +98,13 @@
   },
   "overrides": [
     {
-      "files": ["client/react/**", "client/dashboard/**", "examples/**"],
+      "files": [
+        "client/react/**",
+        "client/dashboard/**",
+        "client/ui/**",
+        "client/site/**",
+        "examples/**"
+      ],
       "plugins": ["react", "jsx-a11y"],
       "rules": {
         "react/button-has-type": "error",

@@ -18,12 +18,16 @@ type State struct {
 	PairingCode  string
 	RecoveryCode string
 	Problem      string
+
+	CanStartAtLogin bool
+	StartAtLogin    bool
 }
 
 type Actions struct {
 	Pair                func()
 	Disconnect          func()
 	DismissRecoveryCode func()
+	SetStartAtLogin     func(enabled bool)
 	Quit                func()
 }
 

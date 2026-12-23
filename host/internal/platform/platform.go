@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"github.com/coinbaselarper/opendesk/host/internal/autostart"
 	"github.com/coinbaselarper/opendesk/host/internal/cursor"
 	"github.com/coinbaselarper/opendesk/host/internal/input"
 	"github.com/coinbaselarper/opendesk/host/internal/keystore"
@@ -16,4 +17,5 @@ type Platform interface {
 	Injector() (input.Injector, error)
 	Keystore() (keystore.Store, error)
 	Tray() (tray.Tray, error)
+	Autostart() (autostart.Setting, error)
 }

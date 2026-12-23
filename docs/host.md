@@ -27,6 +27,11 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Wheel` takes DOM pixels. Positive `dy` scrolls down and positive `dx` scrolls right.
 - `Close` releases every held key and button.
 
+## Start at login
+
+- `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The menu then leaves the option out.
+- The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the menu changes it.
+
 ## Key storage
 
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing.

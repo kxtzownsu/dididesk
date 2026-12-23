@@ -3,6 +3,7 @@ package platform
 import (
 	"errors"
 
+	"github.com/coinbaselarper/opendesk/host/internal/autostart"
 	"github.com/coinbaselarper/opendesk/host/internal/cursor"
 	"github.com/coinbaselarper/opendesk/host/internal/input"
 	"github.com/coinbaselarper/opendesk/host/internal/keystore"
@@ -27,3 +28,5 @@ func (native) Injector() (input.Injector, error) { return nil, errors.ErrUnsuppo
 func (native) Keystore() (keystore.Store, error) { return nil, errors.ErrUnsupported }
 
 func (native) Tray() (tray.Tray, error) { return nil, errors.ErrUnsupported }
+
+func (native) Autostart() (autostart.Setting, error) { return nil, errors.ErrUnsupported }
