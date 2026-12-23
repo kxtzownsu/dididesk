@@ -121,7 +121,7 @@ This runs formatting, lint, the no-comments rule, type checks, TypeScript and Go
 
 ```sh
 bun run --filter @dididesk/client test:browser
-bun run --filter @dididesk/e2e e2e
+bun run e2e
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup details.

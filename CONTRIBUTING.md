@@ -22,7 +22,7 @@ Tests that need Google Chrome are separate:
 
 ```sh
 bun run --filter @dididesk/client test:browser
-bun run --filter @dididesk/e2e e2e
+bun run e2e
 ```
 
 To work on the dashboard against a local Worker, copy `server/worker/.dev.vars.example` to `server/worker/.dev.vars` and fill it in, with `PUBLIC_ORIGIN` set to Vite's address, `http://localhost:5173`, because the server refuses sign-ins from any other origin. Build the dashboard once, since the Worker won't start without it, then run the last two commands side by side:
