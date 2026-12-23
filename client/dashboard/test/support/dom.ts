@@ -13,3 +13,6 @@ for (const name of Object.getOwnPropertyNames(window)) {
 }
 Object.defineProperty(globalThis, "window", { value: window, configurable: true, writable: true });
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+for (const name of ["showPopover", "hidePopover"]) {
+  Object.defineProperty(window.HTMLElement.prototype, name, { value: () => undefined });
+}

@@ -88,16 +88,6 @@
   white-space: nowrap;
 }
 
-.sidebar-machines h2 {
-  padding: 0 10px 6px;
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
-.sidebar-machines .ui-status {
-  font-size: 12px;
-}
-
 .account-card {
   display: flex;
   align-items: center;

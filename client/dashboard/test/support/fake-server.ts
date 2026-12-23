@@ -12,16 +12,17 @@ export function refusal(status: number, code: string, message = code): Response 
   return json({ error: { code, message } }, status);
 }
 
+globalThis.fetch = ((input: string | URL, init: RequestInit = {}) => {
+  const path = new URL(input, "https://desk.example.com").pathname;
+  const method = init.method ?? "GET";
+  const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+  calls.push({ method, path, body });
+  const handler = handlers.get(`${method} ${path}`);
+  return Promise.resolve(handler ? handler(body) : refusal(404, "not-found"));
+}) as typeof fetch;
+
 export function serve(routes: Record<string, Handler>): Call[] {
   calls.length = 0;
   handlers = new Map(Object.entries(routes));
-  globalThis.fetch = ((input: string | URL, init: RequestInit = {}) => {
-    const path = new URL(input, "https://desk.example.com").pathname;
-    const method = init.method ?? "GET";
-    const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push({ method, path, body });
-    const handler = handlers.get(`${method} ${path}`);
-    return Promise.resolve(handler ? handler(body) : refusal(404, "not-found"));
-  }) as typeof fetch;
   return calls;
 }

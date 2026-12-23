@@ -1,8 +1,9 @@
 import type { Machine } from "@opendesk/protocol";
-import { Button, Dialog, Field, Input } from "@opendesk/ui";
+import { Button, CopyButton, Dialog, Field, Input } from "@opendesk/ui";
 import { type SyntheticEvent, useId } from "react";
 import { endSessions, removeMachine, renameMachine } from "../../api/machines.ts";
 import { ErrorNotice } from "../../components/notice.tsx";
+import { PLATFORM_NAMES } from "../../lib/format.ts";
 import { formText } from "../../lib/form-text.ts";
 import { useTask } from "../../lib/use-task.ts";
 import { forgetMachine } from "../../sdk.ts";
@@ -85,6 +86,38 @@ export function RemoveDialog({
       }
     >
       {task.error ? <ErrorNotice message={task.error} /> : null}
+    </Dialog>
+  );
+}
+
+function CopiedFact({ term, value }: { term: string; value: string }) {
+  return (
+    <div>
+      <dt>{term}</dt>
+      <dd>
+        <code title={value}>{value}</code>
+        <CopyButton value={value} label={`Copy ${term.toLowerCase()}`} variant="ghost" iconOnly />
+      </dd>
+    </div>
+  );
+}
+
+export function DetailsDialog({ machine, onClose }: Pick<DialogProps, "machine" | "onClose">) {
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={machine.name}
+      actions={<Button onClick={onClose}>Done</Button>}
+    >
+      <dl className="facts">
+        <div>
+          <dt>System</dt>
+          <dd>{PLATFORM_NAMES[machine.platform]}</dd>
+        </div>
+        <CopiedFact term="Machine ID" value={machine.id} />
+        <CopiedFact term="Host key" value={machine.hostKey} />
+      </dl>
     </Dialog>
   );
 }

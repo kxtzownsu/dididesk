@@ -41,8 +41,8 @@ describe("last seen", () => {
 
 describe("routing", () => {
   test("maps paths to screens", () => {
-    expect(matchPage("/")).toEqual({ name: "machines", machineId: null });
-    expect(matchPage("/machines/abc")).toEqual({ name: "machines", machineId: "abc" });
+    expect(matchPage("/")).toEqual({ name: "machines" });
+    expect(matchPage("/machines/abc")).toEqual({ name: "not-found" });
     expect(matchPage("/pair")).toEqual({ name: "pair" });
     expect(matchPage("/connect/abc")).toEqual({ name: "viewer", machineId: "abc" });
     expect(matchPage("/authorize/abc")).toEqual({ name: "authorize", machineId: "abc" });
