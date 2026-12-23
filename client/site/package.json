@@ -6,9 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "bun scripts/build.ts",
+    "art": "bun scripts/render-art.ts && bun scripts/render-og.ts",
     "typecheck": "tsc -p .",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test"
   },
   "dependencies": {
     "@opendesk/ui": "workspace:*",

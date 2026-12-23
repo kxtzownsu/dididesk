@@ -1,0 +1,35 @@
+.code-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-block .code {
+  flex: 1;
+}
+
+.code {
+  padding: 0;
+}
+
+.code pre {
+  overflow-x: auto;
+  padding: 16px 18px;
+  border-radius: inherit;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.code-keyword {
+  color: var(--accent-300);
+}
+
+.code-string {
+  color: var(--accent-100);
+}
+
+.code-name,
+.code-key {
+  color: var(--ink);
+}

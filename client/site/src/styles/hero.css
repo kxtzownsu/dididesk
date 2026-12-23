@@ -1,0 +1,95 @@
+.hero {
+  --window-width: min(100vw - 32px, 460px);
+  --window-height: 600px;
+  --desk-above: 120px;
+  --desk-below: 210px;
+}
+
+.hero-words {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  padding-top: clamp(40px, 7vh, 76px);
+  text-align: center;
+}
+
+.hero h1 {
+  font-family: var(--font-pixel);
+  font-size: min(10.9vw, 88px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+
+.hero h1 span {
+  display: inline-block;
+}
+
+.hero-words p {
+  max-width: 58ch;
+  margin-top: 22px;
+  color: var(--ink-2);
+  font-size: clamp(16px, 1.3vw, 18px);
+  text-wrap: balance;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.hero-stage {
+  position: relative;
+  height: calc(var(--window-height) + var(--desk-below));
+  margin-top: 76px;
+}
+
+.hero-desk {
+  position: absolute;
+  inset: calc(var(--desk-above) * -1) 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-desk img {
+  position: absolute;
+  left: 50%;
+  max-width: none;
+  transform: translateX(-50%);
+}
+
+.hero-viewer {
+  position: relative;
+  width: var(--window-width);
+  height: var(--window-height);
+  margin-inline: auto;
+}
+
+@media (min-width: 730px) {
+  .hero {
+    --window-width: 690px;
+    --window-height: 621px;
+    --desk-above: 132px;
+    --desk-below: 237px;
+  }
+}
+
+@media (min-width: 900px) {
+  .hero {
+    --window-width: 840px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero {
+    --window-width: 1119px;
+  }
+
+  .hero h1 {
+    font-size: min(5.6vw, 84px);
+  }
+}
