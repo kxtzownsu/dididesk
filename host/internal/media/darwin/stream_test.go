@@ -45,13 +45,15 @@ func TestKeyframeRequestWorksOnAStillScreen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source, recorded := startStillScreen(t, workingEncoder)
 		defer mustClose(t, source)
-		time.Sleep(time.Second)
-		if recorded.count() != 1 {
-			t.Fatalf("a still screen produced %d frames", recorded.count())
+		time.Sleep(5 * time.Second)
+		before := recorded.count()
+		time.Sleep(5 * time.Second)
+		if recorded.count() != before {
+			t.Fatalf("a settled screen produced %d more frames", recorded.count()-before)
 		}
 		source.RequestKeyframe()
-		time.Sleep(time.Second)
-		frames := recorded.since(1)
+		time.Sleep(50 * time.Millisecond)
+		frames := recorded.since(before)
 		if len(frames) != 1 || !frames[0].Keyframe {
 			t.Fatalf("a keyframe request produced %d frames", len(frames))
 		}
@@ -124,7 +126,7 @@ func TestPictureDroppedByTheEncoderIsSentAgain(t *testing.T) {
 			return accessUnit{data: []byte{1}, keyframe: true}, nil
 		}}
 		source, recorded := startStillScreen(t, func(encoderSettings) (videoEncoder, error) { return encoder, nil })
-		time.Sleep(time.Second)
+		time.Sleep(4 * 2 * frameInterval(hd.FPS))
 		mustClose(t, source)
 		if recorded.count() != 1 || len(encoder.forced) != 4 {
 			t.Fatalf("delivered %d frames in %d tries", recorded.count(), len(encoder.forced))
@@ -142,7 +144,7 @@ func TestBrokenEncoderIsReplaced(t *testing.T) {
 			}
 			return fakeEncoder{}, nil
 		})
-		time.Sleep(time.Second)
+		time.Sleep(retryDelay + 50*time.Millisecond)
 		mustClose(t, source)
 		if frames := recorded.since(0); created != 2 || len(frames) != 1 || !frames[0].Keyframe {
 			t.Fatalf("created %d encoders and delivered %d frames", created, len(frames))

@@ -9,17 +9,17 @@ import "C"
 
 import "github.com/lucideproxy/opendesk/host/internal/media"
 
-func nativeSettings(size media.Size, config media.Config) C.od_capture_settings {
+func nativeSettings(size media.Size, fps int, hideCursor bool) C.od_capture_settings {
 	return C.od_capture_settings{
 		width:       C.int(size.Width),
 		height:      C.int(size.Height),
-		fps:         C.int(config.FPS),
-		hide_cursor: C.bool(config.HideCursor),
+		fps:         C.int(fps),
+		hide_cursor: C.bool(hideCursor),
 	}
 }
 
 func appliedConfiguration(size media.Size, config media.Config) media.Config {
-	applied := C.od_configuration_round_trip(nativeSettings(size, config))
+	applied := C.od_configuration_round_trip(nativeSettings(size, config.FPS, config.HideCursor))
 	return media.Config{
 		MaxSize:    media.Size{Width: int(applied.width), Height: int(applied.height)},
 		FPS:        int(applied.fps),

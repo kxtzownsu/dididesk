@@ -14,7 +14,7 @@ import (
 
 var errAlreadyStarted = errors.New("video source is already started")
 
-type feedOpener func(ctx context.Context, config media.Config) (feed, error)
+type feedOpener func(ctx context.Context, config media.Config, wanted demand) (feed, error)
 
 type source struct {
 	open       feedOpener
@@ -22,15 +22,11 @@ type source struct {
 	failures   chan error
 
 	lifecycle sync.Mutex
-	running   *run
+	finished  chan struct{}
 
-	controlsMutex sync.Mutex
-	controls      *controls
-}
-
-type run struct {
+	current  sync.Mutex
 	cancel   context.CancelFunc
-	finished chan struct{}
+	controls *controls
 }
 
 func newSource(open feedOpener, newEncoder encoderFactory) *source {
@@ -40,7 +36,7 @@ func newSource(open feedOpener, newEncoder encoderFactory) *source {
 func (s *source) Start(ctx context.Context, config media.Config, deliver func(media.Frame)) error {
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
-	if s.running != nil {
+	if s.finished != nil {
 		return errAlreadyStarted
 	}
 	if config.FPS <= 0 || config.BitrateKbps <= 0 {
@@ -49,37 +45,50 @@ func (s *source) Start(ctx context.Context, config media.Config, deliver func(me
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	feed, err := s.open(ctx, config)
+	ctx, cancel := context.WithCancel(ctx)
+	s.use(cancel, nil)
+	stream, err := s.prepare(ctx, config, deliver)
 	if err != nil {
+		cancel()
+		s.use(nil, nil)
 		return err
+	}
+	s.discardOldFailure()
+	s.use(cancel, stream.controls)
+	s.launch(ctx, stream)
+	return nil
+}
+
+func (s *source) prepare(ctx context.Context, config media.Config, deliver func(media.Frame)) (*stream, error) {
+	initial := rate{kbps: config.BitrateKbps, fps: config.FPS}
+	sizer := newSizer(initial)
+	feed, err := s.open(ctx, config, sizer.demand())
+	if err != nil {
+		return nil, err
 	}
 	settings := encoderSettings{size: feed.size(), fps: config.FPS, kbps: config.BitrateKbps, profile: config.Profile}
 	encoder, err := s.newEncoder(settings)
 	if err != nil {
 		feed.close()
-		return err
+		return nil, err
 	}
-	s.discardOldFailure()
-	controls := newControls(rate{kbps: config.BitrateKbps, fps: config.FPS})
-	s.useControls(controls)
-	s.launch(ctx, &stream{
+	return &stream{
 		feed:       feed,
-		controls:   controls,
+		controls:   newControls(initial),
 		newEncoder: s.newEncoder,
 		deliver:    deliver,
+		sizer:      sizer,
+		demanded:   sizer.demand(),
 		settings:   settings,
 		encoder:    encoder,
-	})
-	return nil
+	}, nil
 }
 
-func (s *source) launch(parent context.Context, stream *stream) {
-	ctx, cancel := context.WithCancel(parent)
-	current := &run{cancel: cancel, finished: make(chan struct{})}
-	s.running = current
+func (s *source) launch(ctx context.Context, stream *stream) {
+	finished := make(chan struct{})
+	s.finished = finished
 	go func() {
-		defer close(current.finished)
-		defer cancel()
+		defer close(finished)
 		if err := stream.run(ctx); err != nil && ctx.Err() == nil {
 			s.failures <- err
 		}
@@ -95,27 +104,36 @@ func (s *source) SetFrameRate(fps int) { s.adjust(func(c *controls) { c.setFrame
 func (s *source) Failed() <-chan error { return s.failures }
 
 func (s *source) Close() error {
+	s.cancelCurrent()
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
-	if s.running == nil {
+	if s.finished == nil {
 		return nil
 	}
-	s.useControls(nil)
-	s.running.cancel()
-	<-s.running.finished
-	s.running = nil
+	s.cancelCurrent()
+	<-s.finished
+	s.finished = nil
+	s.use(nil, nil)
 	return nil
 }
 
-func (s *source) useControls(current *controls) {
-	s.controlsMutex.Lock()
-	defer s.controlsMutex.Unlock()
-	s.controls = current
+func (s *source) use(cancel context.CancelFunc, controls *controls) {
+	s.current.Lock()
+	defer s.current.Unlock()
+	s.cancel, s.controls = cancel, controls
+}
+
+func (s *source) cancelCurrent() {
+	s.current.Lock()
+	defer s.current.Unlock()
+	if s.cancel != nil {
+		s.cancel()
+	}
 }
 
 func (s *source) adjust(change func(*controls)) {
-	s.controlsMutex.Lock()
-	defer s.controlsMutex.Unlock()
+	s.current.Lock()
+	defer s.current.Unlock()
 	if s.controls != nil {
 		change(s.controls)
 	}

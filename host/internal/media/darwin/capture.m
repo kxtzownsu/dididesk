@@ -9,33 +9,19 @@
 
 static const int64_t start_timeout = 5 * NSEC_PER_SEC;
 static const int64_t stop_timeout = 2 * NSEC_PER_SEC;
+static const int64_t update_timeout = 2 * NSEC_PER_SEC;
 
-typedef struct {
-  CGSize content;
-  double content_scale;
-  double display_scale;
-} geometry;
-
-static bool is_close(double a, double b) {
-  return fabs(a - b) <= 0.01 * fmax(fabs(a), fabs(b));
-}
-
-static bool same_geometry(geometry a, geometry b) {
-  return is_close(a.content.width, b.content.width) &&
-         is_close(a.content.height, b.content.height) &&
-         is_close(a.content_scale, b.content_scale) && is_close(a.display_scale, b.display_scale);
-}
-
-static geometry read_geometry(NSDictionary *info) {
-  geometry result = {0};
+static od_geometry read_geometry(NSDictionary *info) {
   CGRect content = CGRectZero;
   NSDictionary *rectangle = info[SCStreamFrameInfoContentRect];
   if (rectangle)
     CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)rectangle, &content);
-  result.content = content.size;
-  result.content_scale = [info[SCStreamFrameInfoContentScale] doubleValue];
-  result.display_scale = [info[SCStreamFrameInfoScaleFactor] doubleValue];
-  return result;
+  return (od_geometry){
+      .width = content.size.width,
+      .height = content.size.height,
+      .content_scale = [info[SCStreamFrameInfoContentScale] doubleValue],
+      .display_scale = [info[SCStreamFrameInfoScaleFactor] doubleValue],
+  };
 }
 
 static int64_t nanoseconds_since(NSNumber *display_time) {
@@ -46,29 +32,15 @@ static int64_t nanoseconds_since(NSNumber *display_time) {
   return MAX(0, (int64_t)(CMTimeGetSeconds(age) * NSEC_PER_SEC));
 }
 
-static CGSize display_pixels(CGDirectDisplayID display) {
-  CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display);
-  if (!mode)
-    return CGSizeZero;
-  CGSize pixels = CGSizeMake(CGDisplayModeGetPixelWidth(mode), CGDisplayModeGetPixelHeight(mode));
-  CGDisplayModeRelease(mode);
-  return pixels;
-}
-
 @interface ODCapture : NSObject <SCStreamOutput, SCStreamDelegate>
 @end
 
 @implementation ODCapture {
   SCStream *_stream;
-  SCStreamConfiguration *_configuration;
   dispatch_queue_t _queue;
   uintptr_t _receiver;
-  CGDirectDisplayID _display;
-  CGSize _displayPixels;
-  geometry _firstGeometry;
-  BOOL _hasGeometry;
-  atomic_bool _geometryChanged;
   atomic_bool _abandoned;
+  dispatch_semaphore_t _stopped;
 }
 
 - (instancetype)initWithDisplay:(od_display)display
@@ -76,14 +48,12 @@ static CGSize display_pixels(CGDirectDisplayID display) {
                        receiver:(uintptr_t)receiver {
   self = [super init];
   _receiver = receiver;
-  _display = display.identifier;
-  _displayPixels = display_pixels(display.identifier);
+  _stopped = dispatch_semaphore_create(0);
   _queue = dispatch_queue_create(
       "dididesk.capture", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
                                                                   QOS_CLASS_USER_INTERACTIVE, 0));
-  _configuration = od_configuration_make(settings);
   _stream = [[SCStream alloc] initWithFilter:(__bridge SCContentFilter *)display.filter
-                               configuration:_configuration
+                               configuration:od_configuration_make(settings)
                                     delegate:self];
   return self;
 }
@@ -108,36 +78,33 @@ static CGSize display_pixels(CGDirectDisplayID display) {
   return error ? od_failure_from_error(error) : (od_failure){0};
 }
 
-- (void)stop {
+- (void)detach {
   dispatch_sync(_queue, ^{
     self->_receiver = 0;
   });
   atomic_store(&_abandoned, true);
-  dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+  dispatch_semaphore_t stopped = _stopped;
   [_stream stopCaptureWithCompletionHandler:^(NSError *failure) {
-    dispatch_semaphore_signal(answered);
+    dispatch_semaphore_signal(stopped);
   }];
-  if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, stop_timeout)))
+}
+
+- (void)awaitStop {
+  if (dispatch_semaphore_wait(_stopped, dispatch_time(DISPATCH_TIME_NOW, stop_timeout)))
     NSLog(@"Dididesk: screen capture did not confirm that it stopped");
 }
 
-- (od_failure)setFrameRate:(int)fps {
-  _configuration.minimumFrameInterval = CMTimeMake(1, fps);
+- (od_failure)reconfigure:(od_capture_settings)settings {
   dispatch_semaphore_t answered = dispatch_semaphore_create(0);
   __block NSError *error = nil;
-  [_stream updateConfiguration:_configuration
+  [_stream updateConfiguration:od_configuration_make(settings)
              completionHandler:^(NSError *failure) {
                error = failure;
                dispatch_semaphore_signal(answered);
              }];
-  if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, stop_timeout)))
-    return od_failure_with_message("changing the capture frame rate timed out");
+  if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, update_timeout)))
+    return od_failure_with_message("changing the capture settings timed out");
   return error ? od_failure_from_error(error) : (od_failure){0};
-}
-
-- (BOOL)displayChanged {
-  return atomic_load(&_geometryChanged) || CGMainDisplayID() != _display ||
-         !CGSizeEqualToSize(display_pixels(_display), _displayPixels);
 }
 
 - (void)stream:(SCStream *)stream
@@ -151,18 +118,8 @@ static CGSize display_pixels(CGDirectDisplayID display) {
   CVPixelBufferRef surface = CMSampleBufferGetImageBuffer(sample);
   if (!surface || (status != SCFrameStatusComplete && status != SCFrameStatusStarted))
     return;
-  [self compareGeometry:read_geometry(info)];
   odPictureCaptured(_receiver, CVPixelBufferRetain(surface),
-                    nanoseconds_since(info[SCStreamFrameInfoDisplayTime]));
-}
-
-- (void)compareGeometry:(geometry)current {
-  if (!_hasGeometry) {
-    _firstGeometry = current;
-    _hasGeometry = YES;
-  } else if (!same_geometry(_firstGeometry, current)) {
-    atomic_store(&_geometryChanged, true);
-  }
+                    nanoseconds_since(info[SCStreamFrameInfoDisplayTime]), read_geometry(info));
 }
 
 - (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
@@ -186,27 +143,32 @@ od_failure od_capture_start(od_display display, od_capture_settings settings, ui
     if (failure.kind == OD_FAILURE_NONE) {
       *started = (void *)CFBridgingRetain(capture);
     } else {
-      [capture stop];
+      [capture detach];
     }
     return failure;
   }
 }
 
-od_failure od_capture_set_frame_rate(void *capture, int fps) {
+od_failure od_capture_reconfigure(void *capture, od_capture_settings settings) {
   @autoreleasepool {
-    return [(__bridge ODCapture *)capture setFrameRate:fps];
+    return [(__bridge ODCapture *)capture reconfigure:settings];
   }
 }
 
-bool od_capture_display_changed(void *capture) {
+void od_capture_detach(void *capture) {
   @autoreleasepool {
-    return [(__bridge ODCapture *)capture displayChanged];
+    [(__bridge ODCapture *)capture detach];
   }
 }
 
-void od_capture_stop(void *capture) {
+void od_capture_await_stop(void *capture) {
   @autoreleasepool {
-    ODCapture *owned = CFBridgingRelease(capture);
-    [owned stop];
+    [(__bridge ODCapture *)capture awaitStop];
+  }
+}
+
+void od_capture_release(void *capture) {
+  @autoreleasepool {
+    CFBridgingRelease(capture);
   }
 }

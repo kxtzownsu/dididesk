@@ -18,22 +18,25 @@ const (
 	stablePeriod         = 2 * time.Second
 )
 
+var errDisplayUnsettled = fmt.Errorf("%w: the display keeps changing", media.ErrUnavailable)
+
 type captureSystem struct {
 	permitted func() bool
 	power     displayPower
-	start     func(waiting mailbox, config media.Config) (displayCapture, error)
+	start     func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error)
 }
 
 type screenFeed struct {
 	system      captureSystem
 	config      media.Config
+	wanted      demand
 	initialSize media.Size
 	capture     displayCapture
 	startedAt   time.Time
 	recovery    recovery
 	letSleep    func()
 	waiting     mailbox
-	frameRates  latestFrameRate
+	demands     latest[demand]
 	failures    chan error
 	cancel      context.CancelFunc
 	supervising sync.WaitGroup
@@ -48,18 +51,19 @@ func NewScreenSource() media.Source {
 }
 
 func newScreenSource(system captureSystem, newEncoder encoderFactory) *source {
-	return newSource(func(ctx context.Context, config media.Config) (feed, error) {
-		return openScreen(ctx, system, config)
+	return newSource(func(ctx context.Context, config media.Config, wanted demand) (feed, error) {
+		return openScreen(ctx, system, config, wanted)
 	}, newEncoder)
 }
 
-func openScreen(ctx context.Context, system captureSystem, config media.Config) (feed, error) {
+func openScreen(ctx context.Context, system captureSystem, config media.Config, wanted demand) (feed, error) {
 	opened := &screenFeed{
-		system:     system,
-		config:     config,
-		waiting:    newMailbox(),
-		frameRates: newLatestFrameRate(),
-		failures:   make(chan error, 1),
+		system:   system,
+		config:   config,
+		wanted:   wanted,
+		waiting:  newMailbox(),
+		demands:  newLatest[demand](),
+		failures: make(chan error, 1),
 	}
 	if err := opened.startFirstCapture(ctx); err != nil {
 		opened.allowSleep()
@@ -94,7 +98,13 @@ func (s *screenFeed) startCapture(ctx context.Context) error {
 		return err
 	}
 	s.preventSleep()
-	capture, err := s.system.start(s.waiting, s.config)
+	capture, err := await(ctx, func() (displayCapture, error) {
+		return s.system.start(s.waiting, s.config, s.wanted)
+	}, func(abandoned displayCapture) {
+		abandoned.detach()
+		s.waiting.discard()
+		abandoned.finish()
+	})
 	if err != nil {
 		return err
 	}
@@ -105,7 +115,7 @@ func (s *screenFeed) startCapture(ctx context.Context) error {
 
 func (s *screenFeed) supervise(ctx context.Context) {
 	defer s.allowSleep()
-	defer s.stopCapture()
+	defer s.stopCapture(ctx)
 	checks := time.NewTicker(displayCheckInterval)
 	defer checks.Stop()
 	for {
@@ -113,10 +123,10 @@ func (s *screenFeed) supervise(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case fps := <-s.frameRates:
-			s.changeFrameRate(fps)
+		case s.wanted = <-s.demands:
+			s.reconfigure(ctx)
 		case cause := <-s.stopped():
-			err = s.captureStopped(cause)
+			err = s.captureStopped(ctx, cause)
 		case <-checks.C:
 			err = s.checkCapture(ctx)
 		}
@@ -134,9 +144,9 @@ func (s *screenFeed) stopped() <-chan error {
 	return s.capture.stopped()
 }
 
-func (s *screenFeed) captureStopped(cause error) error {
+func (s *screenFeed) captureStopped(ctx context.Context, cause error) error {
 	slog.Warn("screen capture stopped", "error", cause)
-	s.stopCapture()
+	s.stopCapture(ctx)
 	return s.giveUpOn(cause)
 }
 
@@ -147,7 +157,12 @@ func (s *screenFeed) checkCapture(ctx context.Context) error {
 		}
 		return nil
 	}
-	s.stopCapture()
+	if s.capture != nil {
+		s.stopCapture(ctx)
+		if s.recovery.exhausted() {
+			return errDisplayUnsettled
+		}
+	}
 	if err := s.startCapture(ctx); err != nil {
 		slog.Warn("screen capture did not restart", "error", err)
 		return s.giveUpOn(err)
@@ -169,20 +184,27 @@ func isPermanent(err error) bool {
 	return errors.Is(err, media.ErrPermission) || errors.Is(err, errStoppedByUser)
 }
 
-func (s *screenFeed) changeFrameRate(fps int) {
-	s.config.FPS = fps
+func (s *screenFeed) reconfigure(ctx context.Context) {
 	if s.capture == nil {
 		return
 	}
-	if err := s.capture.setFrameRate(fps); err != nil {
-		slog.Warn("keeping the previous capture frame rate", "error", err)
+	if err := s.capture.reconfigure(ctx, s.wanted); err != nil {
+		slog.Warn("keeping the previous capture settings", "error", err)
 	}
 }
 
-func (s *screenFeed) stopCapture() {
-	if s.capture != nil {
-		s.capture.stop()
-		s.capture = nil
+func (s *screenFeed) stopCapture(ctx context.Context) {
+	if s.capture == nil {
+		return
+	}
+	stopping := s.capture
+	s.capture = nil
+	stopping.detach()
+	if err := awaitDone(ctx, func() error {
+		stopping.finish()
+		return nil
+	}); err != nil {
+		slog.Debug("not waiting for screen capture to confirm that it stopped", "error", err)
 	}
 }
 
@@ -211,7 +233,7 @@ func (s *screenFeed) pictures() <-chan picture { return s.waiting }
 
 func (s *screenFeed) failed() <-chan error { return s.failures }
 
-func (s *screenFeed) setFrameRate(fps int) { s.frameRates.set(fps) }
+func (s *screenFeed) adjust(wanted demand) { s.demands.set(wanted) }
 
 func (s *screenFeed) close() {
 	s.cancel()
