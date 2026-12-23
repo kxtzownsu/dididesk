@@ -61,9 +61,14 @@ describe("home page", () => {
     expect(content("meta[name=description]")?.length).toBeLessThan(165);
   });
 
+  test("says what its pictures of the product show", () => {
+    const described = [...open("home").querySelectorAll("img")].map(({ alt }) => alt);
+    expect(described.filter(Boolean)).toHaveLength(3);
+  });
+
   test("shows the interactive parts before any script runs", () => {
     const islands = [...open("home").querySelectorAll("[data-island]")];
-    expect(islands.length).toBeGreaterThan(4);
+    expect(islands.length).toBeGreaterThan(2);
     for (const island of islands) expect(island.children.length).toBeGreaterThan(0);
   });
 });

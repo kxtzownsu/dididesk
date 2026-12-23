@@ -4,6 +4,7 @@ import { SiteFooter } from "../components/site-footer.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
 import { Embed } from "../sections/embed.tsx";
 import { Hero } from "../sections/hero.tsx";
+import { Phone } from "../sections/phone.tsx";
 import { Platforms } from "../sections/platforms.tsx";
 import { SelfHost } from "../sections/self-host.tsx";
 
@@ -17,7 +18,7 @@ export function Home({ site }: { site: SiteConfig }) {
       <main id="main">
         <Hero site={site} />
         <div className="cards shell">
-          <Island name="phone" id="phone-demo" />
+          <Phone />
           <Island name="routes" id="route-demo" />
           <SelfHost site={site} />
           <Embed site={site} />

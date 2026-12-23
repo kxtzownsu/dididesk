@@ -1,14 +1,10 @@
 import type { ComponentProps, ComponentType } from "react";
 import { CopyButton } from "@dididesk/ui";
-import { PhoneDemo } from "./phone/phone-demo.tsx";
 import { RouteDemo } from "./routes/route-demo.tsx";
-import { ViewerDemo } from "./viewer/viewer-demo.tsx";
 
 const ISLANDS = {
   copy: CopyButton,
-  phone: PhoneDemo,
   routes: RouteDemo,
-  viewer: ViewerDemo,
 };
 
 export type IslandName = keyof typeof ISLANDS;

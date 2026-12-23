@@ -3,7 +3,9 @@ import type { SiteConfig } from "../../site.config.ts";
 import deskMedium from "../art/desk-medium.png";
 import deskNarrow from "../art/desk-narrow.png";
 import deskWide from "../art/desk-wide.png";
-import { Island } from "../components/island.tsx";
+import dashboardMedium from "../pictures/dashboard-medium.webp";
+import dashboardPhone from "../pictures/dashboard-phone.webp";
+import dashboardWide from "../pictures/dashboard-wide.webp";
 
 export function Hero({ site }: { site: SiteConfig }) {
   return (
@@ -28,7 +30,16 @@ export function Hero({ site }: { site: SiteConfig }) {
           <source media="(min-width: 768px)" srcSet={deskMedium} width={1200} height={795} />
           <img src={deskNarrow} width={780} height={699} alt="" />
         </picture>
-        <Island name="viewer" id="viewer" className="hero-viewer" />
+        <picture className="hero-screen">
+          <source media="(min-width: 1008px)" srcSet={dashboardWide} width={1920} height={1008} />
+          <source media="(min-width: 768px)" srcSet={dashboardMedium} width={1440} height={1008} />
+          <img
+            src={dashboardPhone}
+            width={702}
+            height={1260}
+            alt="The Dididesk dashboard with two paired Macs, one of them online"
+          />
+        </picture>
       </div>
     </section>
   );
