@@ -1,0 +1,177 @@
+import { pinned, resetSdk, sessions, type FakeSession } from "./support/fake-sdk.ts";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { json, serve } from "./support/fake-server.ts";
+import { button, cleanup, click, find, render, see, settle, text, until } from "./support/ui.tsx";
+
+const { Viewer } = await import("../src/screens/viewer/viewer.tsx");
+
+const PINNED = "P".repeat(42) + "A";
+const studio = {
+  id: "machine-0000000001",
+  name: "Studio Mac",
+  platform: "macos",
+  hostKey: PINNED,
+  online: true,
+  lastSeenAt: null,
+};
+const ROUTES = ["cloudflare", "coturn", "direct"] as const;
+const connected = { status: "connected", route: "cloudflare", relayed: true, canControl: true };
+
+function openSession(): FakeSession {
+  const open = sessions.filter((session) => !session.closed);
+  if (open.length !== 1 || !open[0]) throw new Error(`${open.length} open sessions`);
+  return open[0];
+}
+
+async function openViewer(): Promise<FakeSession> {
+  await render(<Viewer machineId={studio.id} userId="user-1" routes={ROUTES} />);
+  await until(() => sessions.some((session) => !session.closed), "a session");
+  return openSession();
+}
+
+function emit(name: string, value: unknown): Promise<void> {
+  return settle(() => openSession().emit(name, value));
+}
+
+function surface(): HTMLElement {
+  const element = document.querySelector<HTMLElement>('[role="application"]');
+  if (!element) throw new Error("no input surface");
+  return element;
+}
+
+beforeEach(() => {
+  resetSdk();
+  pinned.set(studio.id, PINNED);
+  serve({ "GET /api/machines": () => json([studio]) });
+});
+afterEach(cleanup);
+
+describe("viewer", () => {
+  test("connects with the pinned host key and this browser's grant", async () => {
+    serve({ "GET /api/machines": () => json([{ ...studio, hostKey: "S".repeat(42) + "A" }]) });
+    const session = await openViewer();
+    expect(session.options.hostKey).toBe(PINNED);
+    expect(await session.options.getGrant({ viewerKey: "vk" })).toBe(`grant:${studio.id}:vk`);
+  });
+
+  test("does not connect from a browser that was never authorized", async () => {
+    pinned.clear();
+    await render(<Viewer machineId={studio.id} userId="user-1" routes={ROUTES} />);
+    await see("Authorize this browser first");
+    expect(sessions).toEqual([]);
+  });
+
+  test("names the route being tried, then gets out of the way", async () => {
+    await openViewer();
+    await see("Connecting to Studio Mac");
+    await emit("state", { status: "connecting", route: "coturn" });
+    await see("Trying the coturn relay.");
+    await emit("state", connected);
+    await until(() => !text().includes("Connecting to Studio Mac"), "the overlay to close");
+    await emit("state", { status: "reconnecting", route: "direct", retry: 2 });
+    await see("Attempt 2, trying a direct connection.");
+  });
+
+  test("marks each route as tried, being tried or still waiting", async () => {
+    await openViewer();
+    await emit("state", { status: "connecting", route: "cloudflare" });
+    await emit("state", { status: "connecting", route: "coturn" });
+    const rows = [...document.querySelectorAll('ul[aria-label="Routes"] li')];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Cloudflare relayDidn't connect",
+      "Coturn relayTrying",
+      "DirectWaiting",
+    ]);
+  });
+
+  test("offers no reconnect after the computer ends the session, and keeps its key", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await emit("state", { status: "closed", reason: "access-removed" });
+    await see("Your session was ended");
+    expect([...document.querySelectorAll(".overlay button")]).toEqual([]);
+    expect(find("a", "Authorize this browser").getAttribute("href")).toBe(
+      `/authorize/${studio.id}`,
+    );
+    expect(pinned.get(studio.id)).toBe(PINNED);
+  });
+
+  test("lists what was tried when no route works, and retries", async () => {
+    const first = await openViewer();
+    await emit("state", {
+      status: "closed",
+      reason: "routes-failed",
+      triedRoutes: [
+        { route: "cloudflare", reason: "timeout" },
+        { route: "direct", reason: "connection-failed" },
+      ],
+    });
+    await see("Couldn't reach Studio Mac");
+    expect(text()).toContain("No answer in time");
+    expect(text()).toContain("Couldn't connect");
+    await click(button("Try again"));
+    await see("Connecting to Studio Mac");
+    expect(first.closed).toBe(true);
+    expect(openSession()).not.toBe(first);
+  });
+
+  test("sends an unauthorized browser to authorize", async () => {
+    await openViewer();
+    await emit("state", { status: "closed", reason: "unauthorized" });
+    await see("This browser isn't authorized");
+    expect(find("a", "Authorize this browser").getAttribute("href")).toBe(
+      `/authorize/${studio.id}`,
+    );
+  });
+
+  test("view only and quality change the running session", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("View only"));
+    expect(surface().hasAttribute("inert")).toBe(true);
+    expect(button("Lock pointer").disabled).toBe(true);
+
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Quality limit"]');
+    if (!select) throw new Error("no quality select");
+    await settle(() => {
+      select.value = "saver";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(session.settingsUpdates.at(-1)).toEqual({ maxKbps: 2000, maxFps: 30 });
+    expect(openSession()).toBe(session);
+  });
+
+  test("shows route, path, latency, frame rate, bitrate and loss", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await click(button("Stats"));
+    await emit("stats", {
+      route: "cloudflare",
+      relayed: true,
+      roundTripMs: 23.4,
+      fps: 59.6,
+      kbps: 8420,
+      packetsLost: 3,
+      jitterBufferMs: null,
+      decodeMs: 2.25,
+      encodeMs: 4,
+      width: 2560,
+      height: 1440,
+    });
+    const panel = document.querySelector("aside")?.textContent ?? "";
+    for (const part of ["Cloudflare relay", "Relayed", "23 ms", "60 fps", "8.4 Mbps"]) {
+      expect(panel).toContain(part);
+    }
+    expect(panel).toContain("Lost packets3");
+    expect(panel).toContain("2560 × 1440");
+  });
+
+  test("warns when the computer has not allowed control", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await emit("notice", { code: "input-permission-missing" });
+    await see("clicks and keys do nothing");
+    await click(button("Dismiss"));
+    expect(text()).not.toContain("clicks and keys do nothing");
+  });
+});

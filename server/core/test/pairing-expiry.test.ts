@@ -9,7 +9,7 @@ import { claimMachine } from "../src/store/machines.ts";
 import { findOpenPairing } from "../src/store/pairings.ts";
 import type { SignalingHub } from "../src/signaling/hub.ts";
 import type { LogEntry } from "../src/support/log.ts";
-import { contractEnvironment } from "./contract/index.ts";
+import { contractEnvironment, PUBLIC_ORIGIN } from "./contract/support/server.ts";
 import { createTestClock } from "./support/clock.ts";
 import { createTestDatabase } from "./support/database.ts";
 import { unlimited } from "./support/fake-room.ts";
@@ -18,6 +18,7 @@ const LIFETIME_MS = 300_000;
 const idleHub: SignalingHub = {
   connect: () => Promise.reject(new Error("no sockets here")),
   onlineMachines: () => Promise.resolve(new Set()),
+  endSessions: () => Promise.resolve(),
   disconnectMachine: () => Promise.resolve(),
   disconnectIssuer: () => Promise.resolve(),
 };
@@ -40,7 +41,9 @@ function createHarness() {
   });
   const create = async (host: Host, lookup = host.code.lookup) => {
     const body = JSON.stringify({ ...host.pairingRequest, lookup });
-    return app.request("/api/pairings", { method: "POST", body });
+    const token = await host.token(PUBLIC_ORIGIN, { now: clock.now() });
+    const headers = { authorization: `Bearer ${token}` };
+    return app.request("/api/pairings", { method: "POST", headers, body });
   };
   const poll = async ({ pairingId, pollToken }: Created) => {
     const headers = { authorization: `Bearer ${pollToken}` };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateSigningKey, randomChallenge } from "@dididesk/grants";
+import { generateSigningKey, signKeyProof, signProjectToken } from "@dididesk/grants";
 import { Device, Machine, Project } from "@dididesk/protocol";
 import * as v from "valibot";
 import { expectBody, expectError } from "../support/client.ts";
@@ -9,12 +9,15 @@ import {
   claimPairing,
   createDeviceUser,
   createHost,
+  grantFor,
   openPairing,
   pairHost,
   projectClient,
+  proofOf,
   signUp,
 } from "../support/people.ts";
-import type { Section } from "../support/server.ts";
+import { PUBLIC_ORIGIN, type Section } from "../support/server.ts";
+import { upgradeStatus } from "../support/socket.ts";
 
 const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const LIMIT = 100;
@@ -50,7 +53,7 @@ export const managementSection: Section = ({ describe, test }, server) => {
     test("registers, relabels and removes devices per account", async () => {
       const { client, key } = await createDeviceUser(server());
       const stranger = await signUp(server());
-      const relabelled = { key: key.publicKey, label: "Desk" };
+      const relabelled = { proof: await proofOf(key), label: "Desk" };
       assert.equal((await client.post("/api/devices", relabelled)).status, 201);
       const devices = expectBody(await client.get("/api/devices"), 200, v.array(Device));
       assert.deepEqual(
@@ -67,7 +70,7 @@ export const managementSection: Section = ({ describe, test }, server) => {
       const owner = await signUp(server());
       const stranger = await signUp(server());
       const key = await addProject(owner);
-      const stolen = { key: key.publicKey, name: "Stolen" };
+      const stolen = { proof: await proofOf(key), name: "Stolen" };
       expectError(await stranger.post("/api/projects", stolen), 409, "conflict");
       expectError(await stranger.delete(`/api/projects/${key.publicKey}`), 404, "not-found");
       const projects = expectBody(await owner.get("/api/projects"), 200, v.array(Project));
@@ -115,7 +118,7 @@ export const managementSection: Section = ({ describe, test }, server) => {
       assert.equal((await claimPairing(host, project, pairingId)).status, 200);
       assert.equal((await owner.delete(`/api/projects/${key.publicKey}`)).status, 204);
       expectError(await project.client.get("/api/machines"), 401, "unauthorized");
-      const again = { key: key.publicKey, name: "Embed" };
+      const again = { proof: await proofOf(key), name: "Embed" };
       assert.equal((await owner.post("/api/projects", again)).status, 201);
       assert.deepEqual((await project.client.get("/api/machines")).body, []);
       expectError(await claimPairing(host, project, pairingId), 404, "not-found");
@@ -123,19 +126,57 @@ export const managementSection: Section = ({ describe, test }, server) => {
 
     test("only takes keys in their one canonical form", async () => {
       const { client, key } = await createDeviceUser(server());
-      const stem = key.publicKey.slice(0, -1);
       const last = BASE64URL.indexOf(key.publicKey.slice(-1));
-      const alias = stem + BASE64URL.charAt(last + 1);
+      const alias = key.publicKey.slice(0, -1) + BASE64URL.charAt(last + 1);
+      for (const path of ["/api/devices", "/api/projects"]) {
+        expectError(await client.delete(`${path}/${alias}`), 400, "bad-request");
+      }
+      const devices = expectBody(await client.get("/api/devices"), 200, v.array(Device));
+      assert.equal(devices.length, 1);
+    });
+
+    test("only registers a key with a proof made by that key for this server", async () => {
+      const client = await signUp(server());
+      const key = await generateSigningKey();
+      const refused = [
+        await proofOf(key, "https://other.example"),
+        await signKeyProof(key, PUBLIC_ORIGIN, { now: new Date(Date.now() - 600_000) }),
+        await signProjectToken(key, { aud: PUBLIC_ORIGIN, sub: "customer-1" }),
+      ];
       for (const [path, field] of [
         ["/api/devices", "label"],
         ["/api/projects", "name"],
       ] as const) {
-        expectError(await client.delete(`${path}/${alias}`), 400, "bad-request");
-        const created = await client.post(path, { key: alias, [field]: "Alias" });
-        expectError(created, 400, "bad-request");
+        for (const proof of refused) {
+          const reply = await client.post(path, { proof, [field]: "Refused" });
+          expectError(reply, 400, "bad-request");
+        }
+        const bare = await client.post(path, { key: key.publicKey, [field]: "Refused" });
+        expectError(bare, 400, "bad-request");
+        assert.deepEqual((await client.get(path)).body, []);
       }
-      const devices = expectBody(await client.get("/api/devices"), 200, v.array(Device));
-      assert.equal(devices.length, 1);
+    });
+
+    test("gains nothing from replaying someone else's proof", async () => {
+      const owner = await signUp(server());
+      const thief = await signUp(server());
+      const [device, project] = await Promise.all([generateSigningKey(), generateSigningKey()]);
+      const deviceBody = { proof: await proofOf(device), label: "Laptop" };
+      const projectBody = { proof: await proofOf(project), name: "Embed" };
+      assert.equal((await owner.post("/api/devices", deviceBody)).status, 201);
+      assert.equal((await owner.post("/api/projects", projectBody)).status, 201);
+      const { machineId } = await pairHost(server(), {
+        client: owner,
+        key: device,
+        kind: "device",
+      });
+
+      assert.equal((await thief.post("/api/devices", deviceBody)).status, 201);
+      expectError(await thief.post("/api/projects", projectBody), 409, "conflict");
+      assert.deepEqual((await thief.get("/api/machines")).body, []);
+      assert.equal((await thief.delete(`/api/devices/${device.publicKey}`)).status, 204);
+      const grant = await grantFor(device, machineId);
+      assert.equal((await upgradeStatus(server(), machineId, "viewer", grant)).status, 101);
     });
 
     test("caps devices and projects per account, even for simultaneous requests", async () => {
@@ -144,19 +185,27 @@ export const managementSection: Section = ({ describe, test }, server) => {
         ["/api/devices", "label"],
         ["/api/projects", "name"],
       ] as const) {
-        const keys = Array.from({ length: LIMIT + 5 }, () => randomChallenge());
+        const keys = await Promise.all(
+          Array.from({ length: LIMIT + 5 }, () => generateSigningKey()),
+        );
         const replies = await Promise.all(
-          keys.map((key) => client.post(path, { key, [field]: "One of many" })),
+          keys.map(async (key) =>
+            client.post(path, { proof: await proofOf(key), [field]: "One of many" }),
+          ),
         );
         const refused = replies.filter((reply) => reply.status !== 201);
         assert.equal(refused.length, 5);
         for (const reply of refused) expectError(reply, 409, "conflict");
         const [key] = keys.filter((_, index) => replies[index]?.status === 201);
         assert.ok(key);
-        const relabelled = await client.post(path, { key, [field]: "Renamed" });
+        const relabelled = await client.post(path, {
+          proof: await proofOf(key),
+          [field]: "Renamed",
+        });
         assert.equal(relabelled.status, 201);
-        assert.equal((await client.delete(`${path}/${key}`)).status, 204);
-        const next = await client.post(path, { key: randomChallenge(), [field]: "Next" });
+        assert.equal((await client.delete(`${path}/${key.publicKey}`)).status, 204);
+        const proof = await proofOf(await generateSigningKey());
+        const next = await client.post(path, { proof, [field]: "Next" });
         assert.equal(next.status, 201);
       }
     });

@@ -1,12 +1,20 @@
 import { fromBase64Url, GrantClaims } from "@dididesk/grants";
 import { Token } from "@dididesk/protocol";
 import { is, parse } from "valibot";
+import { delay } from "../delay.ts";
 import { DidideskError } from "../errors.ts";
 
 const RENEWAL_MARGIN_SECONDS = 30;
 
 export type GrantRequest = { viewerKey: string };
 export type GetGrant = (request: GrantRequest) => Promise<string>;
+export type GrantSourceOptions = {
+  getGrant: GetGrant;
+  machineId: string;
+  viewerKey: string;
+  timeoutMs: number;
+  signal: AbortSignal;
+};
 export type Grant = { token: string; canControl: boolean };
 
 function readClaims(token: string): GrantClaims {
@@ -17,11 +25,7 @@ function readClaims(token: string): GrantClaims {
 export class GrantSource {
   private current: { grant: Grant; renewAt: number } | null = null;
 
-  constructor(
-    private readonly getGrant: GetGrant,
-    private readonly machineId: string,
-    private readonly viewerKey: string,
-  ) {}
+  constructor(private readonly options: GrantSourceOptions) {}
 
   async get(): Promise<Grant> {
     if (this.current && Date.now() < this.current.renewAt) return this.current.grant;
@@ -39,10 +43,22 @@ export class GrantSource {
   }
 
   private async request(): Promise<string> {
+    const { getGrant, viewerKey, timeoutMs, signal } = this.options;
+    const answered = new AbortController();
+    const expiry = new DidideskError(
+      "grant-failed",
+      `getGrant did not answer within ${timeoutMs / 1000} seconds`,
+    );
+    const expired = delay(timeoutMs, AbortSignal.any([signal, answered.signal])).then(() => {
+      throw expiry;
+    });
     try {
-      return await this.getGrant({ viewerKey: this.viewerKey });
+      return await Promise.race([getGrant({ viewerKey }), expired]);
     } catch (cause) {
+      if (cause === expiry) throw cause;
       throw new DidideskError("grant-failed", "getGrant did not return a grant", { cause });
+    } finally {
+      answered.abort();
     }
   }
 
@@ -56,10 +72,10 @@ export class GrantSource {
     } catch (cause) {
       throw new DidideskError("grant-failed", "The grant could not be read", { cause });
     }
-    if (claims.vk !== this.viewerKey) {
+    if (claims.vk !== this.options.viewerKey) {
       throw new DidideskError("grant-failed", "The grant names a different viewer key");
     }
-    if (claims.aud !== this.machineId) {
+    if (claims.aud !== this.options.machineId) {
       throw new DidideskError("grant-failed", "The grant names a different machine");
     }
     return claims;

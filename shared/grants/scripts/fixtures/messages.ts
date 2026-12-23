@@ -57,6 +57,7 @@ export async function buildSignalingFixtures() {
   const toHost: SignalingMessage[] = [
     { ...ready, role: "host", issuers: [ids.device.publicKey, ids.project.publicKey] },
     { type: "server.revoked", issuer: ids.device.publicKey },
+    { type: "server.disconnect" },
     { type: "server.error", code: "relay-limit", message: "relay limit reached", ...session },
     { ...request, iceServers },
     { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },

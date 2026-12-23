@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { Digest, Id, MachineName, Platform, PublicKey } from "./ids.ts";
+import { Digest, Id, MachineName, Platform, PublicKey, Token } from "./ids.ts";
 import { Route } from "./routes.ts";
 
 export const IssuerKind = v.picklist(["device", "project"]);
@@ -68,10 +68,10 @@ export const Machine = v.object({
 export const RenameMachineRequest = v.object({ name: MachineName });
 
 export const Device = v.object({ key: PublicKey, label: Label, createdAt: v.number() });
-export const RegisterDeviceRequest = v.object({ key: PublicKey, label: Label });
+export const RegisterDeviceRequest = v.object({ proof: Token, label: Label });
 
 export const Project = v.object({ key: PublicKey, name: Label, createdAt: v.number() });
-export const RegisterProjectRequest = v.object({ key: PublicKey, name: Label });
+export const RegisterProjectRequest = v.object({ proof: Token, name: Label });
 
 export const ApiErrorCode = v.picklist([
   "bad-request",

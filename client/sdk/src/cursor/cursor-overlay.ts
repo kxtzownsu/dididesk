@@ -1,4 +1,5 @@
 import type { Box, Point } from "../input/content-box.ts";
+import { scopeOf } from "../tree-scope.ts";
 import { drawnBox } from "./cursor-size.ts";
 import type { CursorShape } from "./shape.ts";
 
@@ -54,7 +55,7 @@ export class CursorOverlay {
   }
 
   followFullscreen(): void {
-    if (this.video.ownerDocument.fullscreenElement !== this.video) {
+    if (scopeOf(this.video).fullscreenElement !== this.video) {
       this.canvas.removeAttribute("popover");
       return;
     }

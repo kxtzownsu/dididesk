@@ -1,8 +1,13 @@
 import type { InputSink } from "./sink.ts";
 
+type ModifierState = Pick<
+  KeyboardEvent,
+  "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "getModifierState"
+>;
+
 const MODIFIER = /^(Shift|Control|Alt|Meta)(Left|Right)$/;
 const META = /^Meta(Left|Right)$/;
-const CAPTURABLE = /^[A-Za-z0-9]{1,32}$/;
+const FORWARDABLE = /^[A-Za-z0-9]{1,32}$/;
 
 function isApple(): boolean {
   return /^(Mac|iP)/.test(navigator.platform);
@@ -11,6 +16,20 @@ function isApple(): boolean {
 function isCapsLockPress({ type, repeat }: KeyboardEvent): boolean {
   if (repeat) return false;
   return type === "keydown" || isApple();
+}
+
+function activeModifiers(state: ModifierState): Record<string, boolean> {
+  const isAltGraph = state.getModifierState("AltGraph");
+  return {
+    Shift: state.shiftKey,
+    Control: state.ctrlKey || isAltGraph,
+    Alt: state.altKey || isAltGraph,
+    Meta: state.metaKey,
+  };
+}
+
+export function isForwardable({ code }: KeyboardEvent): boolean {
+  return FORWARDABLE.test(code) && code !== "Unidentified";
 }
 
 export class KeyboardTracker {
@@ -23,18 +42,18 @@ export class KeyboardTracker {
   }
 
   track(event: KeyboardEvent): void {
+    if (!isForwardable(event)) return;
     const { code } = event;
-    if (!CAPTURABLE.test(code) || code === "Unidentified") return;
-    event.preventDefault();
+    this.releaseLostModifiers(event, code);
     if (code === "CapsLock") {
       if (isCapsLockPress(event)) this.tap(code);
       return;
     }
     if (event.type === "keyup") {
-      if (META.test(code)) this.releaseSwallowedKeys();
-      this.release(code);
+      this.lift(code);
       return;
     }
+    if (code === "AltRight" && event.key === "AltGraph") this.release("ControlLeft");
     if (event.repeat) {
       if (!MODIFIER.test(code)) this.press(code);
       return;
@@ -43,8 +62,21 @@ export class KeyboardTracker {
     this.press(code);
   }
 
+  releaseLostModifiers(state: ModifierState, changing?: string): void {
+    const active = activeModifiers(state);
+    for (const code of [...this.held]) {
+      const [, family = ""] = MODIFIER.exec(code) ?? [];
+      if (code !== changing && active[family] === false) this.lift(code);
+    }
+  }
+
   forgetHeld(): void {
     this.held.clear();
+  }
+
+  private lift(code: string): void {
+    if (META.test(code)) this.releaseSwallowedKeys();
+    this.release(code);
   }
 
   private releaseSwallowedKeys(): void {

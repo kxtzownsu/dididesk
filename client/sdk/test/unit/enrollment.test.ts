@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { fromBase64Url, signingKeyFromSeed, verifyEnrollment, verifyGrant } from "@dididesk/grants";
+import {
+  fromBase64Url,
+  signingKeyFromSeed,
+  verifyEnrollment,
+  verifyGrant,
+  verifyKeyProof,
+} from "@dididesk/grants";
 import type { FromViewer, Route, ToViewer } from "@dididesk/protocol";
 import { type Device, StoredDevice } from "../../src/device/device.ts";
 import { enrollDevice } from "../../src/device/enrollment.ts";
@@ -163,4 +169,15 @@ test("shows the fingerprint the host shows for the same key", () => {
   const shared = fingerprints.find(({ publicKey }) => publicKey === device.publicKey);
   expect(shared).toBeDefined();
   expect(device.fingerprint).toBe(shared?.fingerprint ?? "");
+});
+
+test("proves its key to one server only", async () => {
+  for (const url of ["https://desk.example.com", new URL("https://desk.example.com/app/")]) {
+    const proof = await device.proveKey(url);
+    expect(await verifyKeyProof(proof, "https://desk.example.com")).toBe(device.publicKey);
+    expect(await verifyKeyProof(proof, "https://other.example.com")).toBeNull();
+  }
+  await expect(device.proveKey("desk.example.com")).rejects.toMatchObject({
+    code: "invalid-options",
+  });
 });

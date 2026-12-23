@@ -24,13 +24,15 @@ export const GrantClaims = v.object({
 export const EnrollmentClaims = v.object({ ...base, aud: Id, dk: PublicKey, label: MachineName });
 export const HostClaims = v.object({ ...base, aud: Origin, mid: Id });
 export const ProjectClaims = v.object({ ...base, aud: Origin, sub: Subject });
+export const KeyClaims = v.object({ ...base, aud: Origin });
 
 export type GrantClaims = v.InferOutput<typeof GrantClaims>;
 export type EnrollmentClaims = v.InferOutput<typeof EnrollmentClaims>;
 export type HostClaims = v.InferOutput<typeof HostClaims>;
 export type ProjectClaims = v.InferOutput<typeof ProjectClaims>;
+export type KeyClaims = v.InferOutput<typeof KeyClaims>;
 
-type TokenKind = "grant" | "enroll" | "host" | "project";
+type TokenKind = "grant" | "enroll" | "host" | "project" | "key";
 type Issued = "v" | "iss" | "iat" | "exp" | "jti";
 export type TokenTiming = { now?: Date; ttlSeconds?: number; id?: string };
 export type VerifyTiming = { now?: Date };
@@ -165,4 +167,22 @@ export function verifyProjectToken(
   timing?: VerifyTiming,
 ): Promise<ProjectClaims | null> {
   return verify("project", ProjectClaims, token, projectKey, origin, timing);
+}
+
+export function signKeyProof(
+  key: SigningKey,
+  origin: string,
+  timing?: TokenTiming,
+): Promise<string> {
+  return sign("key", key, { aud: origin }, timing);
+}
+
+export async function verifyKeyProof(
+  token: string,
+  origin: string,
+  timing?: VerifyTiming,
+): Promise<string | null> {
+  const key = readIssuer(token);
+  if (!key) return null;
+  return (await verify("key", KeyClaims, token, key, origin, timing)) ? key : null;
 }

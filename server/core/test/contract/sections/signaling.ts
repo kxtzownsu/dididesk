@@ -106,6 +106,24 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       await viewer.expectNothingPending();
     });
 
+    test("caps how many relay credentials a machine has at once", async () => {
+      const { issuer, machine, host, viewer, grant } = await openRoom(server());
+      const others = await Promise.all([1, 2, 3].map(() => openViewer(server(), machine, issuer)));
+      const viewers = [{ socket: viewer, grant }, ...others];
+      for (const { socket, grant: own } of viewers) {
+        socket.send(sessionRequest(own, "coturn"));
+        await socket.next("session.ice");
+        await host.next("session.request");
+      }
+      const { socket: fifth, grant: own } = await openViewer(server(), machine, issuer);
+      fifth.send(sessionRequest(own, "coturn"));
+      assert.equal((await fifth.next("server.error")).code, "relay-limit");
+      await viewer.close();
+      await host.expectNothingPending();
+      fifth.send(sessionRequest(own, "coturn"));
+      await fifth.next("session.ice");
+    });
+
     test("moves on to the next route with a higher attempt", async () => {
       const { host, viewer, grant } = await openRoom(server());
       const first = sessionRequest(grant, "cloudflare");

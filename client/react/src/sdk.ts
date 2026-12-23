@@ -1,0 +1,17 @@
+export {
+  type CloseReason,
+  type ConnectOptions,
+  connect,
+  type ErrorCode,
+  type GetGrant,
+  type GrantRequest,
+  type NoticeCode,
+  DidideskError,
+  type Route,
+  type RouteFailure,
+  type Session,
+  type SessionState,
+  type SessionStats,
+  type StreamSettings,
+  type TriedRoute,
+} from "@dididesk/client";

@@ -9,7 +9,7 @@ export function createIceProviders(configuration: Configuration, clock: Clock): 
   const { cloudflare, coturn, stunUrls, relayTtlSeconds } = configuration;
   return {
     ...(cloudflare && { cloudflare: createCloudflareProvider(cloudflare, relayTtlSeconds) }),
-    ...(coturn && { coturn: createCoturnProvider(coturn, relayTtlSeconds, clock) }),
+    ...(coturn && { coturn: createCoturnProvider(coturn, clock) }),
     direct: createDirectProvider(stunUrls),
   };
 }

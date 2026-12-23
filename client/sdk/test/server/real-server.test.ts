@@ -12,7 +12,6 @@ import {
 import { encodeRecoveryCode, type FromViewer, type ToHost } from "@dididesk/protocol";
 import { contractEnvironment } from "../../../../server/core/test/contract/index.ts";
 import {
-  addDevice,
   addProject,
   createDeviceUser,
   createHost,
@@ -163,6 +162,21 @@ test("a viewer connects, comes back after a drop and stops when access is remove
   await hostSocket.close();
 });
 
+test("a viewer stops when a site disconnects everyone", async () => {
+  const issuer = await createDeviceUser(server);
+  const host = await pairHost(server, issuer);
+  const hostSocket = await connectHost(host);
+  const viewer = view(host, issuer);
+  const { sessionId, attempt } = await answerRequest(host, hostSocket);
+  await viewer.reaches("connected");
+  await issuer.client.delete(`/api/machines/${host.machineId}/sessions`);
+  await nextOf(hostSocket, "server.disconnect");
+  hostSocket.send({ type: "session.end", sessionId, attempt, code: "access-removed" });
+  expect(await viewer.reaches("closed")).toEqual({ status: "closed", reason: "access-removed" });
+  expect(viewer.errors.map(({ code }) => code)).toEqual(["access-removed"]);
+  await hostSocket.close();
+});
+
 test("a viewer hears that the host is offline", async () => {
   const issuer = await createDeviceUser(server);
   const host = await pairHost(server, issuer);
@@ -174,10 +188,14 @@ test("a new browser enrolls with the recovery code", async () => {
   const host = await pairHost(server, owner);
   const hostSocket = await connectHost(host);
   const { machineId } = host;
-  const { key } = await addDevice(owner.client);
   const secret = crypto.getRandomValues(new Uint8Array(16));
   const recovery = await deriveRecoveryKeys(secret, machineId);
-  const device = await StoredDevice.create("ada", key, new MemoryStore());
+  const device = await StoredDevice.create("ada", await generateSigningKey(), new MemoryStore());
+  const registration = { proof: await device.proveKey(PUBLIC_ORIGIN), label: "Laptop" };
+  expect(await owner.client.post("/api/devices", registration)).toMatchObject({
+    status: 201,
+    body: { key: device.publicKey },
+  });
   const enrolling = enrollDevice({
     device,
     serverUrl: server.baseUrl,
@@ -187,12 +205,12 @@ test("a new browser enrolls with the recovery code", async () => {
   });
   const { sessionId, enrollment = "" } = await nextOf(hostSocket, "session.request");
   const claims = await verifyEnrollment(enrollment, recovery.signingKey.publicKey, machineId);
-  expect(claims?.dk).toBe(key.publicKey);
+  expect(claims?.dk).toBe(device.publicKey);
   const hostKey = host.key.publicKey;
   const proof = await proveEnrolled(recovery.macKey, {
     machineId,
     hostKey,
-    deviceKey: key.publicKey,
+    deviceKey: device.publicKey,
   });
   hostSocket.send({ type: "session.enrolled", sessionId, hostKey, proof });
   expect(await enrolling).toEqual({ hostKey });

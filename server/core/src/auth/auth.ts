@@ -1,10 +1,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import type { Configuration } from "../configuration.ts";
 import type { Database } from "../database/database.ts";
 import * as schema from "../database/schema.ts";
-import { type Log, withoutQueryParameters } from "../support/log.ts";
+import { describeError, type Log, withoutQueryParameters } from "../support/log.ts";
 import type { PasswordHasher } from "./passwords.ts";
+import { FIRST_ACCOUNT_ID, isSignupOpen } from "./signup.ts";
 
 export const AUTH_PATH = "/api/auth";
 
@@ -30,8 +32,25 @@ export function createAuth(dependencies: AuthDependencies): Auth {
     database: drizzleAdapter(database, { provider: "sqlite", schema }),
     emailAndPassword: {
       enabled: true,
-      disableSignUp: !configuration.signup,
       password: passwords,
+    },
+    disabledPaths: ["/verify-password"],
+    hooks: {
+      before: createAuthMiddleware(async ({ path }) => {
+        if (!path.startsWith("/sign-up")) return;
+        if (await isSignupOpen(database, configuration.signup)) return;
+        throw new APIError("FORBIDDEN", { message: "sign-up is closed" });
+      }),
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: (user) =>
+            Promise.resolve({
+              data: configuration.signup === "first" ? { ...user, id: FIRST_ACCOUNT_ID } : user,
+            }),
+        },
+      },
     },
     rateLimit: { enabled: false },
     telemetry: { enabled: false },
@@ -39,6 +58,12 @@ export function createAuth(dependencies: AuthDependencies): Auth {
       useSecureCookies: configuration.publicOrigin.startsWith("https:"),
       defaultCookieAttributes: { sameSite: "strict", httpOnly: true },
       ipAddress: { disableIpTracking: true },
+    },
+    onAPIError: {
+      onError: (error) => {
+        if (isAPIError(error) && error.statusCode < 500) return;
+        log({ level: "error", message: "auth", error: describeError(error) });
+      },
     },
     logger: {
       level: "error",

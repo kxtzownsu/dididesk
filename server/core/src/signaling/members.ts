@@ -53,6 +53,12 @@ export class RoomMembers {
     return this.viewers().find(({ peer }) => findSession(peer, sessionId));
   }
 
+  holderOf(leaseId: string): Member<ViewerPeer> | undefined {
+    return this.viewers().find(({ peer }) =>
+      peer.sessions.some((session) => session.leaseId === leaseId),
+    );
+  }
+
   viewerAt(viewerId: string, sessionId: string, attempt: number): Member<ViewerPeer> | undefined {
     return this.viewers().find(
       ({ peer }) => peer.id === viewerId && findSession(peer, sessionId)?.attempt === attempt,

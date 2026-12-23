@@ -17,30 +17,17 @@ export type InputCaptureOptions = {
   report: (error: DidideskError) => void;
 };
 
-function prepareSurface(surface: HTMLElement): () => void {
-  const { touchAction } = surface.style;
-  const needsTabIndex = surface.tabIndex < 0 && !surface.hasAttribute("tabindex");
-  surface.style.touchAction = "none";
-  if (needsTabIndex) surface.tabIndex = 0;
-  return () => {
-    surface.style.touchAction = touchAction;
-    if (needsTabIndex) surface.removeAttribute("tabindex");
-  };
-}
-
 export class InputCapture {
   private readonly lifetime = new AbortController();
   private readonly pointer: PointerTracker;
   private readonly keyboard: KeyboardTracker;
   private readonly keyboardLock: KeyboardLock;
-  private readonly restoreSurface: () => void;
 
   constructor(private readonly options: InputCaptureOptions) {
     const { surface, video, sink, display, report } = options;
     this.pointer = new PointerTracker(surface, sink, () => contentBox(video, display()));
     this.keyboard = new KeyboardTracker(sink);
     this.keyboardLock = new KeyboardLock(surface, report);
-    this.restoreSurface = prepareSurface(surface);
     this.listenToSurface();
     this.listenToPage();
     this.keyboardLock.sync();
@@ -52,12 +39,19 @@ export class InputCapture {
     this.release();
     this.pointer.dispose();
     this.keyboardLock.unlock();
-    this.restoreSurface();
   }
 
   private listenToSurface(): void {
     const { surface } = this.options;
     const { signal } = this.lifetime;
+    surface.addEventListener(
+      "pointerdown",
+      (event) => {
+        surface.focus({ preventScroll: true });
+        this.keyboard.releaseLostModifiers(event);
+      },
+      { signal },
+    );
     for (const name of POINTER_EVENTS) {
       surface.addEventListener(name, (event) => this.pointer.track(event), { signal });
     }
@@ -65,7 +59,7 @@ export class InputCapture {
       surface.addEventListener(name, (event) => event.preventDefault(), { signal });
     }
     const release = () => this.release();
-    surface.addEventListener("pointerdown", () => surface.focus({ preventScroll: true }), {
+    surface.addEventListener("lostpointercapture", () => this.pointer.releaseUnlessLocked(), {
       signal,
     });
     surface.addEventListener("pointercancel", release, { signal });
@@ -86,6 +80,9 @@ export class InputCapture {
       },
       { signal },
     );
+    ownerDocument.addEventListener("pointerlockchange", () => this.pointer.releaseUnlessLocked(), {
+      signal,
+    });
     ownerDocument.addEventListener("fullscreenchange", () => this.keyboardLock.sync(), { signal });
   }
 

@@ -5,6 +5,7 @@ import type { Database } from "../database/database.ts";
 import { ApiFailure } from "../http/failure.ts";
 import { isDeviceOf } from "../store/devices.ts";
 import { findMachine, type MachineRecord } from "../store/machines.ts";
+import { findProjectOwner } from "../store/projects.ts";
 import type { Clock } from "../support/clock.ts";
 import { sha256 } from "../support/secrets.ts";
 import type { HostPeer, Peer, ViewerPeer } from "./peers.ts";
@@ -45,6 +46,7 @@ async function admitHost(
     machineId: machine.id,
     ready: false,
     revokedBeforeReady: [],
+    disconnectBeforeReady: false,
     pingedAt: now.getTime(),
   };
 }
@@ -58,28 +60,30 @@ async function admitViewer(
   const issuer = readIssuer(token);
   const claims = issuer ? await verifyGrant(token, issuer, machine.id, { now }) : null;
   if (!issuer || !claims) throw new ApiFailure("unauthorized", "invalid grant");
-  const user = await trustedUser(database, machine, issuer, claims.sub);
-  if (!user) throw new ApiFailure("forbidden", "this machine does not trust the grant's issuer");
+  const trusted = await findTrustedUser(database, machine, issuer, claims.sub);
+  if (!trusted) throw new ApiFailure("forbidden", "this machine does not trust the grant's issuer");
   return {
     role: "viewer",
     id: randomId(),
     machineId: machine.id,
     ready: false,
     issuer,
-    userHash: await sha256(user),
+    userHash: await sha256(trusted.user),
+    accountHash: await sha256(`user\n${trusted.accountId}`),
     sessions: [],
   };
 }
 
-async function trustedUser(
+async function findTrustedUser(
   database: Database,
-  machine: MachineRecord,
+  { ownerId, projectKey }: MachineRecord,
   issuer: string,
   subject: string,
-): Promise<string | null> {
-  if (machine.projectKey !== null) {
-    return machine.projectKey === issuer ? `project\n${issuer}\n${subject}` : null;
+): Promise<{ user: string; accountId: string } | null> {
+  if (projectKey !== null) {
+    const accountId = projectKey === issuer ? await findProjectOwner(database, issuer) : null;
+    return accountId === null ? null : { user: `project\n${issuer}\n${subject}`, accountId };
   }
-  if (machine.ownerId === null) return null;
-  return (await isDeviceOf(database, machine.ownerId, issuer)) ? `user\n${machine.ownerId}` : null;
+  if (ownerId === null || !(await isDeviceOf(database, ownerId, issuer))) return null;
+  return { user: `user\n${ownerId}`, accountId: ownerId };
 }

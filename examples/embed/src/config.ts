@@ -1,7 +1,7 @@
-import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@dididesk/grants";
+import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@dididesk/client/server";
 import * as v from "valibot";
 
-const Origin = v.pipe(
+export const Origin = v.pipe(
   v.string(),
   v.url(),
   v.regex(/^https?:\/\//),

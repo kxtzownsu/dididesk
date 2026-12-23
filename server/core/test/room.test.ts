@@ -2,33 +2,24 @@ import { describe, expect, test } from "bun:test";
 import { randomId } from "@dididesk/grants";
 import type { Route } from "@dididesk/protocol";
 import type { IceProvider } from "../src/ice/provider.ts";
-import type { RelayUsage } from "../src/ice/usage.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "./contract/support/messages.ts";
 import {
   createFakeRoom,
   createRelayProvider,
   type FakeSocket,
   ISSUER,
+  MACHINE_ID,
   OTHER_ISSUER,
 } from "./support/fake-room.ts";
 
 const GRANT = "header.payload.signature";
-const failing: IceProvider = { issue: () => Promise.reject(new Error("provider is down")) };
+const failing: IceProvider = {
+  lifetimeSeconds: 600,
+  issue: () => Promise.reject(new Error("provider is down")),
+};
 
 function types(socket: FakeSocket): string[] {
   return socket.take().map((message) => message.type);
-}
-
-function createUsage(exhausted: boolean) {
-  const recorded: number[] = [];
-  const relayUsage: RelayUsage = {
-    isExhausted: () => Promise.resolve(exhausted),
-    record: (_user, seconds) => {
-      recorded.push(seconds);
-      return Promise.resolve();
-    },
-  };
-  return { relayUsage, recorded };
 }
 
 async function startSession(changes: Parameters<typeof createFakeRoom>[0], route: Route) {
@@ -91,7 +82,10 @@ describe("sessions", () => {
     const { viewer, host } = await startSession({ limiter }, "direct");
     expect(viewer.take()[0]?.["code"]).toBe("rate-limited");
     expect(host.take()).toEqual([]);
-    expect(consumed).toEqual(["session-request:user-hash"]);
+    expect(consumed).toEqual([
+      "session-request:user:user-hash",
+      `session-request:machine:${MACHINE_ID}`,
+    ]);
   });
 
   test("fit in a small attachment however many a viewer opens", async () => {
@@ -102,8 +96,8 @@ describe("sessions", () => {
       await deliver(viewer, sessionRequest(GRANT, "cloudflare"));
     }
     const { peer } = viewer;
-    expect(peer.role === "viewer" && peer.sessions.length).toBe(4);
-    expect(revoked).toEqual(["user-1", "user-2", "user-3", "user-4", "user-5", "user-6"]);
+    expect(peer.role === "viewer" && peer.sessions.length).toBe(2);
+    expect(revoked).toHaveLength(8);
   });
 });
 
@@ -153,9 +147,9 @@ describe("relay credentials", () => {
     const { provider, revoked } = createRelayProvider();
     const slow: IceProvider = {
       ...provider,
-      issue: async (user) => {
+      issue: async () => {
         await gate.promise;
-        return provider.issue(user);
+        return provider.issue();
       },
     };
     const room = createFakeRoom({ iceProviders: { cloudflare: slow } });
@@ -218,6 +212,17 @@ describe("joining", () => {
     ]);
     await room.freshRoom().disconnectIssuer(OTHER_ISSUER);
     expect(host.take()).toEqual([{ type: "server.revoked", issuer: OTHER_ISSUER }]);
+  });
+
+  test("passes on a disconnect that arrives while the host joins", async () => {
+    const { gate, machineIssuers } = gatedIssuers();
+    const room = createFakeRoom({ machineIssuers });
+    const { socket: host, joined } = room.joinHost();
+    await room.freshRoom().endSessions();
+    expect(host.received).toEqual([]);
+    gate.resolve([ISSUER]);
+    await joined;
+    expect(types(host)).toEqual(["server.ready", "server.disconnect"]);
   });
 
   test("keeps a host out of use until its list was sent", async () => {
@@ -289,27 +294,46 @@ describe("removed connections", () => {
   });
 });
 
-describe("relay usage", () => {
-  test("blocks relay routes over the limit but not direct ones", async () => {
-    const { provider } = createRelayProvider();
-    const { relayUsage } = createUsage(true);
-    const changes = { iceProviders: { coturn: provider, direct: provider }, relayUsage };
-    const relayed = await startSession(changes, "coturn");
-    expect(relayed.viewer.take()[0]?.["code"]).toBe("relay-limit");
-    const direct = await startSession(changes, "direct");
-    expect(types(direct.viewer)).toEqual(["session.ice"]);
+describe("connection limits", () => {
+  test("refuse more viewers than an issuer or a machine may have", async () => {
+    const room = createFakeRoom({ machineIssuers: () => Promise.resolve(["a", "b", "c"]) });
+    const codes = async (issuer: string, count: number) => {
+      const viewers = await Promise.all(
+        Array.from({ length: count }, () => room.connectViewer(issuer)),
+      );
+      return viewers.filter(({ closeCode }) => closeCode === 4003).length;
+    };
+    expect(await codes("a", 20)).toBe(4);
+    expect(await codes("b", 16)).toBe(0);
+    expect(await codes("c", 1)).toBe(1);
+    expect((await room.connectHost()).closeCode).toBeNull();
   });
 
-  test("counts the seconds a relayed session was open", async () => {
-    const { provider } = createRelayProvider();
-    const { relayUsage, recorded } = createUsage(false);
-    const changes = { iceProviders: { coturn: provider, direct: provider }, relayUsage };
-    for (const route of ["coturn", "direct"] as const) {
-      const { clock, deliver, viewer, sessionId } = await startSession(changes, route);
-      clock.advance(90_000);
-      await deliver(viewer, { type: "session.end", sessionId, attempt: 1, code: "viewer-left" });
+  test("close a socket that floods the room but not one that trickles candidates", async () => {
+    const { viewer, host, sessionId, clock, freshRoom } = await startSession(
+      { iceProviders: { direct: createRelayProvider().provider } },
+      "direct",
+    );
+    const room = freshRoom();
+    const candidate = { type: "session.candidate", sessionId, attempt: 1, candidate: null };
+    const flood = async (count: number, text: string) => {
+      for (let sent = 0; sent < count; sent += 1) await room.receive(viewer.connection(), text);
+    };
+    for (let window = 0; window < 3; window += 1) {
+      await flood(150, JSON.stringify(candidate));
+      clock.advance(10_000);
     }
-    expect(recorded).toEqual([90]);
+    expect(viewer.closeCode).toBeNull();
+    await flood(201, JSON.stringify(candidate));
+    expect(viewer.closeCode).toBe(4004);
+    await flood(1, "x".repeat(100_000));
+    const large = async () => {
+      for (let sent = 0; sent < 11; sent += 1) {
+        await room.receive(host.connection(), "x".repeat(100_000));
+      }
+    };
+    await large();
+    expect(host.closeCode).toBe(4004);
   });
 });
 

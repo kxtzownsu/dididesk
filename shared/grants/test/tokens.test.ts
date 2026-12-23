@@ -7,12 +7,14 @@ import {
   verifyEnrollment,
   verifyGrant,
   verifyHostToken,
+  verifyKeyProof,
   verifyProjectToken,
+  type VerifyTiming,
 } from "../src/index.ts";
 
 type Case = {
   name: string;
-  kind: "grant" | "enroll" | "host" | "project";
+  kind: "grant" | "enroll" | "host" | "project" | "key";
   issuerKey: string;
   audience: string;
   token: string;
@@ -21,11 +23,14 @@ type Case = {
 
 const fixture = JSON.parse(await readFixture("tokens.json")) as { now: number; cases: Case[] };
 const now = new Date(fixture.now * 1000);
+const verifyKey = async (token: string, key: string, origin: string, timing?: VerifyTiming) =>
+  (await verifyKeyProof(token, origin, timing)) === key ? key : null;
 const verifiers = {
   grant: verifyGrant,
   enroll: verifyEnrollment,
   host: verifyHostToken,
   project: verifyProjectToken,
+  key: verifyKey,
 };
 
 describe("token fixtures", () => {

@@ -21,6 +21,7 @@ export const contractEnvironment: Record<string, string> = {
   SERVER_NAME: "Contract Desk",
   PUBLIC_ORIGIN,
   AUTH_SECRET: "contract-auth-secret-0123456789abcdef",
+  SIGNUP: "open",
   ROUTES: "cloudflare,coturn,direct",
   COTURN_URLS: COTURN_URLS.join(","),
   COTURN_SECRET,

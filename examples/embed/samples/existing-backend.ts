@@ -1,4 +1,9 @@
-import { fromBase64Url, type SigningKey, signingKeyFromSeed, signGrant } from "@dididesk/grants";
+import {
+  fromBase64Url,
+  type SigningKey,
+  signingKeyFromSeed,
+  signGrant,
+} from "@dididesk/client/server";
 import type { BunRequest } from "bun";
 import * as v from "valibot";
 

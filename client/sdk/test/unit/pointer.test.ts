@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { InputStage } from "./support/input-stage.ts";
-import { sizeVideo } from "./support/page.ts";
+import { defineValue, sizeVideo } from "./support/page.ts";
 
 let stage: InputStage;
 beforeEach(() => {
@@ -63,6 +63,27 @@ describe("absolute movement", () => {
       { x: 8192, y: 0 },
     ]);
   });
+
+  const positions = [
+    ["", 75],
+    ["50% 0%", 0],
+    ["0% 100%", 150],
+    ["50% 20px", 20],
+    ["50% calc(100% - 30px)", 120],
+    ["0px calc(-30px + 100%)", 120],
+  ] as const;
+  for (const [objectPosition, top] of positions) {
+    test(`follows object-position "${objectPosition}"`, () => {
+      stage.page.video.style.objectPosition = objectPosition;
+      stage.pointer("pointermove", { clientX: 400, clientY: top });
+      stage.page.frames.tick();
+      stage.pointer("pointermove", { clientX: 400, clientY: top + 225 });
+      expect(stage.packets).toMatchObject([
+        { x: 32_768, y: 0 },
+        { x: 32_768, y: 32_768 },
+      ]);
+    });
+  }
 
   test("sends nothing before the picture size is known", () => {
     sizeVideo(stage.page.video, { width: 800, height: 600 }, { width: 0, height: 0 });
@@ -216,6 +237,46 @@ describe("pointer lock", () => {
       { kind: "relative", totalX: 8 },
     ]);
   });
+});
+
+describe("a button held while the pointer is taken away", () => {
+  const up = { type: "button" as const, button: 2, down: false };
+
+  test("is released once when the lock ends", () => {
+    stage.page.setDocument("pointerLockElement", stage.page.surface);
+    stage.key("keydown", "KeyW");
+    stage.pointer("pointerdown", { buttons: 2 });
+    stage.page.fire("document", "pointerlockchange");
+    stage.takeControl();
+    stage.page.setDocument("pointerLockElement", null);
+    stage.page.fire("document", "pointerlockchange");
+    stage.pointer("pointerup", { buttons: 0 });
+    expect(stage.takeControl()).toEqual([up]);
+  });
+
+  test("is released when the capture is lost, unless a lock took over", () => {
+    stage.pointer("pointerdown", { clientX: 400, clientY: 300, buttons: 2 });
+    stage.takeControl();
+    stage.page.setDocument("pointerLockElement", stage.page.surface);
+    stage.page.fire("surface", "lostpointercapture");
+    expect(stage.takeControl()).toEqual([]);
+    stage.page.setDocument("pointerLockElement", null);
+    stage.page.fire("surface", "lostpointercapture");
+    expect(stage.takeControl()).toEqual([up]);
+  });
+});
+
+test("moves relatively while locked inside a shadow root", () => {
+  const { root, host } = stage.moveToShadow();
+  stage.page.setDocument("pointerLockElement", host);
+  defineValue(root, "pointerLockElement", stage.page.surface);
+  defineValue(stage.page.surface, "setPointerCapture", () => {
+    throw new Error("a locked pointer cannot be captured");
+  });
+  stage.pointer("pointermove", { movementX: 5 });
+  stage.pointer("pointerdown", { buttons: 1 });
+  expect(stage.packets[0]).toMatchObject({ kind: "relative", totalX: 5 });
+  expect(stage.control).toEqual([{ type: "button", button: 0, down: true }]);
 });
 
 describe("wheel", () => {

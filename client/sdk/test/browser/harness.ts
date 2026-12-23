@@ -27,6 +27,10 @@ export class Desk {
 
   async start(serverPath = "/", permissions: ("view" | "control")[] = ["view", "control"]) {
     await this.open();
+    await this.connect(serverPath, permissions);
+  }
+
+  async connect(serverPath = "/", permissions: ("view" | "control")[] = ["view", "control"]) {
     await this.page.evaluate(([path, granted]) => window.harness.start(path, granted), [
       serverPath,
       permissions,

@@ -1,4 +1,4 @@
-import type { IssuerKind, Platform } from "@dididesk/protocol";
+import type { IssuerKind, Platform, Route } from "@dididesk/protocol";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
@@ -80,4 +80,19 @@ export const relayUsage = sqliteTable(
     seconds: integer("seconds").notNull(),
   },
   (table) => [primaryKey({ columns: [table.userHash, table.month] })],
+);
+
+export const relayLeases = sqliteTable(
+  "relay_leases",
+  {
+    id: text("id").primaryKey(),
+    machineId: text("machine_id").notNull(),
+    accountHash: text("account_hash").notNull(),
+    route: text("route").$type<Route>().notNull(),
+    revocation: text("revocation"),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at"),
+    dueAt: integer("due_at").notNull(),
+  },
+  (table) => [index("relay_leases_machine_due").on(table.machineId, table.dueAt)],
 );

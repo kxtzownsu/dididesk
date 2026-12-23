@@ -1,50 +1,53 @@
 import {
   FromHost,
   FromViewer,
-  isRelayRoute,
   MAX_MESSAGE_BYTES,
   parseMessage,
-  type Route,
-  type ServerErrorCode,
   type ServerReady as ServerReadySchema,
-  type SessionRequest as SessionRequestSchema,
 } from "@dididesk/protocol";
 import type * as v from "valibot";
-import type { RateLimiter } from "../limits/limiter.ts";
 import { describeError } from "../support/log.ts";
 import { CLOSE } from "./close-codes.ts";
 import { type Member, RoomMembers } from "./members.ts";
+import { MessageBudget } from "./message-budget.ts";
 import { send, sendError } from "./outbox.ts";
-import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "./peers.ts";
-import { type LeaseServices, RelayLeases } from "./relay-leases.ts";
-import { concernsSession, findSession, withoutSession, withSession } from "./viewer-sessions.ts";
+import type { HostPeer, Peer, RoomConnection } from "./peers.ts";
+import type { WakeAt } from "./relay-leases.ts";
+import { RoomSessions, type SessionServices } from "./sessions.ts";
+
+const MAX_VIEWERS_PER_ISSUER = 16;
+const MAX_VIEWERS_PER_MACHINE = 32;
 
 const encoder = new TextEncoder();
 
-export type RoomServices = LeaseServices & {
-  routes: readonly Route[];
+export type RoomServices = SessionServices & {
   routeTimeoutMs: number;
-  limiter: RateLimiter;
   machineIssuers: (machineId: string) => Promise<string[] | null>;
   machineSeen: (machineId: string, at: number) => Promise<void>;
 };
 type ServerReady = v.InferOutput<typeof ServerReadySchema>;
-type SessionRequest = v.InferOutput<typeof SessionRequestSchema>;
 
 export class SignalingRoom {
   readonly #services: RoomServices;
   readonly #members: RoomMembers;
-  readonly #leases: RelayLeases;
+  readonly #sessions: RoomSessions;
+  readonly #budget: MessageBudget;
 
-  constructor(services: RoomServices, connections: () => Iterable<RoomConnection>) {
+  constructor(services: RoomServices, connections: () => Iterable<RoomConnection>, wakeAt: WakeAt) {
     this.#services = services;
     this.#members = new RoomMembers(connections, services.clock);
-    this.#leases = new RelayLeases(services);
+    this.#sessions = new RoomSessions(services, this.#members, wakeAt);
+    this.#budget = new MessageBudget(services.clock);
   }
 
   async join(connection: RoomConnection): Promise<void> {
-    const { id, role, machineId } = connection.peer;
-    if (role === "host") this.#replaceHosts(id);
+    const { id, machineId } = connection.peer;
+    if (connection.peer.role === "host") {
+      this.#replaceHosts(id);
+    } else if (this.#isCrowded(connection.peer.issuer)) {
+      connection.close(CLOSE.crowded.code, CLOSE.crowded.reason);
+      return;
+    }
     let issuers: string[] | null;
     try {
       issuers = await this.#services.machineIssuers(machineId);
@@ -75,24 +78,32 @@ export class SignalingRoom {
     if (!this.#members.find(peer.id)?.peer.ready) return;
     if (typeof data !== "string") {
       connection.close(CLOSE.unsupportedData.code, CLOSE.unsupportedData.reason);
+      return;
+    }
+    const bytes = encoder.encode(data).length;
+    if (bytes > MAX_MESSAGE_BYTES) {
+      connection.close(CLOSE.messageTooLarge.code, CLOSE.messageTooLarge.reason);
+    } else if (!this.#budget.spend(peer.id, bytes)) {
+      connection.close(CLOSE.flooding.code, CLOSE.flooding.reason);
     } else if (data === "ping") {
       this.#pong(connection);
-    } else if (encoder.encode(data).length > MAX_MESSAGE_BYTES) {
-      connection.close(CLOSE.messageTooLarge.code, CLOSE.messageTooLarge.reason);
-    } else if (peer.role === "host") {
-      await this.#receiveFromHost(connection, data);
     } else {
-      await this.#receiveFromViewer({ connection, peer }, data);
+      await this.#handle(connection, data);
     }
   }
 
   async leave(peer: Peer): Promise<void> {
+    this.#budget.forget(peer.id);
     if (peer.role === "viewer") {
-      await this.#releaseAll(peer);
+      await this.#sessions.releaseAll(peer);
     } else if (!this.#members.hosts().some((host) => host.peer.id !== peer.id)) {
       this.#announceHost(false);
       await this.#recordSeen(peer.machineId);
     }
+  }
+
+  async wake(machineId: string): Promise<void> {
+    await this.#sessions.renewLeases(machineId);
   }
 
   hostOnline(): boolean {
@@ -115,13 +126,27 @@ export class SignalingRoom {
     await this.#disconnect((peer) => peer.role === "viewer" && peer.issuer === issuer);
   }
 
+  async endSessions(): Promise<void> {
+    for (const { connection, peer } of this.#members.hosts()) {
+      if (peer.ready) send(connection, { type: "server.disconnect" });
+      else connection.savePeer({ ...peer, disconnectBeforeReady: true });
+    }
+    await this.#disconnect((peer) => peer.role === "viewer");
+  }
+
   async #admitHost(
     { connection, peer }: Member<HostPeer>,
     admitted: readonly string[],
   ): Promise<void> {
-    connection.savePeer({ ...peer, ready: true, revokedBeforeReady: [] });
+    connection.savePeer({
+      ...peer,
+      ready: true,
+      revokedBeforeReady: [],
+      disconnectBeforeReady: false,
+    });
     const issuers = admitted.filter((issuer) => !peer.revokedBeforeReady.includes(issuer));
     this.#sendReady(connection, { hostOnline: true, issuers });
+    if (peer.disconnectBeforeReady) send(connection, { type: "server.disconnect" });
     this.#announceHost(true);
     await this.#recordSeen(peer.machineId);
   }
@@ -146,9 +171,28 @@ export class SignalingRoom {
         const { peer } = connection;
         if (peer.role === "viewer") connection.savePeer({ ...peer, sessions: [] });
         connection.close(CLOSE.removed.code, CLOSE.removed.reason);
-        if (peer.role === "viewer") await this.#releaseAll(peer);
+        if (peer.role === "viewer") await this.#sessions.releaseAll(peer);
       }),
     );
+  }
+
+  async #handle(connection: RoomConnection, text: string): Promise<void> {
+    const { peer } = connection;
+    if (peer.role === "host") {
+      const message = parseMessage(FromHost, text);
+      if (message) await this.#sessions.handleHost(message);
+      else sendError(connection, "bad-message");
+    } else {
+      const message = parseMessage(FromViewer, text);
+      if (message) await this.#sessions.handleViewer({ connection, peer }, message);
+      else sendError(connection, "bad-message");
+    }
+  }
+
+  #isCrowded(issuer: string): boolean {
+    const viewers = this.#members.viewers();
+    const ofIssuer = viewers.filter(({ peer }) => peer.issuer === issuer);
+    return viewers.length > MAX_VIEWERS_PER_MACHINE || ofIssuer.length > MAX_VIEWERS_PER_ISSUER;
   }
 
   #replaceHosts(newestId: string): void {
@@ -163,108 +207,6 @@ export class SignalingRoom {
       connection.savePeer({ ...peer, pingedAt: this.#services.clock.now().getTime() });
     }
     connection.send("pong");
-  }
-
-  async #receiveFromHost(connection: RoomConnection, text: string): Promise<void> {
-    const message = parseMessage(FromHost, text);
-    if (!message) {
-      sendError(connection, "bad-message");
-      return;
-    }
-    const viewer = this.#members.viewerOf(message.sessionId);
-    const session = viewer && findSession(viewer.peer, message.sessionId);
-    if (!session || !concernsSession(session, message)) return;
-    send(viewer.connection, message);
-    if (message.type === "session.end" || message.type === "session.reject") {
-      await this.#endSession(viewer, message.sessionId);
-    }
-  }
-
-  async #receiveFromViewer(viewer: Member<ViewerPeer>, text: string): Promise<void> {
-    const message = parseMessage(FromViewer, text);
-    if (!message) {
-      sendError(viewer.connection, "bad-message");
-    } else if (message.type === "session.request") {
-      await this.#openSession(viewer, message);
-    } else {
-      const session = findSession(viewer.peer, message.sessionId);
-      if (!session || !concernsSession(session, message)) return;
-      const host = this.#members.liveHost();
-      if (host) send(host.connection, message);
-      if (message.type === "session.end") await this.#endSession(viewer, message.sessionId);
-    }
-  }
-
-  async #openSession(
-    { connection, peer }: Member<ViewerPeer>,
-    request: SessionRequest,
-  ): Promise<void> {
-    const { sessionId, attempt } = request;
-    const owner = this.#members.viewerOf(sessionId);
-    const ownedByAnother = owner !== undefined && owner.peer.id !== peer.id;
-    const current = findSession(peer, sessionId);
-    if (ownedByAnother || (current && attempt <= current.attempt)) {
-      sendError(connection, "bad-message", sessionId);
-      return;
-    }
-    const { peer: reserved, dropped } = withSession(peer, { id: sessionId, attempt, lease: null });
-    connection.savePeer(reserved);
-    await Promise.all([
-      this.#startSession(reserved, request),
-      ...dropped.map(({ lease }) => this.#leases.release(lease, peer.userHash)),
-    ]);
-  }
-
-  async #startSession(reserved: ViewerPeer, request: SessionRequest): Promise<void> {
-    const refusal = await this.#offerRoute(reserved, request);
-    if (!refusal) return;
-    const viewer = this.#members.viewerAt(reserved.id, request.sessionId, request.attempt);
-    if (!viewer) return;
-    viewer.connection.savePeer(withoutSession(viewer.peer, request.sessionId));
-    sendError(viewer.connection, refusal, request.sessionId);
-  }
-
-  async #offerRoute(
-    { id: viewerId, userHash }: ViewerPeer,
-    request: SessionRequest,
-  ): Promise<ServerErrorCode | null> {
-    const { sessionId, attempt, route } = request;
-    if (!this.hostOnline()) return "host-offline";
-    if (!this.#services.routes.includes(route)) return "route-unavailable";
-    if (!(await this.#services.limiter.consume("session-request", userHash))) return "rate-limited";
-    const issued = await this.#leases.issue(route, userHash);
-    if (typeof issued === "string") return issued;
-
-    const { iceServers, lease } = issued;
-    const viewer = this.#members.viewerAt(viewerId, sessionId, attempt);
-    const host = this.#members.liveHost();
-    if (!viewer || !host) {
-      await this.#leases.release(lease, userHash);
-      return viewer ? "host-offline" : null;
-    }
-    viewer.connection.savePeer(withSession(viewer.peer, { id: sessionId, attempt, lease }).peer);
-    const relayOnly = isRelayRoute(route);
-    send(viewer.connection, {
-      type: "session.ice",
-      sessionId,
-      attempt,
-      route,
-      relayOnly,
-      iceServers,
-    });
-    send(host.connection, { ...request, iceServers });
-    return null;
-  }
-
-  async #endSession({ connection, peer }: Member<ViewerPeer>, sessionId: string): Promise<void> {
-    const session = findSession(peer, sessionId);
-    if (!session) return;
-    connection.savePeer(withoutSession(peer, sessionId));
-    await this.#leases.release(session.lease, peer.userHash);
-  }
-
-  async #releaseAll(peer: ViewerPeer): Promise<void> {
-    await Promise.all(peer.sessions.map(({ lease }) => this.#leases.release(lease, peer.userHash)));
   }
 
   #announceHost(hostOnline: boolean): void {

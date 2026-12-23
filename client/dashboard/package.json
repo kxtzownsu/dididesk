@@ -11,8 +11,6 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
-    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.1",
-    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@dididesk/client": "workspace:*",
     "@dididesk/grants": "workspace:*",
     "@dididesk/protocol": "workspace:*",

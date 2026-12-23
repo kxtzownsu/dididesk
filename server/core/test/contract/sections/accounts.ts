@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
+import { generateSigningKey } from "@dididesk/grants";
 import { Machine } from "@dididesk/protocol";
 import * as v from "valibot";
 import { ApiClient, expectBody, expectError } from "../support/client.ts";
-import { PASSWORD, randomEmail, signUp } from "../support/people.ts";
-import type { Section } from "../support/server.ts";
+import { PASSWORD, proofOf, randomEmail, signUp } from "../support/people.ts";
+import type { ContractServer, Section } from "../support/server.ts";
 
 const SIGN_IN = "/api/auth/sign-in/email";
 const SIGN_UP = "/api/auth/sign-up/email";
+
+async function signInAnywhere(server: ContractServer, email: string): Promise<number> {
+  const attempt = { email, password: PASSWORD };
+  return (await new ApiClient(server).post(SIGN_IN, attempt)).status;
+}
 
 export const accountSection: Section = ({ describe, test }, server) => {
   describe("accounts", () => {
@@ -38,9 +44,9 @@ export const accountSection: Section = ({ describe, test }, server) => {
 
     test("refuses cookie writes from another origin or without one", async () => {
       const client = await signUp(server());
-      const key = "A".repeat(43);
+      const proof = await proofOf(await generateSigningKey());
       for (const origin of ["https://evil.example", "null", ""]) {
-        const body = { key, label: "Laptop" };
+        const body = { proof, label: "Laptop" };
         const reply = await client.request("POST", "/api/devices", { body, headers: { origin } });
         expectError(reply, 403, "forbidden");
       }
@@ -51,6 +57,21 @@ export const accountSection: Section = ({ describe, test }, server) => {
       const client = new ApiClient(server(), { origin: "https://evil.example" });
       const reply = await client.post(SIGN_IN, { email: randomEmail(), password: PASSWORD });
       expectError(reply, 403, "forbidden");
+    });
+
+    test("limits sign-in attempts for one email from many addresses", async () => {
+      const email = randomEmail();
+      const attempts = Array.from({ length: 70 }, () => signInAnywhere(server(), email));
+      const statuses = new Set(await Promise.all(attempts));
+      assert.deepEqual(statuses, new Set([401, 429]));
+      assert.equal(await signInAnywhere(server(), email.toUpperCase()), 429);
+      assert.equal(await signInAnywhere(server(), randomEmail()), 401);
+    });
+
+    test("offers no way to test a password without signing in", async () => {
+      const client = await signUp(server());
+      const reply = await client.post("/api/auth/verify-password", { password: PASSWORD });
+      assert.equal(reply.status, 404);
     });
 
     test("limits sign-in attempts from one address", async () => {

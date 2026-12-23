@@ -43,6 +43,8 @@ export const ServerRevoked = v.object({
   issuer: PublicKey,
 });
 
+export const ServerDisconnect = v.object({ type: v.literal("server.disconnect") });
+
 export const ServerError = v.object({
   type: v.literal("server.error"),
   code: ServerErrorCode,
@@ -120,6 +122,7 @@ export const FromServer = v.variant("type", [
   ServerReady,
   ServerPresence,
   ServerRevoked,
+  ServerDisconnect,
   ServerError,
   SessionIce,
 ]);
@@ -143,7 +146,13 @@ export const ToViewer = v.variant("type", [
   SessionIce,
   FromHost,
 ]);
-export const ToHost = v.variant("type", [ServerReady, ServerRevoked, ServerError, FromViewer]);
+export const ToHost = v.variant("type", [
+  ServerReady,
+  ServerRevoked,
+  ServerDisconnect,
+  ServerError,
+  FromViewer,
+]);
 
 export type FromServer = v.InferOutput<typeof FromServer>;
 export type FromViewer = v.InferOutput<typeof FromViewer>;

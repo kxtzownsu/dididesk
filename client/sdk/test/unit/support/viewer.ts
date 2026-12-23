@@ -12,6 +12,7 @@ import { until } from "./until.ts";
 
 const FAST: Timing = {
   readyTimeoutMs: 200,
+  grantTimeoutMs: 200,
   pingIntervalMs: 1000,
   disconnectGraceMs: 20,
   endReasonGraceMs: 20,

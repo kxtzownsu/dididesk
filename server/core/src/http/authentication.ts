@@ -1,4 +1,4 @@
-import { readIssuer, verifyProjectToken } from "@dididesk/grants";
+import { readIssuer, verifyHostToken, verifyKeyProof, verifyProjectToken } from "@dididesk/grants";
 import { Token } from "@dididesk/protocol";
 import type { Context, MiddlewareHandler } from "hono";
 import * as v from "valibot";
@@ -13,6 +13,28 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function readBearer(context: Context): string | null {
   return /^Bearer ([^\s]+)$/i.exec(context.req.header("authorization") ?? "")?.[1] ?? null;
+}
+
+export async function requireHostToken(
+  context: Context,
+  { clock, configuration }: AppDependencies,
+  { machineId, hostKey }: { machineId: string; hostKey: string },
+): Promise<void> {
+  const token = readBearer(context);
+  const timing = { now: clock.now() };
+  const claims = v.is(Token, token)
+    ? await verifyHostToken(token, hostKey, configuration.publicOrigin, timing)
+    : null;
+  if (claims?.mid !== machineId) throw new ApiFailure("unauthorized", "invalid host token");
+}
+
+export async function requireKeyProof(
+  { clock, configuration }: AppDependencies,
+  proof: string,
+): Promise<string> {
+  const key = await verifyKeyProof(proof, configuration.publicOrigin, { now: clock.now() });
+  if (!key) throw new ApiFailure("bad-request", "invalid or expired key proof");
+  return key;
 }
 
 export function requireSameOrigin(publicOrigin: string): MiddlewareHandler {

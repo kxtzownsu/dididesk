@@ -1,67 +1,151 @@
-import { isRelayRoute, type Route, type ServerErrorCode } from "@dididesk/protocol";
-import type { IceLease, IceProviders } from "../ice/provider.ts";
+import { randomId } from "@dididesk/grants";
+import { type IceServer, isRelayRoute, type Route, type ServerErrorCode } from "@dididesk/protocol";
+import type { IceProvider, IceProviders } from "../ice/provider.ts";
 import type { RelayUsage } from "../ice/usage.ts";
+import type { RelayLease, RelayLeaseStore } from "../store/relay-leases.ts";
 import type { Clock } from "../support/clock.ts";
 import { describeError, type Log } from "../support/log.ts";
-import type { RelayLease } from "./peers.ts";
 
+export const MAX_RELAY_LEASES_PER_MACHINE = 4;
+const PAID_SECONDS = 60;
+const UNMETERED_SECONDS = 600;
+const RETRY_MS = 60_000;
+
+export type WakeAt = (machineId: string, at: number) => Promise<void>;
 export type LeaseServices = {
   iceProviders: IceProviders;
   relayUsage: RelayUsage | null;
+  relayLeases: RelayLeaseStore;
   clock: Clock;
   log: Log;
 };
-export type IssuedLease = { iceServers: IceLease["iceServers"]; lease: RelayLease };
-export type LeaseRefusal = Extract<ServerErrorCode, "route-unavailable" | "relay-limit">;
+export type LeaseRequest = {
+  route: Route;
+  machineId: string;
+  accountHash: string;
+  userHash: string;
+};
+export type IssuedRoute = { iceServers: IceServer[]; leaseId: string | null };
+export type RouteRefusal = Extract<ServerErrorCode, "route-unavailable" | "relay-limit">;
+
+function committedUntil(lease: RelayLease, provider: IceProvider | undefined): number {
+  return provider && !provider.revoke ? lease.startedAt + provider.lifetimeSeconds * 1000 : 0;
+}
 
 export class RelayLeases {
   readonly #services: LeaseServices;
+  readonly #wakeAt: WakeAt;
 
-  constructor(services: LeaseServices) {
+  constructor(services: LeaseServices, wakeAt: WakeAt) {
     this.#services = services;
+    this.#wakeAt = wakeAt;
   }
 
-  async issue(route: Route, userHash: string): Promise<IssuedLease | LeaseRefusal> {
-    const { iceProviders, relayUsage, clock, log } = this.#services;
-    const provider = iceProviders[route];
+  async issue(request: LeaseRequest): Promise<IssuedRoute | RouteRefusal> {
+    const { route, userHash } = request;
+    const provider = this.#services.iceProviders[route];
     if (!provider) return "route-unavailable";
+    let leaseId: string | null = null;
     try {
-      if (isRelayRoute(route) && (await relayUsage?.isExhausted(userHash, clock.now()))) {
-        return "relay-limit";
+      if (isRelayRoute(route)) {
+        leaseId = await this.#open(request, provider);
+        if (leaseId === null) return "relay-limit";
       }
       const { iceServers, revocation } = await provider.issue(userHash);
-      return { iceServers, lease: { route, startedAt: clock.now().getTime(), revocation } };
+      if (leaseId !== null) await this.#services.relayLeases.setRevocation(leaseId, revocation);
+      return { iceServers, leaseId };
     } catch (error) {
-      log({ level: "error", message: "ice route failed", route, error: describeError(error) });
+      this.#report("ice route failed", route, error);
+      if (leaseId !== null) await this.release(leaseId);
       return "route-unavailable";
     }
   }
 
-  async release(lease: RelayLease | null, userHash: string): Promise<void> {
-    if (!lease || !isRelayRoute(lease.route)) return;
-    await Promise.all([this.#revoke(lease), this.#recordUsage(lease, userHash)]);
-  }
-
-  async #revoke({ route, revocation }: RelayLease): Promise<void> {
-    if (revocation === null) return;
-    try {
-      await this.#services.iceProviders[route]?.revoke?.(revocation);
-    } catch (error) {
-      const message = "revoking relay credentials failed";
-      this.#services.log({ level: "error", message, route, error: describeError(error) });
-    }
-  }
-
-  async #recordUsage({ route, startedAt }: RelayLease, userHash: string): Promise<void> {
-    const { relayUsage, clock, log } = this.#services;
-    if (!relayUsage) return;
+  async release(leaseId: string): Promise<void> {
+    const { clock, relayLeases, relayUsage, iceProviders } = this.#services;
     const now = clock.now();
-    const seconds = Math.max(0, Math.ceil((now.getTime() - startedAt) / 1000));
-    try {
-      await relayUsage.record(userHash, seconds, now);
-    } catch (error) {
-      const message = "recording relay usage failed";
-      log({ level: "error", message, route, error: describeError(error) });
+    const lease = await relayLeases.end(leaseId, now.getTime());
+    if (!lease) return;
+    const spentUntil = Math.max(now.getTime(), committedUntil(lease, iceProviders[lease.route]));
+    const unused = Math.floor((lease.dueAt - spentUntil) / 1000);
+    if (relayUsage && unused > 0) await relayUsage.giveBack(lease.accountHash, unused, now);
+    await this.#revoke(lease);
+  }
+
+  async renewDue(machineId: string, isHeld: (leaseId: string) => boolean): Promise<string[]> {
+    const now = this.#services.clock.now().getTime();
+    const due = await this.#services.relayLeases.listDue(machineId, now);
+    const exhausted: string[] = [];
+    for (const lease of due) {
+      if (lease.endedAt !== null) await this.#revoke(lease);
+      else if (!isHeld(lease.id)) await this.release(lease.id);
+      else if (!(await this.#extend(lease))) exhausted.push(lease.id);
     }
+    return exhausted;
+  }
+
+  async scheduleNext(machineId: string): Promise<void> {
+    const dueAt = await this.#services.relayLeases.nextDue(machineId);
+    if (dueAt !== null) await this.#wakeAt(machineId, dueAt);
+  }
+
+  async retryLater(machineId: string): Promise<void> {
+    await this.#wakeAt(machineId, this.#services.clock.now().getTime() + RETRY_MS);
+  }
+
+  async #open(
+    { route, machineId, accountHash }: LeaseRequest,
+    provider: IceProvider,
+  ): Promise<string | null> {
+    const { clock, relayLeases, relayUsage } = this.#services;
+    const now = clock.now();
+    const startedAt = now.getTime();
+    const paid = provider.revoke ? PAID_SECONDS : Math.max(PAID_SECONDS, provider.lifetimeSeconds);
+    const seconds = relayUsage ? paid : UNMETERED_SECONDS;
+    const id = randomId();
+    const lease = { id, machineId, accountHash, route, startedAt };
+    const dueAt = startedAt + seconds * 1000;
+    if (!(await relayLeases.open({ ...lease, dueAt }, MAX_RELAY_LEASES_PER_MACHINE))) return null;
+    if (relayUsage && !(await relayUsage.reserve(accountHash, seconds, now))) {
+      await relayLeases.remove(id);
+      return null;
+    }
+    await this.scheduleNext(machineId);
+    return id;
+  }
+
+  async #extend({ id, accountHash, dueAt }: RelayLease): Promise<boolean> {
+    const { clock, relayLeases, relayUsage } = this.#services;
+    const now = clock.now();
+    if (!relayUsage) {
+      await relayLeases.setDue(id, now.getTime() + UNMETERED_SECONDS * 1000);
+      return true;
+    }
+    const seconds = Math.ceil((now.getTime() - dueAt) / 1000) + PAID_SECONDS;
+    if (!(await relayUsage.reserve(accountHash, seconds, now))) return false;
+    await relayLeases.setDue(id, dueAt + seconds * 1000);
+    return true;
+  }
+
+  async #revoke({ id, machineId, route, revocation, ...lease }: RelayLease): Promise<void> {
+    const { clock, relayLeases, iceProviders } = this.#services;
+    const provider = iceProviders[route];
+    const now = clock.now().getTime();
+    const expired = provider && now >= lease.startedAt + provider.lifetimeSeconds * 1000;
+    if (revocation !== null && provider?.revoke && !expired) {
+      try {
+        await provider.revoke(revocation);
+      } catch (error) {
+        this.#report("revoking relay credentials failed", route, error);
+        await relayLeases.setDue(id, now + Math.max(RETRY_MS, now - (lease.endedAt ?? now)));
+        await this.scheduleNext(machineId);
+        return;
+      }
+    }
+    await relayLeases.remove(id);
+  }
+
+  #report(message: string, route: Route, error: unknown): void {
+    this.#services.log({ level: "error", message, route, error: describeError(error) });
   }
 }

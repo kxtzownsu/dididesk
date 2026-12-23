@@ -1,6 +1,7 @@
 import type { ServerConfig } from "@dididesk/protocol";
 import { Hono } from "hono";
 import { AUTH_PATH, createAuth } from "./auth/auth.ts";
+import { isSignupOpen } from "./auth/signup.ts";
 import { limitBody } from "./http/body.ts";
 import type { AppDependencies } from "./http/dependencies.ts";
 import type { AppEnvironment } from "./http/environment.ts";
@@ -16,7 +17,7 @@ import { addressBucket } from "./limits/address.ts";
 import { describeError } from "./support/log.ts";
 
 export function createApp(dependencies: AppDependencies) {
-  const { configuration, clientAddress, dashboard, log } = dependencies;
+  const { configuration, database, clientAddress, dashboard, log } = dependencies;
   const auth = createAuth(dependencies);
   const app = new Hono<AppEnvironment>();
 
@@ -28,8 +29,9 @@ export function createApp(dependencies: AppDependencies) {
   app.use("/api/*", limitBody);
 
   app.get("/api/health", (context) => context.json({ status: "ok" }));
-  app.get("/api/config", (context) => {
-    const { name, routes, signup } = configuration;
+  app.get("/api/config", async (context) => {
+    const { name, routes } = configuration;
+    const signup = await isSignupOpen(database, configuration.signup);
     const response: ServerConfig = { name, routes, signup };
     return context.json(response);
   });

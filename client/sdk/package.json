@@ -2,7 +2,7 @@
   "name": "@dididesk/client",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser viewer, device keys and pairing for Dididesk",
+  "description": "Browser viewer, device keys, pairing and backend signing for Dididesk",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -14,7 +14,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./device": "./src/device/index.ts",
-    "./pairing": "./src/pairing/index.ts"
+    "./pairing": "./src/pairing/index.ts",
+    "./server": "./src/server/index.ts"
   },
   "scripts": {
     "build": "tsdown",

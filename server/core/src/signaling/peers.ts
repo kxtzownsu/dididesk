@@ -1,18 +1,17 @@
-import type { Route } from "@dididesk/protocol";
-
-export type RelayLease = { route: Route; startedAt: number; revocation: string | null };
-export type ViewerSession = { id: string; attempt: number; lease: RelayLease | null };
+export type ViewerSession = { id: string; attempt: number; leaseId: string | null };
 
 type PeerBase = { id: string; machineId: string; ready: boolean };
 export type HostPeer = PeerBase & {
   role: "host";
   pingedAt: number;
   revokedBeforeReady: string[];
+  disconnectBeforeReady: boolean;
 };
 export type ViewerPeer = PeerBase & {
   role: "viewer";
   issuer: string;
   userHash: string;
+  accountHash: string;
   sessions: ViewerSession[];
 };
 export type Peer = HostPeer | ViewerPeer;

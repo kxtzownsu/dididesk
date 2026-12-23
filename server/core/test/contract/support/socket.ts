@@ -113,6 +113,10 @@ export class SignalingSocket {
     assert.equal(await this.nextText(), "pong");
   }
 
+  pendingCount(): number {
+    return this.#received.length;
+  }
+
   closeCode(): Promise<number> {
     return this.#closed;
   }

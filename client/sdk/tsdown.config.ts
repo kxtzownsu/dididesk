@@ -6,6 +6,7 @@ export default defineConfig({
     index: "src/index.ts",
     device: "src/device/index.ts",
     pairing: "src/pairing/index.ts",
+    server: "src/server/index.ts",
   },
   format: "esm",
   platform: "neutral",

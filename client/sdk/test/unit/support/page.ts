@@ -93,6 +93,8 @@ export function openPage(): Page {
   install("MediaStream", FakeMediaStream);
   install("ResizeObserver", FakeResizeObserver);
 
+  defineValue(PointerEvent.prototype, "getModifierState", () => false);
+
   const video = document.createElement("video");
   const surface = document.createElement("div");
   surface.append(video);

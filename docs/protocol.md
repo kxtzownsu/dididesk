@@ -21,6 +21,7 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 | `dididesk-enroll+jwt`  | The recovery key          | `v: 1`, `iss`, `aud` (machineId), `dk` (device public key), `label`, `iat`, `exp`, `jti`                                             |
 | `dididesk-host+jwt`    | The host key              | `v: 1`, `iss`, `aud` (server origin), `mid` (machineId), `iat`, `exp`, `jti`                                                         |
 | `dididesk-project+jwt` | A project key             | `v: 1`, `iss`, `aud` (server origin), `sub` (the project's own user id), `iat`, `exp`, `jti`                                         |
+| `dididesk-key+jwt`     | A device or project key   | `v: 1`, `iss`, `aud` (server origin), `iat`, `exp`, `jti`                                                                            |
 
 A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`.
 
@@ -40,12 +41,16 @@ hostProof  = HMAC-SHA256(pairKey, "host\n" + machineId + "\n" + hostKey + "\n" +
 claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" + issuerKey + "\n" + issuerKind)
 ```
 
-1. The host picks a `machineId`, a lookup and a secret, then sends `POST /api/pairings`. It gets a pairing id and a poll token.
+1. The host picks a `machineId`, a lookup and a secret, then sends `POST /api/pairings` with a host token for that `machineId` as the bearer token. The server checks it against the `hostKey` in the body, so only the computer itself can register its `machineId`. The host gets a pairing id and a poll token.
 2. The claimer sends the lookup to `POST /api/pairings/lookup` and checks `hostProof`, which proves the host key is genuine.
 3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
 4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. After a bad proof the host trusts nobody and starts again with a new `machineId`, code and pairing, because the server has already registered the old one.
 
 A pairing lasts 5 minutes and can be claimed once. If someone else claims a code first, `claim` answers 409 and the claimer tells the user to remove that access on the host and pair again. After pairing, the host shows who got access, with the fingerprint of the key.
+
+## Registering keys
+
+`POST /api/devices` takes `proof` and `label`, and `POST /api/projects` takes `proof` and `name`. The proof is an `dididesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
 
 ## Recovery
 
@@ -80,6 +85,8 @@ The host only ever uses `issuers` to remove keys, never to add them. A dishonest
 
 A removed key can come back only through a new pairing, or an enrollment token whose `iat` is later than the removal. The host remembers removals for 10 minutes, which outlasts any enrollment token.
 
+`DELETE /api/machines/:id/sessions` ends whatever is running on a machine without removing anyone's access. The server sends the host `server.disconnect` and closes the viewers' sockets with 4001. The host ends its session with `access-removed` and keeps its issuers. A site uses this when someone's subscription ends, together with refusing to sign new grants. It has to go through the host, because a direct connection keeps working without a viewer's signaling socket.
+
 Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` stops it from reconnecting but removes nothing, because a broken server can answer the same way.
 
 ## Signaling socket
@@ -88,13 +95,14 @@ Close code 4001 on the host's socket means the machine itself was removed. The h
 
 Either side may send the text `ping`, and the server answers `pong`. Hosts ping every 30 seconds.
 
-A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's relay credentials, which ends a relayed connection.
+A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's Cloudflare relay credentials, which can end a relayed connection. coturn has no way to revoke, so its credentials stop accepting new connections after 10 minutes instead.
 
 | Message             | From   | To     | Fields                                                                                                                                |
 | ------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`, and `issuers` for hosts                                                |
 | `server.presence`   | server | viewer | `hostOnline`                                                                                                                          |
 | `server.revoked`    | server | host   | `issuer`                                                                                                                              |
+| `server.disconnect` | server | host   |                                                                                                                                       |
 | `server.error`      | server | both   | `code`, `message`, optional `sessionId`                                                                                               |
 | `session.request`   | viewer | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`, optional `enrollment`. The server adds `iceServers` before forwarding |
 | `session.ice`       | server | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                            |

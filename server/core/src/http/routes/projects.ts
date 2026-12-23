@@ -10,7 +10,7 @@ import {
   saveProject,
 } from "../../store/projects.ts";
 import { settleAll } from "../../support/settle.ts";
-import { requireUser } from "../authentication.ts";
+import { requireKeyProof, requireUser } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { UserEnvironment } from "../environment.ts";
@@ -27,12 +27,13 @@ export function projectRoutes(dependencies: AppDependencies, auth: Auth) {
   });
 
   routes.post("/", async (context) => {
-    const request = await readBody(context, RegisterProjectRequest);
+    const { proof, name } = await readBody(context, RegisterProjectRequest);
+    const key = await requireKeyProof(dependencies, proof);
     const createdAt = clock.now().getTime();
     const userId = context.get("userId");
-    const project = await saveProject(database, { ...request, userId, createdAt });
+    const project = await saveProject(database, { key, name, userId, createdAt });
     if (!project) {
-      const taken = await isProject(database, request.key);
+      const taken = await isProject(database, key);
       const limit = `an account can have ${MAX_PROJECTS_PER_USER} projects`;
       throw new ApiFailure("conflict", taken ? "this key is registered to someone else" : limit);
     }

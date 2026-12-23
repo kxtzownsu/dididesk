@@ -11,6 +11,7 @@ export function createDurableHub({ MACHINE_ROOMS: rooms }: WorkerEnvironment): S
       );
       return new Set(states.filter(({ online }) => online).map(({ id }) => id));
     },
+    endSessions: (machineId) => rooms.getByName(machineId).endSessions(),
     disconnectMachine: (machineId) => rooms.getByName(machineId).disconnectAll(),
     disconnectIssuer: (machineId, issuer) => rooms.getByName(machineId).disconnectIssuer(issuer),
   };

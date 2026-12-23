@@ -1,11 +1,10 @@
-import { type ErrorCode, DidideskError } from "@dididesk/client/pairing";
+import { type ErrorCode, DidideskError } from "@dididesk/client/server";
 import { Hono } from "hono";
 import type { Config } from "../config.ts";
 import { signViewerGrant } from "../grant.ts";
 import type { AppEnvironment } from "../http/environment.ts";
 import { readBody, requirePaidPlan, requireUser } from "../http/guards.ts";
-import { pairMachine } from "../machines/dididesk.ts";
-import { removeMachine } from "../machines/remove.ts";
+import { pairMachine, unpairMachine } from "../machines/dididesk.ts";
 import type { MachineStore } from "../machines/store.ts";
 import type { Sessions } from "../sessions.ts";
 import { GrantRequestBody, PairRequest } from "../shared/api.ts";
@@ -67,7 +66,8 @@ export function machineRoutes({ config, machines, sessions }: MachineRouteDepend
     if (!machines.owns(userId, machineId)) {
       return context.json({ error: "No such computer" }, 404);
     }
-    await removeMachine(config, machines, userId, machineId);
+    await unpairMachine(config, userId, machineId);
+    machines.remove(userId, machineId);
     return context.body(null, 204);
   });
 

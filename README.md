@@ -30,7 +30,13 @@ Building it needs macOS 13 or later, the Go version in [`host/go.mod`](host/go.m
 bash host/packaging/macos/build-app.sh build
 ```
 
-That writes `build/Dididesk.app`. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
+That writes `build/Dididesk.app`. The first time, tell it where your server is, using one of the two servers below:
+
+```sh
+open build/Dididesk.app --args --server https://desk.example.com
+```
+
+It runs in the menu bar and shows a pairing code to type into the server's dashboard, or into your own app if you embed Dididesk. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
 ### Hosted on Cloudflare
 
@@ -52,7 +58,15 @@ bun run wrangler secret put TURN_KEY_API_TOKEN
 bun run deploy
 ```
 
-`AUTH_SECRET` is any random string of 32 characters or more. Sign-up is open as shipped, so create your account right away, then set `SIGNUP` to `"false"` and deploy again.
+`AUTH_SECRET` is any random string of 32 characters or more.
+
+Create your account as soon as the deploy finishes. The first account is yours and sign-up closes behind it. If it's already closed on your first visit, someone got there before you, so clear the accounts and register straight away:
+
+```sh
+bun run wrangler d1 execute dididesk --remote --command "DELETE FROM user"
+```
+
+To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
 
 ### Self-hosted
 
@@ -63,7 +77,13 @@ cd deploy
 ./setup.sh
 ```
 
-Set `DOMAIN` in the new `.env`, then follow [the self-hosting guide](docs/self-hosting.md), which covers ports, routes, coturn and closing sign-up.
+Set `DOMAIN` in the new `.env`, then start it:
+
+```sh
+docker compose up -d --build
+```
+
+Create your account straight away, because the first account is yours and sign-up closes behind it. [The self-hosting guide](docs/self-hosting.md) covers ports, routes, coturn, adding people and what to do if sign-up is already closed.
 
 ### Embedded in your app
 
@@ -72,11 +92,9 @@ Your app keeps its own login and subscription check. Your backend pairs computer
 ```sh
 cd examples/embed
 cp .env.example .env
-bun run key
-bun run start
 ```
 
-Before the last step, put the printed key in `.env`, point `DIDIDESK_URL` at your server and register the public key in its dashboard. [The embedding guide](docs/embedding.md) walks through it, including the single endpoint to add to an existing backend.
+Set `DIDIDESK_URL` in `.env` to your server's address and run `bun run key`. Add the key it prints to `.env`, register the proof it prints in your server's dashboard within five minutes, then start the example with `bun run start`. [The embedding guide](docs/embedding.md) walks through it, including the single endpoint to add to an existing backend.
 
 ## Repository layout
 

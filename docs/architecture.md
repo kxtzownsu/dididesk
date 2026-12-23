@@ -49,16 +49,20 @@ The host keeps a list of **issuers**, the public keys allowed to sign grants for
 
 Removing access reaches the host as well as the server. It drops an issuer when someone removes it in its menu, when the server says the device was removed, or when the server's list of admitted keys no longer includes it, and it forgets everything when the server says the computer itself was removed. The host only ever uses that list to remove keys. A dishonest server can therefore lock people out, which it could do anyway by going offline, but it can't let anyone in that way. A server that also serves the dashboard can change the page instead, which is the first limit below.
 
+Access can stay while sessions end. A site whose user stops paying refuses to sign new grants and asks the server to disconnect the computer, which reaches the host because a direct connection doesn't depend on the viewer staying connected to the server.
+
 ## Known limits
 
 **Whoever serves the web page can change its code.** The signatures protect you from a compromised signaling server or relay, and they do nothing against a compromised dashboard or embedding site. A changed page can use the keys your browser holds, ask for grants as you, watch the screen and type. Self-hosting moves that trust to you. The dashboard sends a strict Content-Security-Policy and loads no third-party scripts, which lowers the chance of this but doesn't remove it.
 
 - **An embedding backend can reach every computer paired with it.** It holds the project key and supplies each host key to its pages, so its users trust it completely.
 - **The server sees metadata.** It knows accounts, computer names, who connects to what and from where, and it can refuse service. A relay sees encrypted traffic and IP addresses, and a direct connection shows each side the other's address.
-- **A grant is checked when a session starts.** Letting it expire doesn't end a running session. Something has to remove the access.
-- **A project can only remove whole computers.** There's no way for an embedding site to end one user's session and keep their computer paired.
+- **A grant is checked when a session starts.** Letting it expire doesn't end a running session. Something has to end it or remove the access.
+- **Ending sessions doesn't cancel grants.** A grant that was signed earlier and hasn't expired can start a new session, which only a page altered to reuse it would do.
+- **Ending sessions needs the computer to be listening.** One that has lost its connection to the server can't be told, so a direct connection to it could carry on.
 - **A computer that's offline when it's deleted keeps the old key** until someone removes it in its menu. The server refuses it in the meantime.
-- **coturn credentials can't be revoked.** They stay usable for relaying until they expire, a day by default, even after the session ends. Cloudflare's are revoked when the viewer disconnects. They give no access to any computer, only to relay bandwidth.
+- **coturn credentials can't be revoked.** They expire ten minutes after they're issued, and until then they can open relay connections even if the session is over. Cloudflare's are revoked when the viewer disconnects. Either kind gives relay bandwidth and no access to any computer.
+- **Relay use is charged to the owner.** It counts against the account that owns the computer or project, not the grant's `sub`, so one user of an embedding site can use up the allowance for all of them.
 - **Whoever claims a pairing code first gets access.** Anyone who sees the code within its five minutes could be that person. The claim then fails for you, and the host shows who got in so you can remove them.
 - **The computer itself is trusted.** Someone who already controls it, or the account the host runs under, is outside what Dididesk defends against.
 - **None of this has been independently audited.**

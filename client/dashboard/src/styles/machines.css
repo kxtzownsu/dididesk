@@ -1,0 +1,154 @@
+.hero.ui-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.hero-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 300px;
+  padding: 14px;
+}
+
+.ui-dither.scene-fill,
+.hero-stage .scene {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-identity {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: min(300px, 100%);
+  max-width: 100%;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-inset);
+  background: var(--bg);
+}
+
+.hero-identity h2 {
+  font-family: var(--font-pixel);
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.fact {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+.fact-wide {
+  grid-column: span 3;
+}
+
+.fact dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.fact-wide dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fact-wide code {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+
+.rows .row-title::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-inset);
+  content: "";
+}
+
+.rows li:has(a.row-title):hover {
+  background: rgb(255 255 255 / 0.03);
+}
+
+.rows li[data-selected] {
+  background: var(--raised);
+}
+
+.rows li > :is(a, button) {
+  position: relative;
+}
+
+.route-order {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.route-order li::marker {
+  color: var(--accent-200);
+  font-family: var(--font-pixel);
+}
+
+.empty.ui-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.empty .panel-body {
+  padding: 22px;
+}
+
+.scene-tall.ui-dither {
+  height: 240px;
+}
+
+.page > .dead-end {
+  justify-self: center;
+  margin-top: 8vh;
+}
+
+@media (max-width: 560px) {
+  .machine-rows li {
+    flex-wrap: wrap;
+  }
+
+  .machine-rows .row-main {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .machine-rows li > :is(a, button) {
+    margin-left: 56px;
+  }
+
+  .fact,
+  .fact-wide {
+    grid-column: 1 / -1;
+  }
+
+  .hero-identity {
+    width: 100%;
+  }
+}

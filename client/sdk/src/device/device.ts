@@ -4,7 +4,10 @@ import {
   type Permission,
   signGrant,
   type SigningKey,
+  signKeyProof,
 } from "@dididesk/grants";
+import { requireSecureContext } from "../secure-context.ts";
+import { serverEndpoint } from "../server-url.ts";
 import { type DeviceStore, IndexedDeviceStore } from "./device-store.ts";
 
 export type DeviceGrantRequest = {
@@ -18,6 +21,7 @@ export interface Device {
   readonly publicKey: string;
   readonly fingerprint: string;
   signGrant(request: DeviceGrantRequest): Promise<string>;
+  proveKey(serverUrl: string | URL): Promise<string>;
   hostKey(machineId: string): Promise<string | null>;
   pinHostKey(machineId: string, hostKey: string): Promise<void>;
   unpinHostKey(machineId: string): Promise<void>;
@@ -48,6 +52,10 @@ export class StoredDevice implements Device {
     });
   }
 
+  async proveKey(serverUrl: string | URL): Promise<string> {
+    return signKeyProof(this.key, serverEndpoint(serverUrl, "").origin);
+  }
+
   hostKey(machineId: string): Promise<string | null> {
     return this.store.hostKey(this.userId, machineId);
   }
@@ -62,6 +70,7 @@ export class StoredDevice implements Device {
 }
 
 export async function openDevice(userId: string): Promise<Device> {
+  requireSecureContext();
   const store = new IndexedDeviceStore();
   const key = await store.loadOrSaveKey(userId, await generateSigningKey());
   return StoredDevice.create(userId, key, store);

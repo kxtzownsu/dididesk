@@ -8,7 +8,7 @@ import type { Actor } from "../store/actor.ts";
 import type { ActorEnvironment, AppEnvironment } from "./environment.ts";
 import { ApiFailure } from "./failure.ts";
 
-async function refuseAbove(
+export async function refuseAbove(
   limiter: RateLimiter,
   rule: RateLimitRule,
   key: string,

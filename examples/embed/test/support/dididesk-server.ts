@@ -2,14 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomId } from "@dididesk/grants";
+import { randomId, type SigningKey, signKeyProof } from "@dididesk/grants";
 
 const ENTRY = fileURLToPath(new URL("../../../../server/selfhost/src/index.ts", import.meta.url));
 const START_TIMEOUT_MS = 10_000;
 
 export type Dididesk = {
   origin: string;
-  registerProject: (publicKey: string) => Promise<void>;
+  registerProject: (projectKey: SigningKey) => Promise<void>;
   stop: () => Promise<void>;
 };
 
@@ -42,18 +42,17 @@ async function post(url: string, origin: string, body: object, cookie = ""): Pro
   return response;
 }
 
-async function registerProject(origin: string, publicKey: string): Promise<void> {
+async function signUpOwner(origin: string): Promise<string> {
   const account = {
     name: "Site owner",
     email: `${randomId().toLowerCase()}@example.com`,
     password: randomId(),
   };
   const signedUp = await post(`${origin}/api/auth/sign-up/email`, origin, account);
-  const cookie = signedUp.headers
+  return signedUp.headers
     .getSetCookie()
     .map((line) => line.split(";")[0])
     .join("; ");
-  await post(`${origin}/api/projects`, origin, { key: publicKey, name: "Example" }, cookie);
 }
 
 export async function startDididesk(): Promise<Dididesk> {
@@ -83,9 +82,14 @@ export async function startDididesk(): Promise<Dididesk> {
   };
   try {
     await waitUntilHealthy(origin, () => server.exitCode !== null);
+    const cookie = await signUpOwner(origin);
+    const registerProject = async (projectKey: SigningKey) => {
+      const project = { proof: await signKeyProof(projectKey, origin), name: "Example" };
+      await post(`${origin}/api/projects`, origin, project, cookie);
+    };
+    return { origin, stop, registerProject };
   } catch (error) {
     await stop();
     throw error;
   }
-  return { origin, stop, registerProject: (publicKey) => registerProject(origin, publicKey) };
 }

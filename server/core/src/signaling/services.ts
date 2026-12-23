@@ -4,6 +4,7 @@ import { createIceProviders } from "../ice/providers.ts";
 import type { RateLimiter } from "../limits/limiter.ts";
 import { listMachineIssuers } from "../store/issuers.ts";
 import { recordMachineSeen } from "../store/machines.ts";
+import { createRelayLeaseStore } from "../store/relay-leases.ts";
 import { createStoredRelayUsage } from "../store/relay-usage.ts";
 import type { Clock } from "../support/clock.ts";
 import type { Log } from "../support/log.ts";
@@ -27,6 +28,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
     clock,
     log,
     iceProviders: createIceProviders(configuration, clock),
+    relayLeases: createRelayLeaseStore(database),
     relayUsage:
       relayMinutesPerMonth === null
         ? null

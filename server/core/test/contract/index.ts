@@ -3,8 +3,10 @@ import { admissionSection } from "./sections/admission.ts";
 import { attemptSection } from "./sections/attempts.ts";
 import { closedSignupSection } from "./sections/closed-signup.ts";
 import { configurationSection } from "./sections/configuration.ts";
+import { firstSignupSection } from "./sections/first-signup.ts";
 import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
+import { relayLimitSection } from "./sections/relay-limit.ts";
 import { removalSection } from "./sections/removal.ts";
 import { signalingSection } from "./sections/signaling.ts";
 import {
@@ -54,8 +56,14 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       removalSection,
     ]);
   });
-  runner.describe("server contract with closed signup", () => {
-    const environment = { ...contractEnvironment, SIGNUP: "false" };
-    runSections(runner, () => start(environment), [closedSignupSection]);
-  });
+  const variants: [string, Record<string, string>, Section][] = [
+    ["closed signup", { SIGNUP: "closed" }, closedSignupSection],
+    ["default signup", { SIGNUP: "" }, firstSignupSection],
+    ["a relay limit", { RELAY_MINUTES_PER_MONTH: "15" }, relayLimitSection],
+  ];
+  for (const [name, changes, section] of variants) {
+    runner.describe(`server contract with ${name}`, () => {
+      runSections(runner, () => start({ ...contractEnvironment, ...changes }), [section]);
+    });
+  }
 }

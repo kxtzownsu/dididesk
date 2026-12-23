@@ -3,9 +3,11 @@ import type { ControlFromHost, NoticeCode, Route } from "@dididesk/protocol";
 import { Connection, type OpenConnection } from "../connection/connection.ts";
 import { GrantSource } from "../connection/grant-source.ts";
 import { CursorState } from "../cursor/cursor-state.ts";
+import { delay } from "../delay.ts";
 import { Emitter } from "../emitter.ts";
 import { DidideskError, toDidideskError } from "../errors.ts";
 import type { Size } from "../input/content-box.ts";
+import { claimSurface } from "../input/surface-claim.ts";
 import { supportedCodecs } from "../media/codecs.ts";
 import { Playback } from "../media/playback.ts";
 import {
@@ -17,8 +19,7 @@ import {
 } from "../media/settings.ts";
 import { isRelayed } from "../stats/report.ts";
 import type { SessionStats } from "../stats/stats-monitor.ts";
-import { type Timing, withJitter } from "../timing.ts";
-import { delay } from "./delay.ts";
+import { retryDelay, type Timing } from "../timing.ts";
 import { LiveView } from "./live-view.ts";
 import type { ConnectOptions } from "./options.ts";
 import { endCodeFor, isExpectedEnding, isFinal } from "./retry-policy.ts";
@@ -42,6 +43,7 @@ export class ViewerSession {
   private current: SessionState = { status: "connecting", route: null };
   private connection: Connection | null = null;
   private live: LiveView | null = null;
+  private releaseSurface: (() => void) | null = null;
   private peerChannels: OpenConnection["peer"]["channels"] | null = null;
   private display: Size | null = null;
   private retry = 0;
@@ -83,8 +85,8 @@ export class ViewerSession {
     while (!this.isClosed()) {
       const failure = await this.connectOnce(credentials);
       if (this.isClosed()) return;
-      const delayMs = this.timing.retryDelaysMs[this.retry];
-      if (!this.hasConnected || isFinal(failure.code) || delayMs === undefined) {
+      const delayMs = retryDelay(this.timing.retryDelaysMs, this.retry);
+      if (!this.hasConnected || isFinal(failure.code) || delayMs === null) {
         this.finish(failure);
         return;
       }
@@ -93,7 +95,7 @@ export class ViewerSession {
       this.retry += 1;
       this.enter({ status: "reconnecting", route: null, retry: this.retry });
       this.events.emit("error", failure);
-      await delay(withJitter(delayMs), this.lifetime.signal);
+      await delay(delayMs, this.lifetime.signal);
     }
   }
 
@@ -101,7 +103,14 @@ export class ViewerSession {
     const { getGrant, machineId } = this.options;
     try {
       const sessionKey = await generateSigningKey();
-      return { sessionKey, grants: new GrantSource(getGrant, machineId, sessionKey.publicKey) };
+      const grants = new GrantSource({
+        getGrant,
+        machineId,
+        viewerKey: sessionKey.publicKey,
+        timeoutMs: this.timing.grantTimeoutMs,
+        signal: this.lifetime.signal,
+      });
+      return { sessionKey, grants };
     } catch (cause) {
       throw new DidideskError("unsupported-browser", "This browser cannot create Ed25519 keys", {
         cause,
@@ -146,6 +155,7 @@ export class ViewerSession {
     if (this.isClosed()) return toDidideskError(await peer.ended());
     const connectedAt = Date.now();
     this.hasConnected = true;
+    this.holdSurface(canControl);
     if (peer.receiver) this.playback.show(peer.receiver);
     this.live = new LiveView({
       connection: { ...opened, canControl },
@@ -163,6 +173,16 @@ export class ViewerSession {
     this.leaveLive();
     if (Date.now() - connectedAt >= this.timing.stableAfterMs) this.retry = 0;
     return toDidideskError(failure);
+  }
+
+  private holdSurface(canControl: boolean): void {
+    const { input } = this.options;
+    if (canControl && input) {
+      this.releaseSurface ??= claimSurface(input);
+      return;
+    }
+    this.releaseSurface?.();
+    this.releaseSurface = null;
   }
 
   private useChannels(channels: OpenConnection["peer"]["channels"]): void {
@@ -212,6 +232,7 @@ export class ViewerSession {
   private shutDown(state: ClosedState, failure?: DidideskError): void {
     if (this.isClosed()) return;
     this.leaveLive();
+    this.holdSurface(false);
     this.lifetime.abort();
     this.connection?.end(failure ? endCodeFor(failure.code) : "viewer-left");
     this.playback.dispose();

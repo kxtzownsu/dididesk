@@ -22,6 +22,14 @@ export async function findMachine(database: Database, id: string): Promise<Machi
   return record ?? null;
 }
 
+export async function isMachineOf(database: Database, actor: Actor, id: string): Promise<boolean> {
+  const found = await database
+    .select({ id: machines.id })
+    .from(machines)
+    .where(and(eq(machines.id, id), ownedBy(actor)));
+  return found.length > 0;
+}
+
 export function listMachines(database: Database, actor: Actor): Promise<MachineRecord[]> {
   return Promise.resolve(
     database.select().from(machines).where(ownedBy(actor)).orderBy(asc(machines.createdAt)),

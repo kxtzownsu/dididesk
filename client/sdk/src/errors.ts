@@ -24,6 +24,7 @@ export type SessionErrorCode = (typeof SESSION_ERROR_CODES)[number];
 export type WarningCode = "playback-blocked" | "keyboard-lock-failed";
 export type SetupErrorCode =
   | "invalid-options"
+  | "insecure-context"
   | "invalid-code"
   | "pairing-not-found"
   | "pairing-expired"

@@ -28,13 +28,22 @@ test("addresses in one IPv6 network share a bucket", () => {
   expect(addressBucket("192.0.2.7")).toBe("192.0.2.7");
 });
 
-test("stored relay usage adds up per month", async () => {
-  const usage = createStoredRelayUsage(createTestDatabase(), 100);
+test("relay time is reserved per account and month, never past the limit", async () => {
+  const database = createTestDatabase();
+  const usage = createStoredRelayUsage(database, 100);
   const december = new Date("2026-12-31T23:59:00Z");
-  await usage.record("ada", 60, december);
-  expect(await usage.isExhausted("ada", december)).toBe(false);
-  await usage.record("ada", 40, december);
-  expect(await usage.isExhausted("ada", december)).toBe(true);
-  expect(await usage.isExhausted("bob", december)).toBe(false);
-  expect(await usage.isExhausted("ada", new Date("2027-01-01T00:00:00Z"))).toBe(false);
+  const january = new Date("2027-01-01T00:00:00Z");
+  const reserved = await Promise.all(
+    Array.from({ length: 5 }, () => usage.reserve("ada", 30, december)),
+  );
+  expect(reserved.filter(Boolean)).toHaveLength(3);
+  expect(await usage.reserve("ada", 10, december)).toBe(true);
+  expect(await usage.reserve("ada", 1, december)).toBe(false);
+  expect(await usage.reserve("bob", 101, december)).toBe(false);
+  expect(await usage.reserve("bob", 100, december)).toBe(true);
+  expect(await usage.reserve("ada", 100, january)).toBe(true);
+  await usage.giveBack("ada", 20, december);
+  expect(await usage.reserve("ada", 20, december)).toBe(true);
+  await usage.giveBack("bob", 500, december);
+  expect(await usage.reserve("bob", 101, december)).toBe(false);
 });
