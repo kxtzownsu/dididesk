@@ -33,9 +33,17 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The menu then leaves the option out.
 - The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the menu changes it.
 
+## Command line
+
+- The app takes no commands or options besides `--help` and `--version`. Otherwise any program running as the user could start it with its own server and no menu, and borrow its screen and input permissions.
+- The host treats itself as the app when its real path is inside an `.app` bundle, or when its own code signature is the app's. A copy or a link of the app's binary is refused in the same way.
+- A binary from `go build ./cmd/dididesk-host` has neither, so it keeps the commands for tests and development.
+- On a Mac, settings and logs live in the home folder from the account record, and `HOME` has no effect on them.
+
 ## Key storage
 
-- `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing.
+- `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing. The host shows the problem and tries again every 10 seconds.
+- A removal that can't be saved still ends that access at once. The host keeps the problem visible and tries to save it again until it works.
 - Everything that decides who gets in lives in the key store and never in a plain file: the host key, trusted issuers, recent removals, the recovery public key and MAC key, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
 
 ## Menu

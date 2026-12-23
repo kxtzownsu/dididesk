@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { EndCode, RejectCode, ServerErrorCode } from "./codes.ts";
 import { Digest, Id, MAX_MESSAGE_BYTES, PublicKey, Signature, Token } from "./ids.ts";
-import { IceServer, Route } from "./routes.ts";
+import { IceServers, Route } from "./routes.ts";
 
 const Attempt = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1_000_000));
 const Sdp = v.pipe(v.string(), v.minLength(1), v.maxLength(65_536));
@@ -61,7 +61,7 @@ export const SessionRequest = v.object({
   challenge: Digest,
   video: VideoRequest,
   enrollment: v.optional(Token),
-  iceServers: v.optional(v.array(IceServer)),
+  iceServers: v.optional(IceServers),
 });
 
 export const SessionIce = v.object({
@@ -70,7 +70,7 @@ export const SessionIce = v.object({
   attempt: Attempt,
   route: Route,
   relayOnly: v.boolean(),
-  iceServers: v.array(IceServer),
+  iceServers: IceServers,
 });
 
 export const SessionEnrolled = v.object({

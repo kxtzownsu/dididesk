@@ -62,7 +62,7 @@ func Status(options Options, system platform.Platform) error {
 	}
 	secrets, err := system.Keystore()
 	if err != nil {
-		return fmt.Errorf("open the key store: %w", err)
+		return fmt.Errorf("%w: %w", pairing.ErrKeystore, err)
 	}
 	machine, err := pairing.NewVault(options.Folder, secrets).Load()
 	if errors.Is(err, pairing.ErrUnpaired) {
@@ -93,7 +93,7 @@ func openVault(folder config.Folder, system platform.Platform) (*pairing.Vault, 
 	}
 	secrets, err := system.Keystore()
 	if err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("open the key store: %w", err), release())
+		return nil, nil, errors.Join(fmt.Errorf("%w: %w", pairing.ErrKeystore, err), release())
 	}
 	return pairing.NewVault(folder, secrets), release, nil
 }

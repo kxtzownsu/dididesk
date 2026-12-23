@@ -1,9 +1,16 @@
-import { DEFAULT_ROUTE_TIMEOUT_MS, DEFAULT_ROUTES, MachineName, Route } from "@dididesk/protocol";
+import {
+  DEFAULT_ROUTE_TIMEOUT_MS,
+  DEFAULT_ROUTES,
+  MachineName,
+  MAX_ICE_URLS,
+  Route,
+} from "@dididesk/protocol";
 import * as v from "valibot";
 import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
 
 const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
 const DAY_SECONDS = 86_400;
+const MAX_URLS_PER_LIST = MAX_ICE_URLS / 2;
 
 function integerBetween(minimum: number, maximum: number) {
   return v.pipe(
@@ -29,11 +36,20 @@ function listOf<const S extends v.GenericSchema<string, string>>(item: S) {
   );
 }
 
+function urlList<const S extends v.GenericSchema<string, string>>(item: S) {
+  return v.pipe(listOf(item), v.maxLength(MAX_URLS_PER_LIST));
+}
+
+function isWebOrigin(text: string): boolean {
+  if (!URL.canParse(text)) return false;
+  const url = new URL(text);
+  return /^https?:$/.test(url.protocol) && url.href === `${url.origin}/`;
+}
+
 const Origin = v.pipe(
   v.string(),
-  v.url(),
+  v.check(isWebOrigin),
   v.transform((text) => new URL(text).origin),
-  v.regex(/^https?:\/\//, "must be an http or https origin"),
 );
 const TurnUrl = v.pipe(v.string(), v.regex(/^turns?:/, "must start with turn: or turns:"));
 const StunUrl = v.pipe(v.string(), v.regex(/^stuns?:/, "must start with stun: or stuns:"));
@@ -47,9 +63,9 @@ const Environment = v.object({
   ROUTE_TIMEOUT_MS: v.optional(integerBetween(500, 60_000)),
   TURN_KEY_ID: v.optional(v.string()),
   TURN_KEY_API_TOKEN: v.optional(v.string()),
-  COTURN_URLS: v.optional(listOf(TurnUrl)),
+  COTURN_URLS: v.optional(urlList(TurnUrl)),
   COTURN_SECRET: v.optional(v.string()),
-  STUN_URLS: v.optional(listOf(StunUrl), DEFAULT_STUN_URL),
+  STUN_URLS: v.optional(urlList(StunUrl), DEFAULT_STUN_URL),
   RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS), String(DAY_SECONDS)),
   RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
 });
@@ -86,13 +102,23 @@ function readCoturn(environment: Environment): Coturn | null {
   return { urls, secret };
 }
 
+const URL_LIMIT = `takes between 1 and ${MAX_URLS_PER_LIST} comma-separated URLs`;
+const EXPECTED: Partial<Record<string, string>> = {
+  PUBLIC_ORIGIN:
+    "must be only a scheme and host, such as https://desk.example.com, with no path, query or credentials (with Docker Compose, set DOMAIN to the bare host name)",
+  COTURN_URLS: URL_LIMIT,
+  STUN_URLS: URL_LIMIT,
+};
+
 function parseEnvironment(source: Record<string, unknown>): Environment {
   const present = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
   const result = v.safeParse(Environment, present);
   if (result.success) return result.output;
-  const problems = result.issues.map(
-    (issue) => `${v.getDotPath(issue) ?? "environment"} is missing or invalid`,
-  );
+  const problems = result.issues.map((issue) => {
+    const setting = v.getDotPath(issue) ?? "environment";
+    const expected = issue.input === undefined ? undefined : EXPECTED[setting];
+    return `${setting} ${expected ?? "is missing or invalid"}`;
+  });
   throw new Error(`invalid server configuration: ${[...new Set(problems)].join(", ")}`);
 }
 

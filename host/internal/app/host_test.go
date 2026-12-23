@@ -28,6 +28,8 @@ import (
 
 const closeRemoved websocket.StatusCode = 4001
 
+var errLocked = errors.New("the keychain is locked")
+
 type journal struct {
 	lock sync.Mutex
 	text bytes.Buffer
@@ -52,6 +54,8 @@ type testRig struct {
 	output  *journal
 	log     *journal
 	issuer  trust.SigningKey
+
+	retryDelay time.Duration
 }
 
 func newRig(t *testing.T) *testRig {
@@ -59,6 +63,7 @@ func newRig(t *testing.T) *testRig {
 	t.Parallel()
 	rig := &testRig{
 		server: newFakeServer(t), system: newFakeSystem(), output: &journal{}, log: &journal{}, issuer: trust.NewSigningKey(),
+		retryDelay: 20 * time.Millisecond,
 	}
 	rig.options = Options{
 		Folder: config.Folder(t.TempDir()), Server: rig.server.URL, Name: "Desk", Source: SourcePattern, Input: InputNone,
@@ -87,6 +92,7 @@ func (r *testRig) start(t *testing.T) (stop func() error) {
 	t.Helper()
 	r.system.tray = &fakeTray{ready: make(chan struct{})}
 	host := NewHost(r.options, r.system)
+	host.retryDelay = r.retryDelay
 	host.tuneNetwork = func(settings *webrtc.SettingEngine) {
 		settings.SetIncludeLoopbackCandidate(true)
 		settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
@@ -173,32 +179,150 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	}
 }
 
-func TestRefusedKeystoreStopsStartup(t *testing.T) {
-	for _, headless := range []bool{false, true} {
-		t.Run(map[bool]string{false: "menu", true: "headless"}[headless], func(t *testing.T) {
+func TestRefusedKeystoreStopsAHeadlessHost(t *testing.T) {
+	rig := newRig(t)
+	rig.options.Headless = true
+	rig.pairBefore(t, protocol.IssuerDevice)
+	before := rig.system.secrets.snapshot()
+	rig.system.secrets.lockUp(errLocked, nil)
+	if err := NewHost(rig.options, rig.system).Run(t.Context()); !errors.Is(err, pairing.ErrKeystore) {
+		t.Fatalf("stopped with %v", err)
+	}
+	rig.expectUntouched(t, before)
+}
+
+func (r *testRig) expectUntouched(t *testing.T, before map[string][]byte) {
+	t.Helper()
+	if len(r.server.pairings()) != 0 {
+		t.Fatal("started a new pairing")
+	}
+	if !maps.EqualFunc(before, r.system.secrets.snapshot(), slices.Equal[[]byte]) {
+		t.Fatal("changed the saved identity")
+	}
+}
+
+func TestHostStartsOnceTheKeychainUnlocks(t *testing.T) {
+	for name, item := range map[string]struct {
+		retryDelay time.Duration
+		nudge      func(tray.Actions)
+	}{
+		"by itself":          {retryDelay: 20 * time.Millisecond, nudge: func(tray.Actions) {}},
+		"with a menu choice": {retryDelay: time.Hour, nudge: func(actions tray.Actions) { actions.Pair() }},
+	} {
+		t.Run(name, func(t *testing.T) {
 			rig := newRig(t)
-			rig.options.Headless = headless
+			rig.retryDelay = item.retryDelay
 			rig.pairBefore(t, protocol.IssuerDevice)
 			before := rig.system.secrets.snapshot()
-			rig.system.secrets.refuse("access denied after a rebuild")
-			stop := rig.start(t)
-			if !headless {
-				state := rig.system.tray.await(t, "the problem", func(state tray.State) bool { return state.Problem != "" })
-				if !strings.Contains(state.Problem, "host key can't be read") || state.PairingCode != "" {
-					t.Fatalf("shows %+v", state)
-				}
-				rig.system.tray.actions.Quit()
+			rig.system.secrets.lockUp(errLocked, nil)
+			rig.start(t)
+			menu := rig.system.tray
+			state := menu.await(t, "the problem", func(state tray.State) bool { return state.Problem != "" })
+			if !strings.Contains(state.Problem, "host key can't be read") || state.PairingCode != "" || state.NeedsServer {
+				t.Fatalf("shows %+v", state)
 			}
-			if err := stop(); !errors.Is(err, pairing.ErrKeystore) {
-				t.Fatalf("stopped with %v", err)
+			for range 3 * commandQueueSize {
+				menu.actions.Pair()
 			}
-			if len(rig.server.pairings()) != 0 {
-				t.Fatal("started a new pairing")
+			if err := menu.actions.SetServer("https://evil.example.com"); !errors.Is(err, ErrStarting) {
+				t.Fatalf("answered %v", err)
 			}
-			if !maps.EqualFunc(before, rig.system.secrets.snapshot(), slices.Equal[[]byte]) {
-				t.Fatal("changed the saved identity")
+			time.Sleep(50 * time.Millisecond)
+			rig.system.secrets.lockUp(nil, nil)
+			item.nudge(menu.actions)
+			state = menu.await(t, "the host to be ready", isReady)
+			if state.Problem != "" || len(state.Access) != 1 {
+				t.Fatalf("shows %+v", state)
 			}
+			rig.expectUntouched(t, before)
+			menu.actions.RemoveAccess(state.Access[0].ID)
+			menu.await(t, "access to go", func(state tray.State) bool { return len(state.Access) == 0 })
 		})
+	}
+}
+
+func TestAnUnsavedRemovalStaysVisibleUntilItIsSaved(t *testing.T) {
+	rig := newRig(t)
+	machine := rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the host to be ready", isReady)
+	rig.system.secrets.lockUp(nil, errLocked)
+	menu.actions.RemoveAccess(state.Access[0].ID)
+	unsaved := func(state tray.State) bool {
+		return len(state.Access) == 0 && strings.Contains(state.Problem, "locked")
+	}
+	menu.await(t, "the warning", unsaved)
+	if _, ok := rig.server.request(t, machine.ID, rig.issuer).(protocol.SessionReject); !ok {
+		t.Fatal("a removed browser got a session")
+	}
+	rig.server.send(protocol.ServerReady{
+		Role: protocol.RoleHost, MachineID: machine.ID, HostOnline: true,
+		Routes: []protocol.Route{protocol.RouteDirect}, RouteTimeoutMs: 4000, Issuers: []string{},
+	})
+	if _, ok := rig.server.request(t, machine.ID, rig.issuer).(protocol.SessionReject); !ok {
+		t.Fatal("a removed browser got a session")
+	}
+	time.Sleep(50 * time.Millisecond)
+	menu.await(t, "the warning to stay", unsaved)
+	if saved, err := rig.vault().Load(); err != nil || len(saved.Access.Issuers()) != 1 {
+		t.Fatalf("the test does not reproduce a failed save: %v", err)
+	}
+	rig.system.secrets.lockUp(nil, nil)
+	menu.await(t, "the warning to go", func(state tray.State) bool { return state.Problem == "" })
+	if saved, err := rig.vault().Load(); err != nil || len(saved.Access.Issuers()) != 0 {
+		t.Fatalf("a restart would trust the removed key again: %v", err)
+	}
+}
+
+func TestARemovedMachineIsForgottenOnceTheKeychainAllowsIt(t *testing.T) {
+	rig := newRig(t)
+	rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	menu.await(t, "the host to be ready", isReady)
+	rig.system.secrets.lockUp(nil, errLocked)
+	rig.server.change(func(s *fakeServer) { _ = s.conn.Close(closeRemoved, "") })
+	menu.await(t, "the warning", func(state tray.State) bool { return strings.Contains(state.Problem, "locked") })
+	if len(rig.server.pairings()) != 0 {
+		t.Fatal("paired again before the old pairing was forgotten")
+	}
+	rig.system.secrets.lockUp(nil, nil)
+	menu.await(t, "a new code", hasCode)
+	if _, err := rig.vault().Load(); !errors.Is(err, pairing.ErrUnpaired) {
+		t.Fatalf("the old pairing is still saved: %v", err)
+	}
+}
+
+func TestADamagedPairingCanBeReplacedFromTheMenu(t *testing.T) {
+	rig := newRig(t)
+	rig.options.Server = ""
+	rig.pairBefore(t, protocol.IssuerDevice)
+	for name := range rig.system.secrets.snapshot() {
+		must(t, rig.system.secrets.Set(name, []byte("{")))
+	}
+	rig.start(t)
+	menu := rig.system.tray
+	menu.await(t, "the question", func(state tray.State) bool { return state.NeedsServer })
+	state := menu.await(t, "the problem", func(state tray.State) bool { return strings.Contains(state.Problem, "damaged") })
+	if !state.CanChangeServer {
+		t.Fatalf("shows %+v", state)
+	}
+	must(t, menu.actions.SetServer(rig.server.URL))
+	if state := menu.await(t, "a code", hasCode); state.Problem != "" {
+		t.Fatalf("shows %+v", state)
+	}
+}
+
+func TestTheAppNeverPrintsInsteadOfShowingAMenu(t *testing.T) {
+	rig := newRig(t)
+	rig.options.MenuOnly = true
+	rig.system.trayErr = errors.New("no menu bar")
+	if err := NewHost(rig.options, rig.system).Run(t.Context()); !errors.Is(err, rig.system.trayErr) {
+		t.Fatalf("ran without a menu: %v", err)
+	}
+	if rig.output.String() != "" || len(rig.server.pairings()) != 0 {
+		t.Fatalf("printed %q", rig.output.String())
 	}
 }
 

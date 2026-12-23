@@ -13,6 +13,16 @@ export const IceServer = v.object({
 });
 export type IceServer = v.InferOutput<typeof IceServer>;
 
+export const MAX_ICE_URLS = 16;
+export const IceServers = v.pipe(
+  v.array(IceServer),
+  v.maxLength(MAX_ICE_URLS),
+  v.check(
+    (servers) => servers.reduce((total, { urls }) => total + urls.length, 0) <= MAX_ICE_URLS,
+    "too many ICE server addresses",
+  ),
+);
+
 export function isRelayRoute(route: Route): boolean {
   return route !== "direct";
 }

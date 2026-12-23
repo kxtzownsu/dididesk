@@ -56,9 +56,10 @@ type AccessRecord struct {
 }
 
 type Access struct {
-	save   func(AccessRecord) error
-	lock   sync.RWMutex
-	record AccessRecord
+	save    func(AccessRecord) error
+	lock    sync.RWMutex
+	record  AccessRecord
+	unsaved bool
 }
 
 func NewAccess(record AccessRecord, save func(AccessRecord) error) *Access {
@@ -120,6 +121,12 @@ func (a *Access) KeepOnly(keys []string, now time.Time) error {
 	return a.removeWhere(now, func(issuer Issuer) bool { return !slices.Contains(keys, issuer.Key) })
 }
 
+func (a *Access) SavePending() error {
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	return a.savePending()
+}
+
 func (a *Access) ReplaceRecovery(recovery RecoveryAccess) error {
 	a.lock.Lock()
 	defer a.lock.Unlock()
@@ -145,7 +152,7 @@ func (a *Access) removeWhere(now time.Time, unwanted func(Issuer) bool) error {
 	a.lock.Lock()
 	defer a.lock.Unlock()
 	if !slices.ContainsFunc(a.record.Issuers, unwanted) {
-		return nil
+		return a.savePending()
 	}
 	removals := slices.DeleteFunc(slices.Clone(a.record.Removals), func(removal Removal) bool {
 		return time.Unix(removal.At, 0).Add(removalMemory).Before(now)
@@ -158,15 +165,22 @@ func (a *Access) removeWhere(now time.Time, unwanted func(Issuer) bool) error {
 			kept = append(kept, issuer)
 		}
 	}
-	a.record.Issuers, a.record.Removals = kept, removals
-	return a.save(a.record)
+	a.record.Issuers, a.record.Removals, a.unsaved = kept, removals, true
+	return a.savePending()
+}
+
+func (a *Access) savePending() error {
+	if !a.unsaved {
+		return nil
+	}
+	return a.replaceWhenSaved(a.record)
 }
 
 func (a *Access) replaceWhenSaved(next AccessRecord) error {
 	if err := a.save(next); err != nil {
 		return err
 	}
-	a.record = next
+	a.record, a.unsaved = next, false
 	return nil
 }
 

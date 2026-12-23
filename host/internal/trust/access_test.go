@@ -148,3 +148,34 @@ func TestAccessIsLimited(t *testing.T) {
 		t.Fatalf("returned %v", err)
 	}
 }
+
+func TestAFailedRemovalIsSavedLater(t *testing.T) {
+	store := &memory{}
+	access := NewAccess(AccessRecord{}, store.save)
+	gone, kept := device(time.Time{}), device(time.Time{})
+	must(t, access.Enroll(gone))
+	must(t, access.Enroll(kept))
+	must(t, access.SavePending())
+	store.err = errors.New("keychain is locked")
+	for _, item := range []struct {
+		name string
+		try  func() error
+	}{
+		{"removing", func() error { return access.Remove([]string{gone.Key}, removedAt) }},
+		{"hearing it again", func() error { return access.Remove([]string{gone.Key}, removedAt) }},
+		{"the next server list", func() error { return access.KeepOnly([]string{kept.Key}, removedAt) }},
+		{"trying again", access.SavePending},
+	} {
+		if err := item.try(); !errors.Is(err, store.err) {
+			t.Fatalf("%s hides that the removal is not saved: %v", item.name, err)
+		}
+	}
+	if len(store.record.Issuers) != 2 {
+		t.Fatal("the store changed although it was locked")
+	}
+	store.err = nil
+	must(t, access.SavePending())
+	if issuers := store.record.Issuers; len(issuers) != 1 || issuers[0].Key != kept.Key {
+		t.Fatalf("saved %+v", issuers)
+	}
+}

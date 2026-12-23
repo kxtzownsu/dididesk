@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/pion/webrtc/v4"
 
@@ -15,7 +16,10 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
-const commandQueueSize = 16
+const (
+	commandQueueSize = 16
+	storeRetryDelay  = 10 * time.Second
+)
 
 type Host struct {
 	options       Options
@@ -33,12 +37,18 @@ type Host struct {
 	connection   *connection
 	job          *pairingJob
 	startAtLogin autostart.Setting
+
+	started    bool
+	outdated   bool
+	blocked    bool
+	retry      <-chan time.Time
+	retryDelay time.Duration
 }
 
 func NewHost(options Options, system platform.Platform) *Host {
 	return &Host{
 		options: options, system: system, equipment: chooseEquipment(options, system),
-		name:     options.Name,
+		name: options.Name, retryDelay: storeRetryDelay,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 	}
 }
@@ -50,7 +60,10 @@ func (h *Host) Run(ctx context.Context) error {
 	}
 	ctx, quit := context.WithCancel(ctx)
 	defer quit()
-	screen := h.openInterface()
+	screen, err := h.openInterface()
+	if err != nil {
+		return errors.Join(err, release())
+	}
 	h.board = &board{show: screen.Update}
 	h.board.change(func(v *view) { v.machineName = h.name })
 	finished := make(chan error, 1)
@@ -70,17 +83,20 @@ func (h *Host) Run(ctx context.Context) error {
 	return errors.Join(err, <-finished, release())
 }
 
-func (h *Host) openInterface() tray.Tray {
+func (h *Host) openInterface() (tray.Tray, error) {
 	if h.options.Headless {
-		return newConsole(h.options.Output)
+		return newConsole(h.options.Output), nil
 	}
 	opened, err := h.system.Tray()
+	if err != nil && h.options.MenuOnly {
+		return nil, fmt.Errorf("open the menu: %w", err)
+	}
 	if err != nil {
 		h.options.Log.Warn("there is no tray, printing to the terminal instead", "error", err)
 		h.options.Headless = true
-		return newConsole(h.options.Output)
+		return newConsole(h.options.Output), nil
 	}
-	return opened
+	return opened, nil
 }
 
 func (h *Host) actions(quit func()) tray.Actions {
@@ -118,9 +134,10 @@ func (h *Host) queue(run func(context.Context) error) bool {
 }
 
 func (h *Host) work(ctx context.Context) error {
+	defer h.saveBeforeStopping()
 	defer h.disconnectForGood()
 	defer h.stopPairing()
-	if err := h.start(ctx); err != nil {
+	if err := h.startUp(ctx); err != nil && h.options.Headless {
 		return err
 	}
 	for {
@@ -137,11 +154,14 @@ func (h *Host) work(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case command := <-h.commands:
-			err = command(ctx)
+			err = h.obey(ctx, command)
 		case result := <-paired:
 			err = h.finishPairing(result)
 		case reason := <-ended:
 			err = h.signalingStopped(ctx, reason)
+		case <-h.retry:
+			h.retry = nil
+			err = h.tryAgain(ctx)
 		case <-h.accessChanged:
 			err = h.reviewAccess(ctx)
 		}
@@ -152,9 +172,10 @@ func (h *Host) work(ctx context.Context) error {
 }
 
 func (h *Host) start(ctx context.Context) error {
+	h.findStartAtLogin()
 	secrets, err := h.system.Keystore()
 	if err != nil {
-		return fmt.Errorf("open the key store: %w", err)
+		return fmt.Errorf("%w: %w", pairing.ErrKeystore, err)
 	}
 	h.vault = pairing.NewVault(h.options.Folder, secrets)
 	machine, err := h.vault.Load()
@@ -172,9 +193,10 @@ func (h *Host) start(ctx context.Context) error {
 			return ErrOtherServer
 		}
 	}
-	h.findStartAtLogin()
 	h.board.change(func(v *view) { v.started = true })
-	return h.unlessMenuCanFix(h.resume(ctx, machine, pending != ""))
+	h.started = true
+	h.board.report(topicStartup, nil)
+	return h.resume(ctx, machine, pending != "")
 }
 
 func (h *Host) resume(ctx context.Context, machine *pairing.Machine, wasPairing bool) error {
@@ -188,13 +210,6 @@ func (h *Host) resume(ctx context.Context, machine *pairing.Machine, wasPairing 
 	}
 	if h.job == nil && !h.hasAccess() && (wasPairing || h.server != machine.Server) {
 		return h.startPairing(ctx)
-	}
-	return nil
-}
-
-func (h *Host) unlessMenuCanFix(err error) error {
-	if h.options.Headless {
-		return err
 	}
 	return nil
 }
@@ -231,6 +246,9 @@ func (h *Host) reviewAccess(ctx context.Context) error {
 	if h.machine == nil {
 		return nil
 	}
+	if err := h.savePendingAccess(); err != nil {
+		h.reportAccess(err)
+	}
 	h.showMachine()
 	if h.machine.IsAbandoned() {
 		return h.startOver(ctx, nil)
@@ -256,12 +274,11 @@ func (h *Host) signalingStopped(ctx context.Context, reason error) error {
 func (h *Host) startOver(ctx context.Context, reason error) error {
 	h.stopPairing()
 	h.disconnectForGood()
-	h.machine = nil
+	h.machine, h.outdated = nil, true
 	h.showMachine()
 	h.board.change(func(v *view) {
 		v.recoveryCode, v.problems[topicSignaling], v.problems[topicAccess] = "", nil, nil
 	})
-	h.board.report(topicAccess, h.vault.Forget())
 	err := h.startPairing(ctx)
 	if err == nil {
 		h.board.report(topicSignaling, reason)
@@ -305,8 +322,8 @@ func (h *Host) renewRecoveryCode() {
 		if err == nil {
 			v.recoveryCode = code
 		}
-		v.problems[topicAccess] = err
 	})
+	h.reportAccess(err)
 }
 
 func (h *Host) dismissNotice() {
@@ -314,7 +331,7 @@ func (h *Host) dismissNotice() {
 		return
 	}
 	if issuer, waiting := unacknowledged(h.machine.Access.Issuers()); waiting {
-		h.board.report(topicAccess, h.machine.Access.Acknowledge(issuer.Key))
+		h.reportAccess(h.machine.Access.Acknowledge(issuer.Key))
 		h.showMachine()
 	}
 }

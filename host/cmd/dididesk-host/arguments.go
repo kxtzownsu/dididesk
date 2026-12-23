@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -22,6 +23,11 @@ const (
 )
 
 var commands = []command{commandRun, commandPair, commandStatus, commandReset}
+
+const appHelp = `Dididesk is used from its menu bar icon and takes no commands or options,
+because another program could use them to borrow its permissions.
+To use the command line, build it yourself: go build ./cmd/dididesk-host
+`
 
 const help = `usage: dididesk-host [run|pair|status|reset] [flags]
 
@@ -54,10 +60,33 @@ folder instead of using the mouse and keyboard.
 flags:
 `
 
+var (
+	errVersion       = errors.New("version requested")
+	errAppTakesNoArg = errors.New("the Dididesk app takes no commands or options, use its menu, or build dididesk-host from source")
+)
+
 type request struct {
 	command  command
 	options  app.Options
 	logLevel slog.Level
+}
+
+func parseForApp(arguments []string, output io.Writer) (request, error) {
+	if len(arguments) == 1 {
+		switch strings.TrimPrefix(arguments[0], "-") {
+		case "-help", "help", "h":
+			_, err := io.WriteString(output, appHelp)
+			return request{}, errors.Join(flag.ErrHelp, err)
+		case "-version", "version":
+			return request{}, errVersion
+		}
+	}
+	if len(arguments) > 0 {
+		return request{}, errAppTakesNoArg
+	}
+	parsed, err := parse(nil, output)
+	parsed.options.MenuOnly = true
+	return parsed, err
 }
 
 func parse(arguments []string, output io.Writer) (request, error) {
@@ -81,9 +110,13 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")
 	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
 	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of using the menu bar")
+	version := flags.Bool("version", false, "print the version")
 	flags.TextVar(&parsed.logLevel, "log-level", slog.LevelInfo, "debug, info, warn or error")
 	if err := flags.Parse(arguments); err != nil {
 		return request{}, err
+	}
+	if *version {
+		return request{}, errVersion
 	}
 	if flags.NArg() > 0 {
 		return request{}, fmt.Errorf("unexpected argument %q", flags.Arg(0))

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -142,10 +143,57 @@ func TestLogsRotateAndStayPrivate(t *testing.T) {
 	write(maxLogBytes)
 	write(1)
 	write(2)
-	for name, want := range map[string]int64{path: 2, path + ".old": maxLogBytes + 1} {
+	for name, want := range map[string]int64{path: 3, path + ".old": maxLogBytes} {
 		info, err := os.Stat(name)
 		if err != nil || info.Size() != want || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Fatalf("%s: %+v, %v", name, info, err)
 		}
+	}
+}
+
+func TestAnOpenLogCannotFillTheDisk(t *testing.T) {
+	folder := t.TempDir()
+	log, err := OpenLog(filepath.Join(folder, "host.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := make([]byte, 100_000)
+	for range 4 * maxLogBytes / len(line) {
+		if _, err := log.Write(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := log.Close(); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var total int64
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += info.Size()
+	}
+	if len(entries) != 2 || total > 2*maxLogBytes {
+		t.Fatalf("%d files hold %d bytes", len(entries), total)
+	}
+}
+
+func TestHomeComesFromTheAccount(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only the Mac app pins its home folder")
+	}
+	planted := t.TempDir()
+	t.Setenv("HOME", planted)
+	home, err := AccountHome()
+	if err != nil || home == planted {
+		t.Fatalf("home is %s, %v", home, err)
+	}
+	if path, err := Folder(planted).LogPath(); err != nil || !strings.HasPrefix(path, home) {
+		t.Fatalf("logs to %s, %v", path, err)
 	}
 }

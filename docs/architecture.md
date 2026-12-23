@@ -32,7 +32,7 @@ Both servers are the same code with different plumbing, and one contract test su
 4. **The host decides.** It checks the grant against the keys it has pinned, and both sides sign their session descriptions so that neither can be swapped out in transit.
 5. **Media flows.** The host offers one video track and two data channels, one reliable for keys and clicks and one lossy for mouse movement, because a late pointer position is worth less than the next one.
 
-The server hands out an ordered list of routes: Cloudflare TURN, your own coturn, or a direct connection. The viewer gives each a few seconds and remembers what worked. Relays come first by default because they work on strict networks and don't reveal either side's IP address to the other, at the price of some delay and relay traffic. Listing `direct` first reverses that trade. coturn is the relay you can run yourself, serving TURN over TLS on your own domain.
+The server hands out an ordered list of routes: Cloudflare TURN, your own coturn, or a direct connection. The viewer gives each a few seconds and remembers what worked. Relays come first by default because they work on strict networks and keep the viewer's IP address from the controlled computer, at the price of some delay and relay traffic. They don't hide the computer's address, because it still offers the viewer every address it has. Listing `direct` first reverses that trade. coturn is the relay you can run yourself, serving TURN over TLS on your own domain.
 
 The video plays in an ordinary `<video>` element with the jitter buffer turned as low as the browser allows. The viewer draws the remote cursor itself, so the pointer doesn't wait for the video.
 
@@ -56,7 +56,7 @@ Access can stay while sessions end. A site whose user stops paying refuses to si
 **Whoever serves the web page can change its code.** The signatures protect you from a compromised signaling server or relay, and they do nothing against a compromised dashboard or embedding site. A changed page can use the keys your browser holds, ask for grants as you, watch the screen and type. Self-hosting moves that trust to you. The dashboard sends a strict Content-Security-Policy and loads no third-party scripts, which lowers the chance of this but doesn't remove it.
 
 - **An embedding backend can reach every computer paired with it.** It holds the project key and supplies each host key to its pages, so its users trust it completely.
-- **The server sees metadata.** It knows accounts, computer names, who connects to what and from where, and it can refuse service. A relay sees encrypted traffic and IP addresses, and a direct connection shows each side the other's address.
+- **The server sees metadata.** It knows accounts, computer names, who connects to what and from where, and it can refuse service. A relay sees encrypted traffic and IP addresses, a direct connection shows each side the other's address, and even through a relay the viewer is told the computer's addresses.
 - **A grant is checked when a session starts.** Letting it expire doesn't end a running session. Something has to end it or remove the access.
 - **Ending sessions doesn't cancel grants.** A grant that was signed earlier and hasn't expired can start a new session, which only a page altered to reuse it would do.
 - **Ending sessions needs the computer to be listening.** One that has lost its connection to the server can't be told, so a direct connection to it could carry on.

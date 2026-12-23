@@ -11,8 +11,8 @@ func (h *Host) setServer(address string) error {
 	if err != nil {
 		return err
 	}
-	if !h.board.canChangeServer() {
-		return ErrServerInUse
+	if err := h.board.canChangeServer(); err != nil {
+		return err
 	}
 	if !h.queue(func(ctx context.Context) error { return h.changeServer(ctx, server) }) {
 		return ErrBusy

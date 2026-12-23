@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,7 +26,7 @@ var fastTiming = Timing{
 	FirstRetry:   5 * time.Millisecond,
 	LongestRetry: 20 * time.Millisecond,
 
-	ReplacedRetry: 300 * time.Millisecond,
+	StandbyRetry: 300 * time.Millisecond,
 }
 
 type harness struct {
@@ -215,7 +214,7 @@ func TestReplacedHostWaitsBeforeReconnecting(t *testing.T) {
 	if err := await(t, h.offline, "close"); !errors.Is(err, ErrReplaced) {
 		t.Fatalf("went offline because of %v", err)
 	}
-	time.Sleep(fastTiming.ReplacedRetry / 3)
+	time.Sleep(fastTiming.StandbyRetry / 3)
 	if tokens := h.seenTokens(); len(tokens) != 1 {
 		t.Fatalf("fought the other copy with %d connections", len(tokens))
 	}
@@ -225,7 +224,7 @@ func TestReplacedHostWaitsBeforeReconnecting(t *testing.T) {
 func TestSilenceIsRetriedNormally(t *testing.T) {
 	h := start(t, fastTiming, closeWith(4002))
 	_ = await(t, h.offline, "close")
-	eventually := time.Now().Add(fastTiming.ReplacedRetry / 3)
+	eventually := time.Now().Add(fastTiming.StandbyRetry / 3)
 	for len(h.seenTokens()) < 2 {
 		if time.Now().After(eventually) {
 			t.Fatal("did not reconnect quickly")
@@ -281,27 +280,39 @@ func refuse(status int, body string) http.HandlerFunc {
 	}
 }
 
-func TestOnlyTheServersOwn404StopsReconnecting(t *testing.T) {
-	for body, stops := range map[string]bool{
-		`{"error":{"code":"not-found","message":"no such machine"}}`: true,
-		"<h1>404 page not found</h1>":                                false,
+func TestUnknownMachineIsRetriedSlowly(t *testing.T) {
+	for _, item := range []struct {
+		body    string
+		unknown bool
+	}{
+		{`{"error":{"code":"not-found","message":"no such machine"}}`, true},
+		{"<h1>404 page not found</h1>", false},
 	} {
-		var dials atomic.Int32
+		dials := make(chan time.Time, 1024)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			dials.Add(1)
-			refuse(http.StatusNotFound, body)(w, r)
+			dials <- time.Now()
+			refuse(http.StatusNotFound, item.body)(w, r)
 		}))
+		offline := make(chan error, 1024)
 		client := New(Config{
 			Server: server.URL, MachineID: machineID, Key: trust.NewSigningKey(), Timing: fastTiming,
-			Log: slog.New(slog.DiscardHandler), OnOffline: func(error) {},
+			Log: slog.New(slog.DiscardHandler), OnOffline: func(err error) { offline <- err },
 		})
-		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
-		err := client.Run(ctx)
-		cancel()
-		server.Close()
-		if errors.Is(err, ErrUnknownMachine) != stops || (dials.Load() == 1) != stops {
-			t.Errorf("%s: stopped with %v after %d dials", body, err, dials.Load())
+		ctx, cancel := context.WithCancel(t.Context())
+		stopped := make(chan error, 1)
+		go func() { stopped <- client.Run(ctx) }()
+		first, second := await(t, dials, "a connection"), await(t, dials, "another try")
+		if waited := second.Sub(first) >= fastTiming.StandbyRetry/2; waited != item.unknown {
+			t.Errorf("%s: tried again after %s", item.body, second.Sub(first))
 		}
+		if err := await(t, offline, "a reason"); errors.Is(err, ErrUnknownMachine) != item.unknown {
+			t.Errorf("%s: explained as %v", item.body, err)
+		}
+		cancel()
+		if err := await(t, stopped, "the client to stop"); err != nil {
+			t.Errorf("%s: gave up with %v", item.body, err)
+		}
+		server.Close()
 	}
 }
 

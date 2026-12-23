@@ -1,0 +1,9 @@
+services:
+  server:
+    environment:
+      DIDIDESK_TRUSTED_PROXIES: ${DIDIDESK_TRUSTED_PROXIES:-${DIDIDESK_NETWORK_PREFIX:-172.30.57}.1}
+    ports:
+      - 127.0.0.1:${DIDIDESK_PORT:-8080}:8080
+
+  caddy:
+    profiles: [caddy]

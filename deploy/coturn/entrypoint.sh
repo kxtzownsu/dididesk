@@ -5,6 +5,8 @@ set -eu
 : "${COTURN_SECRET:?set COTURN_SECRET in .env}"
 : "${TURN_EXTERNAL_IP:?set TURN_EXTERNAL_IP to the public IP address of the TURN server}"
 
+TURN_DOMAIN=$(echo "$TURN_DOMAIN" | tr '[:upper:]' '[:lower:]')
+
 certificates=/caddy-data/caddy/certificates
 runtime=/run/coturn
 certificate_check_seconds=3600

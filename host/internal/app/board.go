@@ -56,10 +56,17 @@ func (b *board) change(apply func(*view)) {
 	b.show(b.view.state())
 }
 
-func (b *board) canChangeServer() bool {
+func (b *board) canChangeServer() error {
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	return b.view.canChangeServer()
+	switch {
+	case !b.view.started:
+		return ErrStarting
+	case !b.view.canChangeServer():
+		return ErrServerInUse
+	default:
+		return nil
+	}
 }
 
 func (b *board) report(about topic, err error) {

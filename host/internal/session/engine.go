@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	maxIceServers       = 8
 	retransmitWindow    = 2048
 	disconnectedTimeout = 3 * time.Second
 	failedTimeout       = 12 * time.Second
@@ -142,7 +141,6 @@ func newInterceptors(onEstimator func(cc.BandwidthEstimator)) (*interceptor.Regi
 }
 
 func iceServers(servers []protocol.IceServer) []webrtc.ICEServer {
-	servers = servers[:min(len(servers), maxIceServers)]
 	converted := make([]webrtc.ICEServer, 0, len(servers))
 	for _, server := range servers {
 		converted = append(converted, webrtc.ICEServer{

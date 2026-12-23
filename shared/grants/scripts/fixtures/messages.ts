@@ -1,4 +1,9 @@
-import type { ControlFromHost, ControlFromViewer, SignalingMessage } from "@dididesk/protocol";
+import {
+  type ControlFromHost,
+  type ControlFromViewer,
+  MAX_ICE_URLS,
+  type SignalingMessage,
+} from "@dididesk/protocol";
 import { signDescription, signGrant } from "../../src/index.ts";
 import * as ids from "./identities.ts";
 
@@ -15,6 +20,9 @@ const iceServers = [
   { urls: ["stun:stun.example.com:3478"] },
   { urls: ["turns:turn.example.com:443?transport=tcp"], username: "user", credential: "secret" },
 ];
+
+const stunUrls = (count: number) =>
+  Array.from({ length: count }, (_, index) => `stun:stun-${index}.example.com`);
 
 export async function buildSignalingFixtures() {
   const grant = await signGrant(
@@ -60,6 +68,7 @@ export async function buildSignalingFixtures() {
     { type: "server.disconnect" },
     { type: "server.error", code: "relay-limit", message: "relay limit reached", ...session },
     { ...request, iceServers },
+    { ...request, iceServers: [{ urls: stunUrls(MAX_ICE_URLS) }] },
     { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },
     { type: "session.candidate", ...session, attempt: 1, candidate },
     { type: "session.end", ...session, attempt: 1, code: "viewer-left" },
@@ -107,6 +116,27 @@ export async function buildSignalingFixtures() {
       name: "unknown cursor mode",
       to: "host",
       message: { ...request, video: { ...video, cursor: "none" } },
+    },
+    {
+      name: "too many ICE addresses in one server",
+      to: "host",
+      message: { ...request, iceServers: [{ urls: stunUrls(MAX_ICE_URLS + 1) }] },
+    },
+    {
+      name: "too many ICE addresses across servers",
+      to: "host",
+      message: {
+        ...request,
+        iceServers: [{ urls: stunUrls(MAX_ICE_URLS) }, { urls: stunUrls(1) }],
+      },
+    },
+    {
+      name: "too many ICE servers without addresses",
+      to: "host",
+      message: {
+        ...request,
+        iceServers: Array.from({ length: MAX_ICE_URLS + 1 }, () => ({ urls: [] })),
+      },
     },
     { name: "malformed grant", to: "host", message: { ...request, grant: "nope" } },
     { name: "short challenge", to: "host", message: { ...request, challenge: "abc" } },
