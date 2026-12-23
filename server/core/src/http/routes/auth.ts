@@ -6,7 +6,7 @@ import type { AppEnvironment } from "../environment.ts";
 import { limitByAddress } from "../rate-limit.ts";
 import { limitByEmail } from "../sign-in-limit.ts";
 
-const PASSWORD_PATHS = ["/sign-in/*", "/sign-up/*", "/change-password"];
+const PASSWORD_PATHS = ["/sign-in/*", "/sign-up/*", "/change-password", "/reset-password"];
 
 export function authRoutes({ configuration, limiter }: AppDependencies, auth: Auth) {
   const routes = new Hono<AppEnvironment>();

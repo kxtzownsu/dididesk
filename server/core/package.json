@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./passwords": "./src/auth/passwords.ts",
+    "./password-reset": "./src/auth/password-reset.ts",
     "./migrations": "./src/database/migrations.ts",
     "./contract": "./test/contract/index.ts"
   },

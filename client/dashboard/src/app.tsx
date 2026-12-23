@@ -14,6 +14,7 @@ import { useTask } from "./lib/use-task.ts";
 import { Authorize } from "./screens/authorize.tsx";
 import { Machines } from "./screens/machines/machines.tsx";
 import { Pair } from "./screens/pair.tsx";
+import { ResetPassword } from "./screens/reset-password.tsx";
 import { Settings } from "./screens/settings/settings.tsx";
 import { SignIn } from "./screens/sign-in.tsx";
 import { Viewer } from "./screens/viewer/viewer.tsx";
@@ -22,6 +23,7 @@ const TITLES: Record<Page["name"], string> = {
   machines: "Machines",
   pair: "Pair a machine",
   settings: "Settings",
+  "reset-password": "Choose a new password",
   authorize: "Authorize this browser",
   viewer: "Remote screen",
   "not-found": "Page not found",
@@ -91,7 +93,8 @@ export function App() {
   const name = config.data?.name ?? "Dididesk";
 
   useEffect(() => {
-    document.title = session.data ? `${TITLES[page]} - ${name}` : `Sign in - ${name}`;
+    const title = session.data || page === "reset-password" ? TITLES[page] : "Sign in";
+    document.title = `${title} - ${name}`;
   }, [name, page, session.data]);
 
   if (config.error) {
@@ -107,6 +110,13 @@ export function App() {
     return (
       <Standalone>
         <Loading label="Loading" />
+      </Standalone>
+    );
+  }
+  if (page === "reset-password") {
+    return (
+      <Standalone>
+        <ResetPassword />
       </Standalone>
     );
   }

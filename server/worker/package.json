@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "reset-password": "bun scripts/reset-password.ts",
     "types": "wrangler types --include-runtime=false --strict-vars=false",
     "typecheck": "tsc -p . && tsc -p test/contract",
     "test": "vitest run"
@@ -22,6 +23,7 @@
     "@cloudflare/workers-types": "5.20261217.1",
     "@dididesk/grants": "workspace:*",
     "@types/node": "26.6.12",
+    "valibot": "1.6.0",
     "vitest": "^4.1.0",
     "wrangler": "4.177.0"
   }

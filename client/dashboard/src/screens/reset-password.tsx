@@ -1,0 +1,75 @@
+import { Logo } from "@dididesk/ui";
+import { type SyntheticEvent, useEffect, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { auth, expectAuth } from "../api/auth.ts";
+import { ErrorNotice } from "../components/notice.tsx";
+import { CenteredCard } from "../components/page.tsx";
+import { PendingButton } from "../components/pending-button.tsx";
+import { TextField } from "../components/text-field.tsx";
+import { UserFacingError } from "../lib/errors.ts";
+import { formText } from "../lib/form-text.ts";
+import { useTask } from "../lib/use-task.ts";
+
+const LINK_ENDED = "This link has expired or was already used. Make a new one.";
+
+async function choosePassword(token: string, newPassword: string): Promise<void> {
+  const result = await auth.resetPassword({ token, newPassword });
+  if (result.error?.code === "INVALID_TOKEN") throw new UserFacingError(LINK_ENDED);
+  await expectAuth(Promise.resolve(result));
+}
+
+export function ResetPassword() {
+  const [token] = useState(() => window.location.hash.slice(1));
+  const [changed, setChanged] = useState(false);
+  const task = useTask();
+
+  useEffect(() => {
+    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = formText(new FormData(event.currentTarget), "password");
+    void task.run(async () => {
+      await choosePassword(token, password);
+      setChanged(true);
+    });
+  }
+
+  if (changed) {
+    return (
+      <CenteredCard scene="desk" title="Password changed" focusTitle>
+        <a href="/" className={buttonVariants()}>
+          Sign in
+        </a>
+      </CenteredCard>
+    );
+  }
+
+  return (
+    <>
+      <Logo size={32} className="text-brand" />
+      <CenteredCard scene="desk" title="Choose a new password">
+        {token ? (
+          <form className="grid gap-4" onSubmit={submit}>
+            <TextField
+              label="New password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              minLength={8}
+              required
+            />
+            {task.error ? <ErrorNotice message={task.error} /> : null}
+            <PendingButton type="submit" pending={task.pending}>
+              Save
+            </PendingButton>
+          </form>
+        ) : (
+          <ErrorNotice message="Open the whole reset link again." />
+        )}
+      </CenteredCard>
+    </>
+  );
+}

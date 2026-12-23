@@ -33,8 +33,10 @@ export function createAuth(dependencies: AuthDependencies): Auth {
     emailAndPassword: {
       enabled: true,
       password: passwords,
+      revokeSessionsOnPasswordReset: true,
     },
-    disabledPaths: ["/verify-password"],
+    verification: { storeIdentifier: "hashed" },
+    disabledPaths: ["/verify-password", "/request-password-reset"],
     hooks: {
       before: createAuthMiddleware(async ({ path }) => {
         if (!path.startsWith("/sign-up")) return;

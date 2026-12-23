@@ -130,6 +130,16 @@ docker compose up -d --build --force-recreate
 
 `--force-recreate` matters: without it Compose keeps a container whose `Caddyfile` or coturn files changed, along with the old settings. Use it after editing those files yourself, too. Once releases are published you can skip the local build and run the released image with `docker compose pull && docker compose up -d --force-recreate`.
 
+## Lost password
+
+Run this on the server, and open the link it prints within 30 minutes to choose a new one:
+
+```sh
+docker compose exec server dididesk reset-password
+```
+
+With several accounts, add the email of the one to reset. The new password signs that account out everywhere. Its computers stay paired, and browsers that had access keep it.
+
 ## Backups
 
 The database is in the `dididesk_data` volume and the secrets are in `.env`, and you need both. The first contains password hashes, so these commands make files only you can read, which Git ignores. Copy them off the server.

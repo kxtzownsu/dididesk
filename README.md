@@ -66,6 +66,8 @@ Create your account as soon as the deploy finishes. The first account is yours a
 bun run wrangler d1 execute dididesk --remote --command "DELETE FROM user"
 ```
 
+If you lose your password, `bun run reset-password` prints a link where you choose a new one.
+
 To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
 
 ### Self-hosted

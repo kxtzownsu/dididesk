@@ -24,6 +24,7 @@ export type Page =
   | { name: "machines" }
   | { name: "pair" }
   | { name: "settings" }
+  | { name: "reset-password" }
   | { name: "authorize"; machineId: string }
   | { name: "viewer"; machineId: string }
   | { name: "not-found" };
@@ -37,6 +38,8 @@ export function matchPage(pathname: string): Page {
     return { name: "not-found" };
   }
   if (section === "") return { name: "machines" };
-  if (section === "pair" || section === "settings") return { name: section };
+  if (section === "pair" || section === "settings" || section === "reset-password") {
+    return { name: section };
+  }
   return { name: "not-found" };
 }
