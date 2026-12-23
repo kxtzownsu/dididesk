@@ -10,6 +10,10 @@ const required = {
 const cloudflare = { TURN_KEY_ID: "id", TURN_KEY_API_TOKEN: "token" };
 const coturn = { COTURN_URLS: "turn:a.example, turns:b.example", COTURN_SECRET: "secret" };
 
+function urlsOf(scheme: string, length: number) {
+  return Array.from({ length }, (_, index) => `${scheme}:relay${index}.example:3478`).join(",");
+}
+
 function routesFor(environment: Record<string, string>) {
   return readConfiguration({ ...required, ...environment }).routes;
 }
@@ -46,6 +50,42 @@ describe("configuration", () => {
     const configuration = readConfiguration({ ...required, ...cloudflare, ...coturn });
     const providers = createIceProviders(configuration, systemClock);
     expect(Object.keys(providers)).toEqual(["cloudflare", "coturn", "direct"]);
+  });
+
+  test("takes at most eight STUN and eight TURN addresses", () => {
+    const full = {
+      STUN_URLS: urlsOf("stun", 8),
+      COTURN_URLS: urlsOf("turn", 8),
+      COTURN_SECRET: "s",
+    };
+    const configuration = readConfiguration({ ...required, ...full });
+    expect(configuration.stunUrls).toHaveLength(8);
+    expect(configuration.coturn?.urls).toHaveLength(8);
+    for (const [setting, scheme] of [
+      ["STUN_URLS", "stun"],
+      ["COTURN_URLS", "turn"],
+    ] as const) {
+      const read = () => readConfiguration({ ...required, ...full, [setting]: urlsOf(scheme, 9) });
+      expect(read).toThrow(`${setting} takes between 1 and 8 comma-separated URLs`);
+    }
+  });
+
+  test("takes only a bare web origin and says what it expects", () => {
+    const origins = [
+      "https://desk.example/app",
+      "https://https://desk.example",
+      "https://someone:hunter2@desk.example",
+      "https://desk.example?tab=1",
+      "https://desk.example#top",
+      "ftp://desk.example",
+    ];
+    for (const origin of origins) {
+      const read = () => readConfiguration({ ...required, PUBLIC_ORIGIN: origin });
+      expect(read).toThrow("PUBLIC_ORIGIN must be only a scheme and host");
+      expect(read).not.toThrow(origin);
+    }
+    const local = readConfiguration({ ...required, PUBLIC_ORIGIN: "HTTP://LocalHost:8787" });
+    expect(local.publicOrigin).toBe("http://localhost:8787");
   });
 
   test("names the setting that is wrong without repeating its value", () => {

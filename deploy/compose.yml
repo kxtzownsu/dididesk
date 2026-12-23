@@ -1,5 +1,11 @@
 name: opendesk
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   server:
     image: ghcr.io/lucideproxy/opendesk:latest
@@ -7,11 +13,12 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     restart: unless-stopped
+    logging: *logging
     stop_grace_period: 10s
     env_file: .env
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
-      OPENDESK_TRUSTED_PROXIES: 172.30.57.2
+      OPENDESK_TRUSTED_PROXIES: ${OPENDESK_TRUSTED_PROXIES:-${OPENDESK_NETWORK_PREFIX:-172.30.57}.2}
       COTURN_URLS: ${TURN_DOMAIN:+turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=udp,turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=tcp,turns:${TURN_DOMAIN}:${TURN_TLS_PORT:-5349}?transport=tcp}
       COTURN_SECRET: ${TURN_DOMAIN:+${COTURN_SECRET}}
     volumes:
@@ -26,8 +33,9 @@ services:
       - web
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
       TURN_DOMAIN: ${TURN_DOMAIN:-turn.localhost}
@@ -39,14 +47,22 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
     networks:
       web:
-        ipv4_address: 172.30.57.2
+        ipv4_address: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.2
 
   coturn:
     profiles: [coturn]
-    image: coturn/coturn:4.7-alpine
+    image: coturn/coturn:4.19-alpine
     restart: unless-stopped
+    logging: *logging
     network_mode: host
     user: "0:0"
     entrypoint: [/bin/sh, /etc/opendesk/entrypoint.sh]
@@ -76,8 +92,9 @@ networks:
   web:
     ipam:
       config:
-        - subnet: 172.30.57.0/24
-          ip_range: 172.30.57.128/25
+        - subnet: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.0/24
+          ip_range: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.128/25
+          gateway: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.1
 
 volumes:
   data:
