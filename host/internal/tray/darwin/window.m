@@ -237,10 +237,6 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
   [rounded(self.bounds, self.bounds.size.height / 2) fill];
 }
 
-- (NSAccessibilitySubrole)accessibilitySubrole {
-  return NSAccessibilitySwitchSubrole;
-}
-
 - (BOOL)mouseDownCanMoveWindow {
   return NO;
 }
@@ -473,7 +469,8 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   control.state = [block[@"on"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
   control.target = self;
   control.action = @selector(toggle:);
-  control.accessibilityLabel = block[@"text"];
+  control.cell.accessibilityLabel = block[@"text"];
+  control.cell.accessibilitySubrole = NSAccessibilitySwitchSubrole;
   return control;
 }
 
@@ -690,7 +687,7 @@ void trayWindowRelease(void *window) {
 static void describeView(NSView *view, NSMutableArray<NSString *> *lines) {
   if ([view isKindOfClass:ODSwitch.class]) {
     ODSwitch *control = (ODSwitch *)view;
-    [lines addObject:[NSString stringWithFormat:@"switch %@ %@", control.accessibilityLabel,
+    [lines addObject:[NSString stringWithFormat:@"switch %@ %@", control.cell.accessibilityLabel,
                                                 control.state ? @"on" : @"off"]];
   } else if ([view isKindOfClass:NSButton.class]) {
     NSButton *button = (NSButton *)view;
@@ -726,7 +723,8 @@ static NSControl *controlTitled(NSView *view, NSString *title) {
   if ([view isKindOfClass:NSButton.class] && [((NSButton *)view).title isEqual:title]) {
     return (NSControl *)view;
   }
-  if ([view isKindOfClass:ODSwitch.class] && [view.accessibilityLabel isEqual:title]) {
+  if ([view isKindOfClass:ODSwitch.class] &&
+      [((ODSwitch *)view).cell.accessibilityLabel isEqual:title]) {
     return (NSControl *)view;
   }
   for (NSView *child in view.subviews) {
