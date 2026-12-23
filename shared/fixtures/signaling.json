@@ -1,0 +1,286 @@
+{
+  "toHost": [
+    {
+      "type": "server.ready",
+      "machineId": "machine_0123456789AB",
+      "hostOnline": true,
+      "routes": [
+        "cloudflare",
+        "coturn",
+        "direct"
+      ],
+      "routeTimeoutMs": 4000,
+      "role": "host"
+    },
+    {
+      "type": "server.error",
+      "code": "relay-limit",
+      "message": "relay limit reached",
+      "sessionId": "session_0123456789AB"
+    },
+    {
+      "type": "session.request",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "route": "cloudflare",
+      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+      "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+      "video": {
+        "codecs": [
+          "h264-high",
+          "h264-baseline"
+        ],
+        "maxWidth": 1920,
+        "maxHeight": 1080,
+        "maxFps": 60
+      },
+      "iceServers": [
+        {
+          "urls": [
+            "stun:stun.example.com:3478"
+          ]
+        },
+        {
+          "urls": [
+            "turns:turn.example.com:443?transport=tcp"
+          ],
+          "username": "user",
+          "credential": "secret"
+        }
+      ]
+    },
+    {
+      "type": "session.answer",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n",
+      "signature": "ZDBQF6qokznsrx2Uo6-ZSkmjJgwrJfle300pXzMpwUNk-nxCYc-ZQxiR9S-OyitthHFvqrL_R_tP1Tp4aeQFCA"
+    },
+    {
+      "type": "session.candidate",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "candidate": {
+        "candidate": "candidate:1 1 udp 2130706431 192.0.2.1 50000 typ host",
+        "sdpMid": "0",
+        "sdpMLineIndex": 0,
+        "usernameFragment": "abcd"
+      }
+    },
+    {
+      "type": "session.end",
+      "sessionId": "session_0123456789AB",
+      "code": "viewer-left"
+    }
+  ],
+  "toViewer": [
+    {
+      "type": "server.ready",
+      "machineId": "machine_0123456789AB",
+      "hostOnline": true,
+      "routes": [
+        "cloudflare",
+        "coturn",
+        "direct"
+      ],
+      "routeTimeoutMs": 4000,
+      "role": "viewer"
+    },
+    {
+      "type": "server.presence",
+      "hostOnline": false
+    },
+    {
+      "type": "session.ice",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "route": "cloudflare",
+      "relayOnly": true,
+      "iceServers": [
+        {
+          "urls": [
+            "stun:stun.example.com:3478"
+          ]
+        },
+        {
+          "urls": [
+            "turns:turn.example.com:443?transport=tcp"
+          ],
+          "username": "user",
+          "credential": "secret"
+        }
+      ]
+    },
+    {
+      "type": "session.enrolled",
+      "sessionId": "session_0123456789AB",
+      "hostKey": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "proof": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo"
+    },
+    {
+      "type": "session.offer",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n",
+      "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+      "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA"
+    },
+    {
+      "type": "session.candidate",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "candidate": null
+    },
+    {
+      "type": "session.reject",
+      "sessionId": "session_0123456789AB",
+      "code": "busy"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown type",
+      "to": "host",
+      "message": {
+        "type": "session.unknown",
+        "sessionId": "session_0123456789AB"
+      }
+    },
+    {
+      "name": "missing session",
+      "to": "host",
+      "message": {
+        "type": "session.end",
+        "code": "viewer-left"
+      }
+    },
+    {
+      "name": "zero attempt",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 0,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60
+        }
+      }
+    },
+    {
+      "name": "fractional attempt",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1.5,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60
+        }
+      }
+    },
+    {
+      "name": "unknown route",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "carrier-pigeon",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60
+        }
+      }
+    },
+    {
+      "name": "malformed grant",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "cloudflare",
+        "grant": "nope",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60
+        }
+      }
+    },
+    {
+      "name": "short challenge",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "abc",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60
+        }
+      }
+    },
+    {
+      "name": "short session id",
+      "to": "viewer",
+      "message": {
+        "type": "session.reject",
+        "sessionId": "short",
+        "code": "busy"
+      }
+    },
+    {
+      "name": "unknown reject code",
+      "to": "viewer",
+      "message": {
+        "type": "session.reject",
+        "sessionId": "session_0123456789AB",
+        "code": "x"
+      }
+    },
+    {
+      "name": "not an object",
+      "to": "viewer",
+      "message": "session.reject"
+    }
+  ]
+}

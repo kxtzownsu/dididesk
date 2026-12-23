@@ -1,0 +1,99 @@
+{
+  "fromViewer": [
+    {
+      "type": "key",
+      "code": "KeyA",
+      "down": true
+    },
+    {
+      "type": "button",
+      "button": 0,
+      "down": true,
+      "x": 32768,
+      "y": 16384
+    },
+    {
+      "type": "button",
+      "button": 2,
+      "down": false
+    },
+    {
+      "type": "wheel",
+      "dx": 0,
+      "dy": -120.5
+    },
+    {
+      "type": "release"
+    },
+    {
+      "type": "settings",
+      "maxKbps": 20000,
+      "maxFps": 60
+    },
+    {
+      "type": "ping",
+      "id": 7,
+      "time": 1234.5
+    }
+  ],
+  "fromHost": [
+    {
+      "type": "display",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "type": "pong",
+      "id": 7,
+      "time": 1234.5
+    },
+    {
+      "type": "stats",
+      "fps": 59.9,
+      "kbps": 18000,
+      "encodeMs": 4.2
+    },
+    {
+      "type": "notice",
+      "code": "screen-permission-missing"
+    }
+  ],
+  "invalidFromViewer": [
+    {
+      "type": "key",
+      "code": "Key A",
+      "down": true
+    },
+    {
+      "type": "key",
+      "code": "KeyA"
+    },
+    {
+      "type": "button",
+      "button": 9,
+      "down": true
+    },
+    {
+      "type": "button",
+      "button": 0,
+      "down": true,
+      "x": 70000,
+      "y": 0
+    },
+    {
+      "type": "wheel",
+      "dx": "1",
+      "dy": 0
+    },
+    {
+      "type": "settings",
+      "maxKbps": 1,
+      "maxFps": 60
+    },
+    {
+      "type": "display",
+      "width": 1,
+      "height": 1
+    }
+  ]
+}

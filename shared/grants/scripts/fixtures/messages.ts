@@ -1,0 +1,136 @@
+import type { ControlFromHost, ControlFromViewer, SignalingMessage } from "@opendesk/protocol";
+import { signDescription, signGrant } from "../../src/index.ts";
+import * as ids from "./identities.ts";
+
+type Case = { name: string; to: "host" | "viewer"; message: unknown };
+
+const video = {
+  codecs: ["h264-high" as const, "h264-baseline" as const],
+  maxWidth: 1920,
+  maxHeight: 1080,
+  maxFps: 60,
+};
+const iceServers = [
+  { urls: ["stun:stun.example.com:3478"] },
+  { urls: ["turns:turn.example.com:443?transport=tcp"], username: "user", credential: "secret" },
+];
+
+export async function buildSignalingFixtures() {
+  const grant = await signGrant(
+    ids.device.key,
+    { sub: "user-1", aud: ids.MACHINE_ID, vk: ids.viewer.publicKey, perm: ["view", "control"] },
+    { now: ids.NOW, id: ids.TOKEN_ID },
+  );
+  const description = {
+    machineId: ids.MACHINE_ID,
+    sessionId: ids.SESSION_ID,
+    attempt: 1,
+    challenge: ids.CHALLENGE,
+    sdp: ids.SDP,
+  };
+  const offer = await signDescription(ids.host.key, { kind: "offer", ...description });
+  const answer = await signDescription(ids.viewer.key, { kind: "answer", ...description });
+  const session = { sessionId: ids.SESSION_ID };
+  const ready = {
+    type: "server.ready" as const,
+    machineId: ids.MACHINE_ID,
+    hostOnline: true,
+    routes: ["cloudflare" as const, "coturn" as const, "direct" as const],
+    routeTimeoutMs: 4000,
+  };
+  const request = {
+    type: "session.request" as const,
+    ...session,
+    attempt: 1,
+    route: "cloudflare" as const,
+    grant,
+    challenge: ids.CHALLENGE,
+    video,
+  };
+  const candidate = {
+    candidate: "candidate:1 1 udp 2130706431 192.0.2.1 50000 typ host",
+    sdpMid: "0",
+    sdpMLineIndex: 0,
+    usernameFragment: "abcd",
+  };
+  const toHost: SignalingMessage[] = [
+    { ...ready, role: "host" },
+    { type: "server.error", code: "relay-limit", message: "relay limit reached", ...session },
+    { ...request, iceServers },
+    { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },
+    { type: "session.candidate", ...session, attempt: 1, candidate },
+    { type: "session.end", ...session, code: "viewer-left" },
+  ];
+  const toViewer: SignalingMessage[] = [
+    { ...ready, role: "viewer" },
+    { type: "server.presence", hostOnline: false },
+    {
+      type: "session.ice",
+      ...session,
+      attempt: 1,
+      route: "cloudflare",
+      relayOnly: true,
+      iceServers,
+    },
+    { type: "session.enrolled", ...session, hostKey: ids.host.publicKey, proof: ids.CHALLENGE },
+    {
+      type: "session.offer",
+      ...session,
+      attempt: 1,
+      sdp: ids.SDP,
+      challenge: ids.CHALLENGE,
+      signature: offer,
+    },
+    { type: "session.candidate", ...session, attempt: 1, candidate: null },
+    { type: "session.reject", ...session, code: "busy" },
+  ];
+  const invalid: Case[] = [
+    { name: "unknown type", to: "host", message: { type: "session.unknown", ...session } },
+    { name: "missing session", to: "host", message: { type: "session.end", code: "viewer-left" } },
+    { name: "zero attempt", to: "host", message: { ...request, attempt: 0 } },
+    { name: "fractional attempt", to: "host", message: { ...request, attempt: 1.5 } },
+    { name: "unknown route", to: "host", message: { ...request, route: "carrier-pigeon" } },
+    { name: "malformed grant", to: "host", message: { ...request, grant: "nope" } },
+    { name: "short challenge", to: "host", message: { ...request, challenge: "abc" } },
+    {
+      name: "short session id",
+      to: "viewer",
+      message: { type: "session.reject", sessionId: "short", code: "busy" },
+    },
+    {
+      name: "unknown reject code",
+      to: "viewer",
+      message: { type: "session.reject", ...session, code: "x" },
+    },
+    { name: "not an object", to: "viewer", message: "session.reject" },
+  ];
+  return { toHost, toViewer, invalid };
+}
+
+export function buildControlFixtures() {
+  const fromViewer: ControlFromViewer[] = [
+    { type: "key", code: "KeyA", down: true },
+    { type: "button", button: 0, down: true, x: 32768, y: 16384 },
+    { type: "button", button: 2, down: false },
+    { type: "wheel", dx: 0, dy: -120.5 },
+    { type: "release" },
+    { type: "settings", maxKbps: 20000, maxFps: 60 },
+    { type: "ping", id: 7, time: 1234.5 },
+  ];
+  const fromHost: ControlFromHost[] = [
+    { type: "display", width: 1920, height: 1080 },
+    { type: "pong", id: 7, time: 1234.5 },
+    { type: "stats", fps: 59.9, kbps: 18000, encodeMs: 4.2 },
+    { type: "notice", code: "screen-permission-missing" },
+  ];
+  const invalidFromViewer = [
+    { type: "key", code: "Key A", down: true },
+    { type: "key", code: "KeyA" },
+    { type: "button", button: 9, down: true },
+    { type: "button", button: 0, down: true, x: 70000, y: 0 },
+    { type: "wheel", dx: "1", dy: 0 },
+    { type: "settings", maxKbps: 1, maxFps: 60 },
+    { type: "display", width: 1, height: 1 },
+  ];
+  return { fromViewer, fromHost, invalidFromViewer };
+}
