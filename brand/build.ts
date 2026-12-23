@@ -3,12 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { type Bitmap, renderBitmaps } from "./render.ts";
+import { deskPictures } from "./scene.ts";
 
 const ICON_POINT_SIZES = [16, 32, 128, 256, 512];
 const RETINA_DPI = 144;
 const TILE_INSIDE_APP_ICON = "100 100 824 824";
 
 const inBrand = (name: string) => join(import.meta.dir, name);
+
+const { awake, asleep } = deskPictures();
+await Bun.write(inBrand("desk.png"), awake);
+await Bun.write(inBrand("deskAsleep.png"), asleep);
 
 const work = await mkdtemp(join(tmpdir(), "opendesk-icon-"));
 const iconset = join(work, "OpenDesk.iconset");

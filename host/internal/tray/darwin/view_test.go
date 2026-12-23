@@ -124,9 +124,14 @@ func printBundledIcons() {
 		width, scales := view.iconSize()
 		fmt.Printf("%dpt@%d ", width, scales)
 	}
+	for _, state := range []tray.State{{Status: tray.StatusReady}, {Status: tray.StatusOffline}} {
+		if name := homePage(state, allGranted, serverForm{}).Picture; hasPicture(name) {
+			fmt.Printf("%s ", name)
+		}
+	}
 }
 
-func TestAnAppBundleHoldsTheMenuBarIcons(t *testing.T) {
+func TestAnAppBundleHoldsTheBrandPictures(t *testing.T) {
 	contents := filepath.Join(t.TempDir(), "Probe.app", "Contents")
 	self, err := os.Executable()
 	if err != nil {
@@ -157,8 +162,8 @@ func TestAnAppBundleHoldsTheMenuBarIcons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(output); got != "16pt@2 24pt@2 " {
-		t.Errorf("bundled icons %q", got)
+	if got := string(output); got != "16pt@2 24pt@2 desk deskAsleep " {
+		t.Errorf("bundled pictures %q", got)
 	}
 }
 

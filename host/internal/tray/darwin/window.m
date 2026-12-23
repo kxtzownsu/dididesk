@@ -4,6 +4,7 @@
 #include "_cgo_export.h"
 
 static const CGFloat windowWidth = 420;
+static const CGFloat pictureHeight = 144;
 static const CGFloat windowMargin = 16;
 static const CGFloat cardMargin = 16;
 static const CGFloat contentWidth = windowWidth - 2 * windowMargin;
@@ -22,44 +23,41 @@ static NSColor *rgb(uint32_t value) {
 }
 
 static NSColor *backgroundColor(void) {
-  return rgb(0x0a0a0a);
+  return rgb(0x08070c);
 }
 static NSColor *cardColor(void) {
-  return rgb(0x141414);
+  return rgb(0x121018);
 }
 static NSColor *borderColor(void) {
-  return rgb(0x262626);
+  return rgb(0x282436);
 }
 static NSColor *inputColor(void) {
-  return rgb(0x1d1d1d);
+  return rgb(0x1b1826);
 }
 static NSColor *inputBorderColor(void) {
-  return rgb(0x333333);
+  return rgb(0x35314a);
 }
 static NSColor *ringColor(void) {
-  return rgb(0x737373);
+  return rgb(0x7c5cff);
 }
 static NSColor *textColor(void) {
-  return rgb(0xfafafa);
+  return rgb(0xf5f3fb);
 }
 static NSColor *mutedColor(void) {
-  return rgb(0xa1a1a1);
+  return rgb(0xb0abc0);
 }
 static NSColor *primaryColor(void) {
-  return rgb(0xededed);
-}
-static NSColor *onPrimaryColor(void) {
-  return rgb(0x171717);
+  return rgb(0x5f3bf5);
 }
 static NSColor *dangerColor(void) {
-  return rgb(0xff6467);
+  return rgb(0xff7280);
 }
 
 static NSColor *toneColor(NSString *tone) {
   if ([tone isEqual:@"good"]) {
-    return rgb(0x3ecf8e);
+    return rgb(0x63dfa0);
   }
-  return [tone isEqual:@"warn"] ? rgb(0xf5b83d) : ringColor();
+  return [tone isEqual:@"warn"] ? rgb(0xf3bd55) : rgb(0x8a859b);
 }
 
 static NSBezierPath *rounded(NSRect rect, CGFloat radius) {
@@ -72,6 +70,21 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
   [border setStroke];
   [rounded(NSInsetRect(bounds, 0.5, 0.5), controlRadius - 0.5) stroke];
 }
+
+@interface ODPicture : NSView
+@property(nonatomic) NSImage *image;
+@end
+
+@implementation ODPicture
+- (void)drawRect:(NSRect)dirtyRect {
+  NSGraphicsContext.currentContext.imageInterpolation = NSImageInterpolationNone;
+  [self.image drawInRect:self.bounds];
+}
+
+- (BOOL)mouseDownCanMoveWindow {
+  return YES;
+}
+@end
 
 @interface ODMonitor : NSView
 @end
@@ -125,12 +138,7 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
 @implementation ODButton
 - (NSDictionary *)titleAttributes {
   NSString *style = self.described[@"style"];
-  NSColor *color = textColor();
-  if ([style isEqual:@"primary"]) {
-    color = onPrimaryColor();
-  } else if ([style isEqual:@"danger"]) {
-    color = dangerColor();
-  }
+  NSColor *color = [style isEqual:@"danger"] ? dangerColor() : textColor();
   return @{
     NSFontAttributeName : [NSFont systemFontOfSize:13 weight:NSFontWeightMedium],
     NSForegroundColorAttributeName : color,
@@ -225,7 +233,7 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
   BOOL on = self.state == NSControlStateValueOn;
   [(on ? primaryColor() : inputBorderColor()) setFill];
   [rounded(self.bounds, self.bounds.size.height / 2) fill];
-  [(on ? onPrimaryColor() : textColor()) setFill];
+  [textColor() setFill];
   [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(on ? 16 : 2, 2, 14, 14)] fill];
 }
 
@@ -343,6 +351,7 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
     _window.releasedWhenClosed = NO;
     _window.title = title;
     _window.titlebarAppearsTransparent = YES;
+    _window.titleVisibility = main ? NSWindowTitleHidden : NSWindowTitleVisible;
     _window.movableByWindowBackground = YES;
     _window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     _window.backgroundColor = backgroundColor();
@@ -578,6 +587,14 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   return card;
 }
 
+- (void)addPicture:(NSString *)name {
+  ODPicture *picture = [[ODPicture alloc] init];
+  picture.image = [NSBundle.mainBundle imageForResource:name];
+  fixWidth(picture, windowWidth);
+  [picture.heightAnchor constraintEqualToConstant:pictureHeight].active = YES;
+  [self.content addArrangedSubview:picture];
+}
+
 - (void)fill:(NSDictionary *)page {
   BOOL typing = self.fieldShown && self.field.currentEditor != nil;
   for (NSView *view in self.content.arrangedSubviews.copy) {
@@ -585,7 +602,9 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   }
   BOOL hasField = NO;
   NSMutableArray<NSView *> *parts = [NSMutableArray array];
-  if ([page[@"title"] length]) {
+  BOOL pictured = [page[@"picture"] length] > 0;
+  if (pictured) {
+    [self addPicture:page[@"picture"]];
     [parts addObject:[self headerFrom:page]];
   }
   for (NSArray<NSDictionary *> *card in page[@"cards"]) {
@@ -595,7 +614,8 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
     [parts addObject:[self cardFrom:card]];
   }
   NSStackView *body = column(12);
-  body.edgeInsets = NSEdgeInsetsMake(titlebarHeight + 8, windowMargin, windowMargin, windowMargin);
+  body.edgeInsets =
+      NSEdgeInsetsMake(pictured ? 4 : titlebarHeight + 8, windowMargin, windowMargin, windowMargin);
   for (NSView *part in parts) {
     [body addArrangedSubview:part];
   }
@@ -681,6 +701,12 @@ void trayWindowRelease(void *window) {
     ODWindow *released = (__bridge_transfer ODWindow *)window;
     [released stop];
     [released.window close];
+  }
+}
+
+bool trayHasPicture(const char *name) {
+  @autoreleasepool {
+    return [NSBundle.mainBundle imageForResource:@(name)] != nil;
   }
 }
 

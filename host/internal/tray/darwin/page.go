@@ -60,6 +60,7 @@ type block struct {
 type card []block
 
 type page struct {
+	Picture string   `json:"picture"`
 	Title   string   `json:"title"`
 	Status  string   `json:"status"`
 	Tone    tone     `json:"tone"`
@@ -75,11 +76,11 @@ type serverForm struct {
 
 func homePage(state tray.State, granted access, form serverForm) page {
 	shown := page{
-		Title: displayName(state.MachineName), Tone: toneIdle,
+		Picture: "deskAsleep", Title: displayName(state.MachineName), Tone: toneIdle,
 		Status: homeStatus(state, granted), Actions: homeActions(state),
 	}
 	if online(state.Status) {
-		shown.Tone = toneGood
+		shown.Picture, shown.Tone = "desk", toneGood
 	}
 	if state.Problem != "" || online(state.Status) && !granted.everything() {
 		shown.Tone = toneWarn
