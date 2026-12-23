@@ -1,0 +1,29 @@
+{
+  "name": "opendesk",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "client/*",
+    "server/*",
+    "shared/protocol",
+    "shared/grants",
+    "examples/*",
+    "tests/*"
+  ],
+  "scripts": {
+    "check": "bun scripts/check.ts",
+    "format": "biome check --write .",
+    "lint": "biome check .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "fixtures": "bun shared/grants/scripts/generate-fixtures.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "oxc-parser": "0.164.0",
+    "typescript": "7.1.2"
+  }
+}

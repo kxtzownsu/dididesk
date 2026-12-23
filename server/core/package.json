@@ -1,0 +1,24 @@
+{
+  "name": "@opendesk/server",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@opendesk/grants": "workspace:*",
+    "@opendesk/protocol": "workspace:*",
+    "better-auth": "1.7.31",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.5",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11"
+  }
+}
