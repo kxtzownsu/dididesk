@@ -5,6 +5,7 @@ import {
   signEnrollment,
   signGrant,
   signHostToken,
+  signKeyProof,
   signProjectToken,
   type TokenTiming,
 } from "../../src/index.ts";
@@ -170,6 +171,34 @@ export async function buildTokenFixtures() {
           timing,
         ),
         valid: true,
+      },
+      {
+        name: "key proof",
+        kind: "key",
+        issuerKey: ids.project.publicKey,
+        audience: ids.ORIGIN,
+        token: await signKeyProof(ids.project.key, ids.ORIGIN, timing),
+        valid: true,
+      },
+      {
+        name: "key proof for another server",
+        kind: "key",
+        issuerKey: ids.project.publicKey,
+        audience: "https://other.example.com",
+        token: await signKeyProof(ids.project.key, ids.ORIGIN, timing),
+        valid: false,
+      },
+      {
+        name: "project token as key proof",
+        kind: "key",
+        issuerKey: ids.project.publicKey,
+        audience: ids.ORIGIN,
+        token: await signProjectToken(
+          ids.project.key,
+          { aud: ids.ORIGIN, sub: "customer-7" },
+          timing,
+        ),
+        valid: false,
       },
     ],
   };

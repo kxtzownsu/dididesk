@@ -21,6 +21,9 @@
       "issuer": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
     },
     {
+      "type": "server.disconnect"
+    },
+    {
       "type": "server.error",
       "code": "relay-limit",
       "message": "relay limit reached",

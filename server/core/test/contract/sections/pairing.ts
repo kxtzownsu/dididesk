@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { verifyClaimProof, verifyHostProof } from "@opendesk/grants";
+import { signHostToken, verifyClaimProof, verifyHostProof } from "@opendesk/grants";
 import {
   ClaimPairingResponse,
   LookupPairingResponse,
@@ -18,13 +18,20 @@ import {
   openPairing,
   pairHost,
   projectClient,
+  proofOf,
+  requestPairing,
   signUp,
 } from "../support/people.ts";
-import type { Section } from "../support/server.ts";
+import { PUBLIC_ORIGIN, type Section } from "../support/server.ts";
+import { upgradeStatus } from "../support/socket.ts";
 
 function poll(host: Host, pairingId: string, pollToken: string): Promise<Reply> {
   const headers = { authorization: `Bearer ${pollToken}` };
   return host.client.get(`/api/pairings/${pairingId}`, { headers });
+}
+
+function claimsOf(host: Host) {
+  return { aud: PUBLIC_ORIGIN, mid: host.machineId };
 }
 
 export const pairingSection: Section = ({ describe, test }, server) => {
@@ -116,10 +123,45 @@ export const pairingSection: Section = ({ describe, test }, server) => {
       assert.equal((await claimPairing(host, owner, pairingId)).status, 200);
       expectError(await claimPairing(early, attacker, second.pairingId), 409, "conflict");
       const late = await createHost(server(), host.machineId);
-      const created = await late.client.post("/api/pairings", late.pairingRequest);
-      expectError(created, 409, "conflict");
+      expectError(await requestPairing(late), 409, "conflict");
       const machines = expectBody(await owner.client.get("/api/machines"), 200, v.array(Machine));
       assert.equal(machines[0]?.hostKey, host.identity.hostKey);
+    });
+
+    test("only lets the computer itself register its machine id", async () => {
+      const host = await createHost(server());
+      const forged = await createHost(server(), host.machineId);
+      const other = await createHost(server());
+      const refused = [
+        null,
+        "not-a-token",
+        await forged.token(),
+        await signHostToken(host.key, { aud: PUBLIC_ORIGIN, mid: other.machineId }),
+        await host.token("https://other.example"),
+        await host.token(PUBLIC_ORIGIN, { now: new Date(Date.now() - 600_000) }),
+      ];
+      for (const token of refused) {
+        expectError(await requestPairing(host, { token }), 401, "unauthorized");
+      }
+      assert.equal((await requestPairing(host)).status, 201);
+    });
+
+    test("never lets a removed key bring a machine back without its computer", async () => {
+      const owner = await signUp(server());
+      const key = await addProject(owner);
+      const host = await pairHost(server(), await projectClient(server(), key, "customer-1"));
+      assert.equal((await owner.delete(`/api/projects/${key.publicKey}`)).status, 204);
+
+      const attacker = await signUp(server());
+      const body = { proof: await proofOf(key), name: "Again" };
+      assert.equal((await attacker.post("/api/projects", body)).status, 201);
+      const { lookup } = (await createHost(server())).code;
+      const junk = { lookup, hostProof: "A".repeat(43) };
+      for (const token of [null, await signHostToken(key, claimsOf(host))]) {
+        expectError(await requestPairing(host, { body: junk, token }), 401, "unauthorized");
+      }
+      const reconnect = await upgradeStatus(server(), host.machineId, "host", await host.token());
+      assert.equal(reconnect.status, 404);
     });
 
     test("only accepts an issuer key that belongs to the caller", async () => {
@@ -141,12 +183,12 @@ export const pairingSection: Section = ({ describe, test }, server) => {
       const host = await createHost(server());
       await openPairing(host);
       const twin = await createHost(server());
-      const reused = { ...twin.pairingRequest, lookup: host.code.lookup };
-      expectError(await twin.client.post("/api/pairings", reused), 409, "conflict");
-      const invalid = { ...twin.pairingRequest, hostKey: "short" };
-      expectError(await twin.client.post("/api/pairings", invalid), 400, "bad-request");
-      const huge = { ...twin.pairingRequest, padding: "x".repeat(20_000) };
-      expectError(await twin.client.post("/api/pairings", huge), 400, "bad-request");
+      const { lookup } = host.code;
+      expectError(await requestPairing(twin, { body: { lookup } }), 409, "conflict");
+      const refused = [{ hostKey: "short" }, { padding: "x".repeat(20_000) }];
+      for (const body of refused) {
+        expectError(await requestPairing(twin, { body }), 400, "bad-request");
+      }
     });
 
     test("limits how often pairings are created and looked up", async () => {

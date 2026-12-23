@@ -1,5 +1,6 @@
 import { DEFAULT_ROUTE_TIMEOUT_MS, DEFAULT_ROUTES, MachineName, Route } from "@opendesk/protocol";
 import * as v from "valibot";
+import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
 
 const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
 const DAY_SECONDS = 86_400;
@@ -41,7 +42,7 @@ const Environment = v.object({
   SERVER_NAME: v.optional(MachineName, "OpenDesk"),
   PUBLIC_ORIGIN: Origin,
   AUTH_SECRET: v.pipe(v.string(), v.minLength(32)),
-  SIGNUP: v.optional(v.picklist(["true", "false"]), "true"),
+  SIGNUP: v.optional(v.picklist(SIGNUP_MODES), "first"),
   ROUTES: v.optional(listOf(Route)),
   ROUTE_TIMEOUT_MS: v.optional(integerBetween(500, 60_000)),
   TURN_KEY_ID: v.optional(v.string()),
@@ -60,7 +61,7 @@ export type Configuration = {
   name: string;
   publicOrigin: string;
   authSecret: string;
-  signup: boolean;
+  signup: SignupMode;
   routes: Route[];
   routeTimeoutMs: number;
   cloudflare: CloudflareTurn | null;
@@ -111,7 +112,7 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
     name: environment.SERVER_NAME,
     publicOrigin: environment.PUBLIC_ORIGIN,
     authSecret: environment.AUTH_SECRET,
-    signup: environment.SIGNUP === "true",
+    signup: environment.SIGNUP,
     routes,
     routeTimeoutMs: environment.ROUTE_TIMEOUT_MS ?? DEFAULT_ROUTE_TIMEOUT_MS,
     cloudflare,

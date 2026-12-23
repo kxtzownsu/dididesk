@@ -10,6 +10,8 @@ import {
   projectClient,
   signUp,
 } from "../support/people.ts";
+import { expectError } from "../support/client.ts";
+import { sessionRequest } from "../support/messages.ts";
 import type { Section } from "../support/server.ts";
 import { openHost, openRoom, openViewer } from "../support/rooms.ts";
 import { SignalingSocket } from "../support/socket.ts";
@@ -53,6 +55,42 @@ export const removalSection: Section = ({ describe, test }, server) => {
         await Promise.all([host.closeCode(), embeddedHost.closeCode()]),
         [4001, 4001],
       );
+    });
+
+    test("ends running sessions without removing anyone", async () => {
+      const { issuer, machine, host, viewer, grant } = await openRoom(server());
+      const path = `/api/machines/${machine.machineId}/sessions`;
+      viewer.send(sessionRequest(grant, "coturn"));
+      await viewer.next("session.ice");
+      await host.next("session.request");
+      const stranger = await signUp(server());
+      expectError(await stranger.delete(path), 404, "not-found");
+      await host.expectNothingPending();
+
+      assert.equal((await issuer.client.delete(path)).status, 204);
+      await host.next("server.disconnect");
+      await host.expectNothingPending();
+      assert.equal(await viewer.closeCode(), 4001);
+
+      const { socket: again, ready } = await openViewer(server(), machine, issuer);
+      assert.equal(ready.hostOnline, true);
+      await Promise.all([again.close(), host.close()]);
+      assert.equal((await issuer.client.delete(path)).status, 204);
+      const { ready: hostReady } = await openHost(server(), machine);
+      assert.deepEqual(hostReady.issuers, [issuer.key.publicKey]);
+    });
+
+    test("lets a project end sessions for its own user's machine only", async () => {
+      const key = await addProject(await signUp(server()));
+      const first = await projectClient(server(), key, "customer-1");
+      const second = await projectClient(server(), key, "customer-2");
+      const machine = await pairHost(server(), first);
+      const { socket: host } = await openHost(server(), machine);
+      const path = `/api/machines/${machine.machineId}/sessions`;
+      expectError(await second.client.delete(path), 404, "not-found");
+      await host.expectNothingPending();
+      assert.equal((await first.client.delete(path)).status, 204);
+      await host.next("server.disconnect");
     });
 
     test("leaves a device out of the list when it was removed while the host was offline", async () => {

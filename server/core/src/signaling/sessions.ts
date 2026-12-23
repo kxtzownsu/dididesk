@@ -1,0 +1,160 @@
+import {
+  type FromHost,
+  type FromViewer,
+  isRelayRoute,
+  type Route,
+  type ServerErrorCode,
+  type SessionRequest as SessionRequestSchema,
+} from "@opendesk/protocol";
+import type * as v from "valibot";
+import type { RateLimiter } from "../limits/limiter.ts";
+import { describeError } from "../support/log.ts";
+import type { Member, RoomMembers } from "./members.ts";
+import { send, sendError } from "./outbox.ts";
+import type { ViewerPeer } from "./peers.ts";
+import { type LeaseServices, RelayLeases, type WakeAt } from "./relay-leases.ts";
+import { concernsSession, findSession, withoutSession, withSession } from "./viewer-sessions.ts";
+
+export type SessionServices = LeaseServices & {
+  routes: readonly Route[];
+  limiter: RateLimiter;
+};
+type SessionRequest = v.InferOutput<typeof SessionRequestSchema>;
+
+export class RoomSessions {
+  readonly #services: SessionServices;
+  readonly #members: RoomMembers;
+  readonly #leases: RelayLeases;
+
+  constructor(services: SessionServices, members: RoomMembers, wakeAt: WakeAt) {
+    this.#services = services;
+    this.#members = members;
+    this.#leases = new RelayLeases(services, wakeAt);
+  }
+
+  async handleHost(message: FromHost): Promise<void> {
+    const viewer = this.#members.viewerOf(message.sessionId);
+    const session = viewer && findSession(viewer.peer, message.sessionId);
+    if (!session || !concernsSession(session, message)) return;
+    send(viewer.connection, message);
+    if (message.type === "session.end" || message.type === "session.reject") {
+      await this.#end(viewer, message.sessionId);
+    }
+  }
+
+  async handleViewer(viewer: Member<ViewerPeer>, message: FromViewer): Promise<void> {
+    if (message.type === "session.request") {
+      await this.#open(viewer, message);
+      return;
+    }
+    const session = findSession(viewer.peer, message.sessionId);
+    if (!session || !concernsSession(session, message)) return;
+    const host = this.#members.liveHost();
+    if (host) send(host.connection, message);
+    if (message.type === "session.end") await this.#end(viewer, message.sessionId);
+  }
+
+  async releaseAll(peer: ViewerPeer): Promise<void> {
+    await Promise.all(peer.sessions.map(({ leaseId }) => this.#release(leaseId)));
+  }
+
+  async renewLeases(machineId: string): Promise<void> {
+    try {
+      const isHeld = (leaseId: string) => this.#members.holderOf(leaseId) !== undefined;
+      const exhausted = await this.#leases.renewDue(machineId, isHeld);
+      await Promise.all(exhausted.map((leaseId) => this.#cutOff(leaseId)));
+      await this.#leases.scheduleNext(machineId);
+    } catch (error) {
+      const message = "renewing relay leases failed";
+      this.#services.log({ level: "error", message, machineId, error: describeError(error) });
+      await this.#leases.retryLater(machineId);
+    }
+  }
+
+  async #open({ connection, peer }: Member<ViewerPeer>, request: SessionRequest): Promise<void> {
+    const { sessionId, attempt } = request;
+    const owner = this.#members.viewerOf(sessionId);
+    const ownedByAnother = owner !== undefined && owner.peer.id !== peer.id;
+    const current = findSession(peer, sessionId);
+    if (ownedByAnother || (current && attempt <= current.attempt)) {
+      sendError(connection, "bad-message", sessionId);
+      return;
+    }
+    const reservation = { id: sessionId, attempt, leaseId: null };
+    const { peer: reserved, dropped } = withSession(peer, reservation);
+    connection.savePeer(reserved);
+    await Promise.all([
+      this.#start(reserved, request),
+      ...dropped.map(({ leaseId }) => this.#release(leaseId)),
+    ]);
+  }
+
+  async #start(reserved: ViewerPeer, request: SessionRequest): Promise<void> {
+    const refusal = await this.#offerRoute(reserved, request);
+    if (!refusal) return;
+    const viewer = this.#members.viewerAt(reserved.id, request.sessionId, request.attempt);
+    if (!viewer) return;
+    viewer.connection.savePeer(withoutSession(viewer.peer, request.sessionId));
+    sendError(viewer.connection, refusal, request.sessionId);
+  }
+
+  async #offerRoute(
+    { id: viewerId, machineId, accountHash, userHash }: ViewerPeer,
+    request: SessionRequest,
+  ): Promise<ServerErrorCode | null> {
+    const { sessionId, attempt, route } = request;
+    if (!this.#members.liveHost()) return "host-offline";
+    if (!this.#services.routes.includes(route)) return "route-unavailable";
+    if (!(await this.#mayRequest(machineId, userHash))) return "rate-limited";
+    const issued = await this.#leases.issue({ route, machineId, accountHash, userHash });
+    if (typeof issued === "string") return issued;
+
+    const { iceServers, leaseId } = issued;
+    const viewer = this.#members.viewerAt(viewerId, sessionId, attempt);
+    const host = this.#members.liveHost();
+    if (!viewer || !host) {
+      await this.#release(leaseId);
+      return viewer ? "host-offline" : null;
+    }
+    viewer.connection.savePeer(withSession(viewer.peer, { id: sessionId, attempt, leaseId }).peer);
+    const relayOnly = isRelayRoute(route);
+    const offered = { sessionId, attempt, route, relayOnly, iceServers };
+    send(viewer.connection, { type: "session.ice", ...offered });
+    send(host.connection, { ...request, iceServers });
+    return null;
+  }
+
+  async #mayRequest(machineId: string, userHash: string): Promise<boolean> {
+    const allowed = await Promise.all(
+      [`user:${userHash}`, `machine:${machineId}`].map((key) =>
+        this.#services.limiter.consume("session-request", key),
+      ),
+    );
+    return allowed.every(Boolean);
+  }
+
+  async #end({ connection, peer }: Member<ViewerPeer>, sessionId: string): Promise<void> {
+    const session = findSession(peer, sessionId);
+    if (!session) return;
+    connection.savePeer(withoutSession(peer, sessionId));
+    await this.#release(session.leaseId);
+  }
+
+  async #cutOff(leaseId: string): Promise<void> {
+    const viewer = this.#members.holderOf(leaseId);
+    const session = viewer?.peer.sessions.find((held) => held.leaseId === leaseId);
+    if (viewer && session) {
+      const { id: sessionId, attempt } = session;
+      viewer.connection.savePeer(withoutSession(viewer.peer, sessionId));
+      sendError(viewer.connection, "relay-limit", sessionId);
+      const host = this.#members.liveHost();
+      const end = { type: "session.end", sessionId, attempt, code: "route-failed" } as const;
+      if (host) send(host.connection, end);
+    }
+    await this.#release(leaseId);
+  }
+
+  async #release(leaseId: string | null): Promise<void> {
+    if (leaseId !== null) await this.#leases.release(leaseId);
+  }
+}

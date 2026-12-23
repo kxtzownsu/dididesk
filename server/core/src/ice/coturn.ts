@@ -3,6 +3,8 @@ import type { Clock } from "../support/clock.ts";
 import { encodeBase64 } from "../support/secrets.ts";
 import type { IceProvider } from "./provider.ts";
 
+export const COTURN_LIFETIME_SECONDS = 600;
+
 const encoder = new TextEncoder();
 
 async function signUsername(secret: string, username: string): Promise<string> {
@@ -15,14 +17,11 @@ async function signUsername(secret: string, username: string): Promise<string> {
   );
 }
 
-export function createCoturnProvider(
-  coturn: Coturn,
-  ttlSeconds: number,
-  clock: Clock,
-): IceProvider {
+export function createCoturnProvider(coturn: Coturn, clock: Clock): IceProvider {
   return {
+    lifetimeSeconds: COTURN_LIFETIME_SECONDS,
     async issue(userHash) {
-      const expiresAt = Math.floor(clock.now().getTime() / 1000) + ttlSeconds;
+      const expiresAt = Math.floor(clock.now().getTime() / 1000) + COTURN_LIFETIME_SECONDS;
       const username = `${expiresAt}:${userHash}`;
       const credential = await signUsername(coturn.secret, username);
       return { iceServers: [{ urls: coturn.urls, username, credential }], revocation: null };

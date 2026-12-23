@@ -9,7 +9,7 @@ import {
 } from "../../store/devices.ts";
 import { listMachines } from "../../store/machines.ts";
 import { settleAll } from "../../support/settle.ts";
-import { requireUser } from "../authentication.ts";
+import { requireKeyProof, requireUser } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { UserEnvironment } from "../environment.ts";
@@ -26,10 +26,11 @@ export function deviceRoutes(dependencies: AppDependencies, auth: Auth) {
   });
 
   routes.post("/", async (context) => {
-    const request = await readBody(context, RegisterDeviceRequest);
+    const { proof, label } = await readBody(context, RegisterDeviceRequest);
+    const key = await requireKeyProof(dependencies, proof);
     const createdAt = clock.now().getTime();
     const userId = context.get("userId");
-    const device = await saveDevice(database, { ...request, userId, createdAt });
+    const device = await saveDevice(database, { key, label, userId, createdAt });
     if (!device) {
       throw new ApiFailure("conflict", `an account can have ${MAX_DEVICES_PER_USER} devices`);
     }

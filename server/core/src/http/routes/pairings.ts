@@ -17,7 +17,7 @@ import { isDeviceOf } from "../../store/devices.ts";
 import { claimMachine, findMachine } from "../../store/machines.ts";
 import { findOpenPairing, findPairing, insertPairing } from "../../store/pairings.ts";
 import { matchesDigest, randomBase64Url, sha256 } from "../../support/secrets.ts";
-import { readBearer, requireActor } from "../authentication.ts";
+import { readBearer, requireActor, requireHostToken } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { ActorEnvironment } from "../environment.ts";
@@ -53,6 +53,7 @@ export function pairingRoutes(dependencies: AppDependencies, auth: Auth) {
 
   routes.post("/", limitByAddress(limiter, "pairing-create"), async (context) => {
     const request = await readBody(context, CreatePairingRequest);
+    await requireHostToken(context, dependencies, request);
     if (await findMachine(database, request.machineId)) {
       throw new ApiFailure("conflict", "this machine is already registered");
     }

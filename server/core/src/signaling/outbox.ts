@@ -5,7 +5,7 @@ const ERROR_MESSAGES: Record<ServerErrorCode, string> = {
   "bad-message": "the message is not valid",
   "host-offline": "the computer is offline",
   "route-unavailable": "this route is not available",
-  "relay-limit": "the monthly relay limit is used up",
+  "relay-limit": "the relay limit is reached",
   "rate-limited": "too many session requests",
   internal: "the server failed",
 };

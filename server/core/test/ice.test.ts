@@ -59,8 +59,8 @@ describe("cloudflare", () => {
 test("coturn credentials expire and are signed with the shared secret", async () => {
   const clock = createTestClock(1_800_000_000_000);
   const coturn = { urls: ["turn:turn.example"], secret: "north" };
-  const lease = await createCoturnProvider(coturn, 3600, clock).issue("user-hash");
-  const username = "1800003600:user-hash";
+  const lease = await createCoturnProvider(coturn, clock).issue("user-hash");
+  const username = "1800000600:user-hash";
   const credential = new Bun.CryptoHasher("sha1", "north").update(username).digest("base64");
   expect(lease.iceServers).toEqual([{ urls: ["turn:turn.example"], username, credential }]);
 });

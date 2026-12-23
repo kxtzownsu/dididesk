@@ -1,4 +1,4 @@
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, lt, lte, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { relayUsage } from "../database/schema.ts";
 import type { RelayUsage } from "../ice/usage.ts";
@@ -9,21 +9,25 @@ export function monthOf(at: Date): string {
 
 export function createStoredRelayUsage(database: Database, limitSeconds: number): RelayUsage {
   return {
-    async isExhausted(userHash, at) {
-      const [row] = await database
-        .select({ seconds: relayUsage.seconds })
-        .from(relayUsage)
-        .where(and(eq(relayUsage.userHash, userHash), eq(relayUsage.month, monthOf(at))));
-      return (row?.seconds ?? 0) >= limitSeconds;
-    },
-    async record(userHash, seconds, at) {
-      await database
+    async reserve(accountHash, seconds, at) {
+      const reserved = await database
         .insert(relayUsage)
-        .values({ userHash, month: monthOf(at), seconds })
+        .select(
+          sql`select ${accountHash}, ${monthOf(at)}, ${seconds} where ${seconds} <= ${limitSeconds}`,
+        )
         .onConflictDoUpdate({
           target: [relayUsage.userHash, relayUsage.month],
           set: { seconds: sql`${relayUsage.seconds} + ${seconds}` },
-        });
+          setWhere: lte(relayUsage.seconds, limitSeconds - seconds),
+        })
+        .returning({ seconds: relayUsage.seconds });
+      return reserved.length > 0;
+    },
+    async giveBack(accountHash, seconds, at) {
+      await database
+        .update(relayUsage)
+        .set({ seconds: sql`max(0, ${relayUsage.seconds} - ${seconds})` })
+        .where(and(eq(relayUsage.userHash, accountHash), eq(relayUsage.month, monthOf(at))));
     },
   };
 }

@@ -3,18 +3,25 @@ import { createApp } from "../../src/app.ts";
 import { scryptPasswords } from "../../src/auth/passwords.ts";
 import { readConfiguration } from "../../src/configuration.ts";
 import { createMemoryRateLimiter } from "../../src/limits/memory-limiter.ts";
+import type { SignalingHub } from "../../src/signaling/hub.ts";
 import type { Peer } from "../../src/signaling/peers.ts";
 import { createRoomServices } from "../../src/signaling/services.ts";
 import { systemClock } from "../../src/support/clock.ts";
 import { jsonLog } from "../../src/support/log.ts";
-import type { StartServer } from "../contract/index.ts";
+import type { ContractServer, StartServer } from "../contract/index.ts";
 import { createBunHub } from "./bun-hub.ts";
 import { createTestDatabase } from "./database.ts";
 
 const ADDRESS_HEADER = "x-test-address";
 const dashboardFile = Bun.file(new URL("../contract/dashboard/index.html", import.meta.url));
 
-export const startBunServer: StartServer = async (environment) => {
+export const startBunServer: StartServer = (environment) =>
+  startBunServerWith(environment, (hub) => hub);
+
+export async function startBunServerWith(
+  environment: Record<string, string>,
+  wrapHub: (hub: SignalingHub) => SignalingHub,
+): Promise<ContractServer> {
   const services = {
     configuration: readConfiguration(environment),
     database: createTestDatabase(),
@@ -26,7 +33,7 @@ export const startBunServer: StartServer = async (environment) => {
   const { hub, websocket } = createBunHub(createRoomServices(services), () => server);
   const app = createApp({
     ...services,
-    hub,
+    hub: wrapHub(hub),
     passwords: scryptPasswords,
     clientAddress: (request) => request.headers.get(ADDRESS_HEADER) ?? "unknown",
     dashboard: () =>
@@ -45,4 +52,4 @@ export const startBunServer: StartServer = async (environment) => {
     clientHeaders: (address) => ({ [ADDRESS_HEADER]: address }),
     stop: () => server.stop(true),
   };
-};
+}

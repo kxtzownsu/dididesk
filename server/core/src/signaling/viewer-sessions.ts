@@ -1,7 +1,7 @@
 import type { FromHost, FromViewer } from "@opendesk/protocol";
 import type { ViewerPeer, ViewerSession } from "./peers.ts";
 
-const MAX_SESSIONS_PER_VIEWER = 4;
+const MAX_SESSIONS_PER_VIEWER = 2;
 
 export function findSession(peer: ViewerPeer, id: string): ViewerSession | undefined {
   return peer.sessions.find((session) => session.id === id);

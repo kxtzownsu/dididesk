@@ -16,5 +16,7 @@ export type { SignalingHub } from "./signaling/hub.ts";
 export type { Peer, RoomConnection } from "./signaling/peers.ts";
 export { type RoomServices, SignalingRoom } from "./signaling/room.ts";
 export { createRoomServices, type RoomDependencies } from "./signaling/services.ts";
+export type { WakeAt } from "./signaling/relay-leases.ts";
+export { listMachinesWithLeases } from "./store/relay-leases.ts";
 export { type Clock, systemClock } from "./support/clock.ts";
 export { jsonLog, type Log } from "./support/log.ts";

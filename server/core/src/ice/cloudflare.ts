@@ -29,6 +29,7 @@ export function createCloudflareProvider(
   }
 
   return {
+    lifetimeSeconds: ttlSeconds,
     async issue(userHash) {
       const response = await post("generate-ice-servers", {
         ttl: ttlSeconds,

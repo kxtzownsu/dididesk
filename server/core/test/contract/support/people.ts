@@ -7,6 +7,7 @@ import {
   type SigningKey,
   signGrant,
   signHostToken,
+  signKeyProof,
   signProjectToken,
   type TokenTiming,
 } from "@opendesk/grants";
@@ -38,9 +39,13 @@ export async function signUp(server: ContractServer): Promise<ApiClient> {
   return client;
 }
 
+export function proofOf(key: SigningKey, origin = PUBLIC_ORIGIN): Promise<string> {
+  return signKeyProof(key, origin);
+}
+
 export async function addDevice(client: ApiClient): Promise<Issuer> {
   const key = await generateSigningKey();
-  const body = { key: key.publicKey, label: "Laptop" };
+  const body = { proof: await proofOf(key), label: "Laptop" };
   expectBody(await client.post("/api/devices", body), 201, Device);
   return { client, key, kind: "device" };
 }
@@ -51,7 +56,7 @@ export async function createDeviceUser(server: ContractServer): Promise<Issuer> 
 
 export async function addProject(owner: ApiClient): Promise<SigningKey> {
   const key = await generateSigningKey();
-  const body = { key: key.publicKey, name: "Embed" };
+  const body = { proof: await proofOf(key), name: "Embed" };
   expectBody(await owner.post("/api/projects", body), 201, Project);
   return key;
 }
@@ -93,9 +98,19 @@ export async function createHost(server: ContractServer, machineId = randomId())
   };
 }
 
+export async function requestPairing(
+  host: Host,
+  { body = {}, token }: { body?: object; token?: string | null } = {},
+): Promise<Reply> {
+  const bearer = token === undefined ? await host.token() : token;
+  return host.client.request("POST", "/api/pairings", {
+    body: { ...host.pairingRequest, ...body },
+    ...(bearer !== null && { headers: { authorization: `Bearer ${bearer}` } }),
+  });
+}
+
 export async function openPairing(host: Host) {
-  const reply = await host.client.post("/api/pairings", host.pairingRequest);
-  return expectBody(reply, 201, CreatePairingResponse);
+  return expectBody(await requestPairing(host), 201, CreatePairingResponse);
 }
 
 export async function claimPairing(host: Host, issuer: Issuer, pairingId: string): Promise<Reply> {
@@ -121,9 +136,9 @@ export async function pairHost(server: ContractServer, issuer: Issuer): Promise<
 export async function grantFor(
   issuer: SigningKey,
   machineId: string,
-  timing?: TokenTiming,
+  { subject = "viewer-1", ...timing }: TokenTiming & { subject?: string } = {},
 ): Promise<string> {
   const viewer = await generateSigningKey();
-  const claims = { sub: "viewer-1", aud: machineId, vk: viewer.publicKey };
+  const claims = { sub: subject, aud: machineId, vk: viewer.publicKey };
   return signGrant(issuer, { ...claims, perm: ["view", "control"] }, timing);
 }

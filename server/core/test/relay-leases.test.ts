@@ -1,0 +1,150 @@
+import { expect, test } from "bun:test";
+import { relayLeases, relayUsage } from "../src/database/schema.ts";
+import type { IceProvider } from "../src/ice/provider.ts";
+import { listMachinesWithLeases } from "../src/store/relay-leases.ts";
+import { createStoredRelayUsage } from "../src/store/relay-usage.ts";
+import { sessionRequest } from "./contract/support/messages.ts";
+import { createTestDatabase } from "./support/database.ts";
+import { createFakeRoom, createRelayProvider, MACHINE_ID } from "./support/fake-room.ts";
+
+const GRANT = "header.payload.signature";
+const MINUTE_MS = 60_000;
+
+const succeed = () => Promise.resolve();
+const fail = () => Promise.reject(new Error("not reachable"));
+
+async function startRelay(limitSeconds: number | null, provider: IceProvider) {
+  const database = createTestDatabase();
+  const usage = limitSeconds === null ? null : createStoredRelayUsage(database, limitSeconds);
+  const room = createFakeRoom(
+    { iceProviders: { cloudflare: provider }, relayUsage: usage },
+    database,
+  );
+  const host = await room.connectHost();
+  const viewer = await room.connectViewer();
+  const request = sessionRequest(GRANT, "cloudflare");
+  await room.deliver(viewer, request);
+  host.take();
+  const [, answer] = viewer.take();
+  const spent = async () => (await database.select().from(relayUsage))[0]?.seconds;
+  const leases = () => database.select().from(relayLeases);
+  return { ...room, database, host, viewer, request, answer, spent, leases };
+}
+
+test("a session is paid minute by minute and cut off when the limit is reached", async () => {
+  const { provider, revoked } = createRelayProvider();
+  const relay = await startRelay(150, provider);
+  const { sessionId, attempt } = relay.request;
+  expect(await relay.spent()).toBe(60);
+  expect(relay.wakes.at(-1)).toBe(relay.clock.now().getTime() + MINUTE_MS);
+
+  relay.clock.advance(MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.spent()).toBe(120);
+  expect(relay.wakes.at(-1)).toBe(relay.clock.now().getTime() + MINUTE_MS);
+  expect(relay.viewer.take()).toEqual([]);
+
+  relay.clock.advance(MINUTE_MS);
+  relay.host.pongAt = relay.clock.now().getTime();
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(relay.viewer.take()).toMatchObject([
+    { type: "server.error", code: "relay-limit", sessionId },
+  ]);
+  const end = { type: "session.end", sessionId, attempt, code: "route-failed" };
+  expect(relay.host.take()).toEqual([end]);
+  expect(revoked).toEqual(["user-1"]);
+  expect(await relay.leases()).toEqual([]);
+  expect(await relay.spent()).toBe(120);
+});
+
+test("unused time is given back when the credentials are revoked", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(600, provider);
+  relay.clock.advance(20_000);
+  await relay.leave(relay.viewer);
+  expect(await relay.spent()).toBe(20);
+});
+
+test("credentials that cannot be revoked are paid until they expire", async () => {
+  const { provider } = createRelayProvider();
+  const { issue } = provider;
+  const relay = await startRelay(900, { issue, lifetimeSeconds: 600 });
+  expect(await relay.spent()).toBe(600);
+  relay.clock.advance(20_000);
+  await relay.leave(relay.viewer);
+  expect(await relay.spent()).toBe(600);
+});
+
+test("a late wake-up charges the time in between", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(3600, provider);
+  relay.clock.advance(5 * MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.spent()).toBe(360);
+});
+
+test("a failed provider costs nothing", async () => {
+  const relay = await startRelay(600, { issue: fail, revoke: succeed, lifetimeSeconds: 600 });
+  expect(relay.answer?.["code"]).toBe("route-unavailable");
+  expect(await relay.spent()).toBe(0);
+  expect(await relay.leases()).toEqual([]);
+});
+
+test("a failed revocation is retried with growing pauses until it works", async () => {
+  const { provider } = createRelayProvider();
+  const attempts: number[] = [];
+  let broken = true;
+  const relay = await startRelay(null, {
+    ...provider,
+    revoke: () => {
+      attempts.push(relay.clock.now().getTime());
+      return broken ? Promise.reject(new Error("gone")) : Promise.resolve();
+    },
+  });
+  await relay.leave(relay.viewer);
+  for (const pause of [1, 1, 2]) {
+    expect(relay.wakes.at(-1)).toBe(relay.clock.now().getTime() + pause * MINUTE_MS);
+    relay.clock.advance(pause * MINUTE_MS);
+    await relay.freshRoom().wake(MACHINE_ID);
+  }
+  expect(attempts).toHaveLength(4);
+  broken = false;
+  relay.clock.advance(4 * MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.leases()).toEqual([]);
+});
+
+test("revocation is given up once the credentials have expired", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(null, { ...provider, revoke: fail, lifetimeSeconds: 600 });
+  await relay.leave(relay.viewer);
+  relay.clock.advance(600_000);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.leases()).toEqual([]);
+});
+
+test("a lease left behind by a crash is found and revoked", async () => {
+  const { provider, revoked } = createRelayProvider();
+  const relay = await startRelay(null, provider);
+  relay.crash();
+  expect(await listMachinesWithLeases(relay.database)).toEqual([MACHINE_ID]);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(revoked).toEqual([]);
+  relay.clock.advance(10 * MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(revoked).toEqual(["user-1"]);
+  expect(await listMachinesWithLeases(relay.database)).toEqual([]);
+});
+
+test("a database failure while renewing is retried", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(600, provider);
+  relay.clock.advance(MINUTE_MS);
+  await relay.database.run("ALTER TABLE relay_leases RENAME TO hidden");
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(relay.logs.at(-1)?.message).toBe("renewing relay leases failed");
+  expect(relay.wakes.at(-1)).toBe(relay.clock.now().getTime() + MINUTE_MS);
+  await relay.database.run("ALTER TABLE hidden RENAME TO relay_leases");
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.spent()).toBe(120);
+});

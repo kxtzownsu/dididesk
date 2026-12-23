@@ -1,10 +1,11 @@
 import { randomId } from "@opendesk/grants";
-import type { IceProvider } from "../../src/ice/provider.ts";
 import type { RateLimiter } from "../../src/limits/limiter.ts";
 import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "../../src/signaling/peers.ts";
 import { type RoomServices, SignalingRoom } from "../../src/signaling/room.ts";
+import { createRelayLeaseStore } from "../../src/store/relay-leases.ts";
 import type { LogEntry } from "../../src/support/log.ts";
 import { createTestClock } from "./clock.ts";
+import { createTestDatabase } from "./database.ts";
 
 export const MACHINE_ID = "machine_0123456789AB";
 export const ISSUER = "issuer";
@@ -55,14 +56,15 @@ export class FakeSocket {
 export function createRelayProvider() {
   const revoked: string[] = [];
   let issued = 0;
-  const provider: IceProvider = {
+  const provider = {
+    lifetimeSeconds: 86_400,
     issue: () => {
       issued += 1;
       const username = `user-${issued}`;
       const server = { urls: ["turn:turn.example"], username, credential: "secret" };
       return Promise.resolve({ iceServers: [server], revocation: username });
     },
-    revoke: (username) => {
+    revoke: (username: string) => {
       revoked.push(username);
       return Promise.resolve();
     },
@@ -72,21 +74,32 @@ export function createRelayProvider() {
 
 function viewerPeer(issuer = ISSUER): ViewerPeer {
   const base = { role: "viewer" as const, id: randomId(), machineId: MACHINE_ID, ready: false };
-  const peer: ViewerPeer = { ...base, issuer, userHash: "user-hash", sessions: [] };
+  const peer: ViewerPeer = {
+    ...base,
+    issuer,
+    userHash: "user-hash",
+    accountHash: "account-hash",
+    sessions: [],
+  };
   return peer;
 }
 
-export function createFakeRoom(changes: Partial<RoomServices> = {}) {
+export function createFakeRoom(
+  changes: Partial<RoomServices> = {},
+  database = createTestDatabase(),
+) {
   const clock = createTestClock();
   const logs: LogEntry[] = [];
   const seen: number[] = [];
   const journal: string[] = [];
+  const wakes: number[] = [];
   const sockets = new Set<FakeSocket>();
   const services: RoomServices = {
     routes: ["cloudflare", "coturn", "direct"],
     routeTimeoutMs: 4000,
     iceProviders: {},
     relayUsage: null,
+    relayLeases: createRelayLeaseStore(database),
     limiter: unlimited,
     clock,
     log: (entry) => logs.push(entry),
@@ -98,10 +111,16 @@ export function createFakeRoom(changes: Partial<RoomServices> = {}) {
     ...changes,
   };
   const freshRoom = () =>
-    new SignalingRoom(services, () =>
-      [...sockets]
-        .filter((socket) => socket.closeCode === null)
-        .map((socket) => socket.connection()),
+    new SignalingRoom(
+      services,
+      () =>
+        [...sockets]
+          .filter((socket) => socket.closeCode === null)
+          .map((socket) => socket.connection()),
+      (_machineId, at) => {
+        wakes.push(at);
+        return Promise.resolve();
+      },
     );
 
   function accept(peer: Peer) {
@@ -119,7 +138,12 @@ export function createFakeRoom(changes: Partial<RoomServices> = {}) {
   function hostPeer(): HostPeer {
     const pingedAt = clock.now().getTime();
     const base = { role: "host" as const, id: randomId(), machineId: MACHINE_ID, ready: false };
-    const peer: HostPeer = { ...base, pingedAt, revokedBeforeReady: [] };
+    const peer: HostPeer = {
+      ...base,
+      pingedAt,
+      revokedBeforeReady: [],
+      disconnectBeforeReady: false,
+    };
     return peer;
   }
 
@@ -128,6 +152,8 @@ export function createFakeRoom(changes: Partial<RoomServices> = {}) {
     logs,
     seen,
     journal,
+    wakes,
+    crash: () => sockets.clear(),
     freshRoom,
     joinHost: () => accept(hostPeer()),
     joinViewer: () => accept(viewerPeer()),

@@ -25,6 +25,14 @@ export async function isProject(database: Database, key: string): Promise<boolea
   return found.length > 0;
 }
 
+export async function findProjectOwner(database: Database, key: string): Promise<string | null> {
+  const [found] = await database
+    .select({ userId: projects.userId })
+    .from(projects)
+    .where(eq(projects.key, key));
+  return found?.userId ?? null;
+}
+
 export async function isProjectOf(
   database: Database,
   userId: string,

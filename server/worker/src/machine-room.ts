@@ -20,11 +20,14 @@ export class MachineRoom extends DurableObject<WorkerEnvironment> {
   constructor(context: DurableObjectState, environment: WorkerEnvironment) {
     super(context, environment);
     context.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-    this.#room = new SignalingRoom(createRoomServices(createServices(environment)), () =>
-      context
-        .getWebSockets()
-        .filter((socket) => socket.readyState === WebSocket.OPEN)
-        .map((socket) => this.#connectionOf(socket)),
+    this.#room = new SignalingRoom(
+      createRoomServices(createServices(environment)),
+      () =>
+        context
+          .getWebSockets()
+          .filter((socket) => socket.readyState === WebSocket.OPEN)
+          .map((socket) => this.#connectionOf(socket)),
+      (_machineId, at) => context.storage.setAlarm(at),
     );
   }
 
@@ -52,8 +55,18 @@ export class MachineRoom extends DurableObject<WorkerEnvironment> {
     await this.#room.leave(readAttachment(socket));
   }
 
+  override async alarm(): Promise<void> {
+    const machineId = this.ctx.id.name;
+    if (machineId === undefined) throw new Error("the room does not know its machine");
+    await this.#room.wake(machineId);
+  }
+
   hostOnline(): boolean {
     return this.#room.hostOnline();
+  }
+
+  async endSessions(): Promise<void> {
+    await this.#room.endSessions();
   }
 
   async disconnectAll(): Promise<void> {

@@ -1,6 +1,7 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 import type { SignalingHub } from "../../src/signaling/hub.ts";
 import type { Peer, RoomConnection } from "../../src/signaling/peers.ts";
+import type { WakeAt } from "../../src/signaling/relay-leases.ts";
 import { type RoomServices, SignalingRoom } from "../../src/signaling/room.ts";
 
 type SocketData = { peer: Peer };
@@ -21,6 +22,15 @@ function toConnection(socket: ServerWebSocket<SocketData>): RoomConnection {
 
 export function createBunHub(services: RoomServices, server: () => Server<SocketData>) {
   const rooms = new Map<string, Room>();
+  const alarms = new Map<string, Timer>();
+
+  const wakeAt: WakeAt = (machineId, at) => {
+    clearTimeout(alarms.get(machineId));
+    const wait = Math.max(0, at - services.clock.now().getTime());
+    const alarm = setTimeout(() => void roomOf(machineId).room.wake(machineId), wait);
+    alarms.set(machineId, alarm.unref());
+    return Promise.resolve();
+  };
 
   function roomOf(machineId: string): Room {
     const existing = rooms.get(machineId);
@@ -28,7 +38,7 @@ export function createBunHub(services: RoomServices, server: () => Server<Socket
     const sockets = new Set<ServerWebSocket<SocketData>>();
     const connections = () =>
       [...sockets].filter((socket) => socket.readyState === WebSocket.OPEN).map(toConnection);
-    const created = { sockets, room: new SignalingRoom(services, connections) };
+    const created = { sockets, room: new SignalingRoom(services, connections, wakeAt) };
     rooms.set(machineId, created);
     return created;
   }
@@ -41,6 +51,7 @@ export function createBunHub(services: RoomServices, server: () => Server<Socket
     },
     onlineMachines: (ids) =>
       Promise.resolve(new Set(ids.filter((id) => rooms.get(id)?.room.hostOnline()))),
+    endSessions: async (id) => rooms.get(id)?.room.endSessions(),
     disconnectMachine: async (id) => rooms.get(id)?.room.disconnectAll(),
     disconnectIssuer: async (id, issuer) => rooms.get(id)?.room.disconnectIssuer(issuer),
   };

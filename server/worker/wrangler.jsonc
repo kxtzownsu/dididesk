@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "../../client/dashboard/dist",
     "binding": "ASSETS",
@@ -31,6 +33,11 @@
       "simple": { "limit": 10, "period": 60 },
     },
     {
+      "name": "SIGN_IN_EMAIL_LIMITER",
+      "namespace_id": "7305",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    {
       "name": "PAIRING_CREATE_LIMITER",
       "namespace_id": "7302",
       "simple": { "limit": 10, "period": 60 },
@@ -50,7 +57,7 @@
   "vars": {
     "SERVER_NAME": "OpenDesk",
     "PUBLIC_ORIGIN": "",
-    "SIGNUP": "true",
+    "SIGNUP": "first",
     "ROUTES": "cloudflare,coturn,direct",
     "ROUTE_TIMEOUT_MS": "",
     "COTURN_URLS": "",
@@ -63,7 +70,7 @@
   },
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false },
     "traces": { "enabled": true, "head_sampling_rate": 0.05 },
   },
 }

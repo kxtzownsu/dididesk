@@ -20,7 +20,7 @@ describe("configuration", () => {
       name: "OpenDesk",
       publicOrigin: "https://desk.example",
       authSecret: required.AUTH_SECRET,
-      signup: true,
+      signup: "first",
       routes: ["direct"],
       routeTimeoutMs: 4000,
       cloudflare: null,
@@ -52,6 +52,7 @@ describe("configuration", () => {
     const failures: [Record<string, string>, string][] = [
       [{ AUTH_SECRET: "too-short" }, "AUTH_SECRET"],
       [{ PUBLIC_ORIGIN: "desk" }, "PUBLIC_ORIGIN"],
+      [{ SIGNUP: "true" }, "SIGNUP"],
       [{ ROUTES: "carrier-pigeon" }, "ROUTES"],
       [{ ROUTES: "coturn" }, "ROUTES"],
       [{ RELAY_TTL_SECONDS: "172801" }, "RELAY_TTL_SECONDS"],
