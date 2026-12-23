@@ -1,0 +1,167 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coinbaselarper/opendesk/host/internal/autostart"
+	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/coinbaselarper/opendesk/host/internal/input"
+	"github.com/coinbaselarper/opendesk/host/internal/keystore"
+	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/coinbaselarper/opendesk/host/internal/tray"
+)
+
+const waitLimit = 15 * time.Second
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type fakeSystem struct {
+	secrets   *fakeSecrets
+	tray      *fakeTray
+	setting   *fakeSetting
+	settingOK error
+}
+
+func newFakeSystem() *fakeSystem {
+	return &fakeSystem{
+		secrets: &fakeSecrets{values: map[string][]byte{}}, setting: &fakeSetting{},
+		tray: &fakeTray{ready: make(chan struct{})},
+	}
+}
+
+func (f *fakeSystem) Name() string                          { return "macos" }
+func (f *fakeSystem) ScreenSource() (media.Source, error)   { return nil, media.ErrPermission }
+func (f *fakeSystem) PatternSource() (media.Source, error)  { return nil, media.ErrUnavailable }
+func (f *fakeSystem) Cursor() (cursor.Watcher, error)       { return nil, cursor.ErrUnavailable }
+func (f *fakeSystem) Injector() (input.Injector, error)     { return nil, input.ErrPermission }
+func (f *fakeSystem) Keystore() (keystore.Store, error)     { return f.secrets, nil }
+func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, nil }
+func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }
+
+type fakeSetting struct {
+	lock    sync.Mutex
+	enabled bool
+	changes int
+	err     error
+}
+
+func (f *fakeSetting) Enabled() (bool, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return f.enabled, f.err
+}
+
+func (f *fakeSetting) SetEnabled(enabled bool) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.changes++
+	if f.err != nil {
+		return f.err
+	}
+	f.enabled = enabled
+	return nil
+}
+
+func (f *fakeSetting) changed() int {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return f.changes
+}
+
+type fakeSecrets struct {
+	lock   sync.Mutex
+	values map[string][]byte
+	err    error
+}
+
+func (f *fakeSecrets) Get(name string) ([]byte, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
+	value, ok := f.values[name]
+	if !ok {
+		return nil, keystore.ErrNotFound
+	}
+	return value, nil
+}
+
+func (f *fakeSecrets) Set(name string, value []byte) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.values[name] = value
+	return nil
+}
+
+func (f *fakeSecrets) Delete(name string) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if _, ok := f.values[name]; !ok {
+		return keystore.ErrNotFound
+	}
+	delete(f.values, name)
+	return f.err
+}
+
+func (f *fakeSecrets) snapshot() map[string][]byte {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return maps.Clone(f.values)
+}
+
+func (f *fakeSecrets) refuse(reason string) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.err = errors.New(reason)
+}
+
+type fakeTray struct {
+	lock    sync.Mutex
+	state   tray.State
+	actions tray.Actions
+	ready   chan struct{}
+}
+
+func (f *fakeTray) Run(ctx context.Context, actions tray.Actions) error {
+	f.actions = actions
+	close(f.ready)
+	<-ctx.Done()
+	return nil
+}
+
+func (f *fakeTray) Update(state tray.State) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.state = state
+}
+
+func (f *fakeTray) await(t *testing.T, what string, done func(tray.State) bool) tray.State {
+	t.Helper()
+	deadline := time.Now().Add(waitLimit)
+	for {
+		f.lock.Lock()
+		state := f.state
+		f.lock.Unlock()
+		if done(state) {
+			return state
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s, the menu shows %+v", what, state)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}

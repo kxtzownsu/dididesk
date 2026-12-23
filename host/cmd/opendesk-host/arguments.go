@@ -1,0 +1,131 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"slices"
+	"strings"
+
+	"github.com/coinbaselarper/opendesk/host/internal/app"
+	"github.com/coinbaselarper/opendesk/host/internal/config"
+)
+
+type command string
+
+const (
+	commandRun    command = "run"
+	commandPair   command = "pair"
+	commandStatus command = "status"
+	commandReset  command = "reset"
+)
+
+var (
+	defaultServer string
+
+	commands = []command{commandRun, commandPair, commandStatus, commandReset}
+)
+
+const help = `usage: opendesk-host [run|pair|status|reset] [flags]
+
+  run      share this computer, and pair it first if needed (the default)
+  pair     pair with a server, replacing the current pairing, then exit
+  status   show the pairing and who has access, then exit
+  reset    forget the pairing, then exit
+
+With --headless, and for pair, status and reset, stdout has one NAME=value per line:
+
+  OPENDESK_STATUS         unpaired, offline, ready or connected
+  OPENDESK_PAIRING_CODE   type this into the dashboard, a new line means a new code
+  OPENDESK_RECOVERY_CODE  shown once, write it down
+  OPENDESK_NOTICE         someone got access
+  OPENDESK_PROBLEM        what went wrong
+  OPENDESK_RUNNING        status: yes or no
+  OPENDESK_PAIRED         status, pair and reset: yes or no
+  OPENDESK_MACHINE_ID, OPENDESK_NAME, OPENDESK_SERVER
+  OPENDESK_ACCESS         one line per key: its fingerprint, then its name
+
+Logs go to stderr, and without --headless also to a log file.
+
+--source pattern shows moving test video instead of the screen. Its cursor is made up too:
+it has two shapes, follows positions received with --input log, and switches shape on
+every button press, so the real mouse is never read.
+
+--input log writes every input event as a line of JSON to input.jsonl in the config
+folder instead of using the mouse and keyboard.
+
+flags:
+`
+
+type request struct {
+	command  command
+	options  app.Options
+	logLevel slog.Level
+}
+
+func parse(arguments []string, output io.Writer) (request, error) {
+	parsed := request{command: commandRun}
+	if len(arguments) > 0 && !strings.HasPrefix(arguments[0], "-") {
+		parsed.command = command(arguments[0])
+		arguments = arguments[1:]
+	}
+	if !slices.Contains(commands, parsed.command) {
+		return request{}, fmt.Errorf("unknown command %q, try --help", parsed.command)
+	}
+	flags := flag.NewFlagSet("opendesk-host", flag.ContinueOnError)
+	flags.SetOutput(output)
+	flags.Usage = func() {
+		_, _ = io.WriteString(output, help)
+		flags.PrintDefaults()
+	}
+	server := flags.String("server", defaultServer, "server address, needed for the first pairing")
+	folder := flags.String("config-dir", "", "folder for settings, one host can run per folder")
+	source := flags.String("source", string(app.SourceScreen), "what to show: screen or pattern")
+	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")
+	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
+	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of using the menu bar")
+	flags.TextVar(&parsed.logLevel, "log-level", slog.LevelInfo, "debug, info, warn or error")
+	if err := flags.Parse(arguments); err != nil {
+		return request{}, err
+	}
+	if flags.NArg() > 0 {
+		return request{}, fmt.Errorf("unexpected argument %q", flags.Arg(0))
+	}
+	parsed.options.Source, parsed.options.Input = app.SourceKind(*source), app.InputKind(*input)
+	parsed.options.Name = *name
+	parsed.options.StartAtLogin = !parsed.options.Headless && *folder == ""
+	return parsed, parsed.finish(*server, *folder)
+}
+
+func (r *request) finish(server, folder string) error {
+	if !slices.Contains([]app.SourceKind{app.SourceScreen, app.SourcePattern}, r.options.Source) {
+		return fmt.Errorf("unknown source %q, use screen or pattern", r.options.Source)
+	}
+	if !slices.Contains([]app.InputKind{app.InputNative, app.InputLog, app.InputNone}, r.options.Input) {
+		return fmt.Errorf("unknown input %q, use native, log or none", r.options.Input)
+	}
+	if err := app.CheckName(r.options.Name); err != nil {
+		return err
+	}
+	if server != "" {
+		origin, err := config.ParseServer(server)
+		if err != nil {
+			return err
+		}
+		r.options.Server = origin
+	}
+	if folder == "" {
+		path, err := app.DefaultFolder()
+		if err != nil {
+			return err
+		}
+		folder = path
+	}
+	opened, err := config.OpenFolder(folder)
+	if err != nil {
+		return fmt.Errorf("find the config folder: %w", err)
+	}
+	r.options.Folder = opened
+	return nil
+}
