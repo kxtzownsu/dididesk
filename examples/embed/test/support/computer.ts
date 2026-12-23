@@ -32,9 +32,13 @@ export async function announceComputer(origin: string, name: string) {
   const machineId = randomId();
   const code = { lookup: randomCharacters(5), secret: randomCharacters(15) };
   const identity = { machineId, hostKey: key.publicKey, name, platform: "macos" as const };
+  const token = () => signHostToken(key, { aud: origin, mid: machineId });
   const created = await fetch(`${origin}/api/pairings`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${await token()}`,
+    },
     body: JSON.stringify({
       ...identity,
       lookup: code.lookup,
@@ -59,6 +63,6 @@ export async function announceComputer(origin: string, name: string) {
       const proven = await verifyClaimProof(code, claim, claimProof);
       return proven ? { key: issuerKey, kind: issuerKind } : null;
     },
-    token: () => signHostToken(key, { aud: origin, mid: machineId }),
+    token,
   };
 }

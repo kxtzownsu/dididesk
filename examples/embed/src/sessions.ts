@@ -1,5 +1,3 @@
-import { randomId } from "@opendesk/grants";
-
 export const SESSION_SECONDS = 8 * 60 * 60;
 
 export type Sessions = ReturnType<typeof createSessions>;
@@ -8,7 +6,7 @@ export function createSessions() {
   const sessions = new Map<string, { userId: string; expiresAt: number }>();
   return {
     start(userId: string): string {
-      const token = randomId();
+      const token = crypto.randomUUID();
       sessions.set(token, { userId, expiresAt: Date.now() + SESSION_SECONDS * 1000 });
       return token;
     },

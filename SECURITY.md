@@ -23,6 +23,6 @@ There are no releases yet. Fixes go into the `main` branch.
 
 ## Known limits
 
-These are part of the design, and [the architecture document](docs/architecture.md#known-limits) explains them. Whoever serves the web page can change its code, an embedding backend can reach every computer paired with its project, and the server sees who connects to what. A report that shows one of them is worse than described is still welcome.
+These are part of the design, and [the architecture document](docs/architecture.md#known-limits) explains them. Whoever serves the web page can change its code, an embedding backend can reach every computer paired with its project, and the server sees who connects to what. coturn relay credentials can't be revoked and last ten minutes, and relay use is charged to the account that owns the computer or project, whoever was connected. A report that shows one of them is worse than described is still welcome.
 
 OpenDesk hasn't had an independent security audit.

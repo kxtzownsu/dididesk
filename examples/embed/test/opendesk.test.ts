@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { generateSigningKey, signGrant, verifyGrant } from "@opendesk/grants";
 import * as v from "valibot";
-import { cutOffUser } from "../src/machines/remove.ts";
+import { cutOffUser } from "../src/machines/cut-off.ts";
 import { GrantResponse, Machine, Machines } from "../src/shared/api.ts";
 import { announceComputer, formatCode } from "./support/computer.ts";
 import { type OpenDesk, startOpenDesk } from "./support/opendesk-server.ts";
@@ -20,7 +20,7 @@ afterAll(async () => {
 
 async function createRegisteredSite() {
   const site = await createSite(openDesk.origin);
-  await openDesk.registerProject(site.projectKey.publicKey);
+  await openDesk.registerProject(site.projectKey);
   return { site, ada: await site.signedIn("ada") };
 }
 
@@ -118,22 +118,29 @@ describe("a paying user with a real OpenDesk server", () => {
 });
 
 describe("cutting off a user whose subscription lapsed", () => {
-  test("drops every viewer and makes grants signed earlier useless", async () => {
+  test("ends every session and keeps the computers paired", async () => {
     const { site, ada } = await createRegisteredSite();
     const sessions = [];
-    for (const { machine } of [await pair(ada), await pair(ada)]) {
-      const { grant } = await requestGrant(ada, machine.machineId, "control");
-      const viewer = await openSignaling(openDesk.origin, machine.machineId, "viewer", grant);
-      sessions.push({ machineId: machine.machineId, grant, viewer });
+    for (const { computer, machine } of [await pair(ada), await pair(ada)]) {
+      const { machineId } = machine;
+      const host = await openSignaling(openDesk.origin, machineId, "host", await computer.token());
+      const { grant } = await requestGrant(ada, machineId, "control");
+      const viewer = await openSignaling(openDesk.origin, machineId, "viewer", grant);
+      sessions.push({ machineId, host, viewer });
     }
 
     await cutOffUser(site.config, site.machines, "ada");
 
-    for (const { machineId, grant, viewer } of sessions) {
+    for (const { machineId, host, viewer } of sessions) {
       expect(await viewer?.closed).toBe(4001);
-      expect(await openSignaling(openDesk.origin, machineId, "viewer", grant)).toBeNull();
+      await host?.toldToDisconnect;
+      const { grant } = await requestGrant(ada, machineId, "control");
+      const back = await openSignaling(openDesk.origin, machineId, "viewer", grant);
+      expect(back?.hostOnline).toBe(true);
+      back?.close();
+      host?.close();
     }
-    expect(site.machines.list("ada")).toEqual([]);
+    expect(site.machines.list("ada")).toHaveLength(2);
   });
 });
 

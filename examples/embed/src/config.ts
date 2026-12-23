@@ -1,7 +1,7 @@
-import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@opendesk/grants";
+import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@opendesk/client/server";
 import * as v from "valibot";
 
-const Origin = v.pipe(
+export const Origin = v.pipe(
   v.string(),
   v.url(),
   v.regex(/^https?:\/\//),

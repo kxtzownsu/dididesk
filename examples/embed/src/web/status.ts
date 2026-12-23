@@ -11,7 +11,7 @@ const CLOSED: Record<CloseReason, string> = {
   "connection-lost": "The connection dropped",
   tampered: "The security check failed, so the connection was closed",
   unauthorized: "The computer refused this connection",
-  "access-removed": "Access to this computer was removed",
+  "access-removed": "Your access to this computer was ended",
   busy: "Someone else is using the computer",
   replaced: "You connected from another window",
   "host-stopped": "The session was ended on the computer",

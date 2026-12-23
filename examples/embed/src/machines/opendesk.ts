@@ -1,5 +1,4 @@
-import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
-import { signProjectToken } from "@opendesk/grants";
+import { claimPairing, type PairedMachine, signProjectToken } from "@opendesk/client/server";
 import type { Config } from "../config.ts";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -22,17 +21,21 @@ export async function pairMachine(
   });
 }
 
-export async function unpairMachine(
-  config: Config,
-  userId: string,
-  machineId: string,
-): Promise<void> {
-  const response = await fetch(new URL(`/api/machines/${machineId}`, config.openDeskOrigin), {
+async function deleteAsProject(config: Config, userId: string, path: string): Promise<void> {
+  const response = await fetch(new URL(path, config.openDeskOrigin), {
     method: "DELETE",
     headers: { authorization: await authorize(config, userId) },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok && response.status !== 404) {
-    throw new Error(`OpenDesk did not remove the machine: status ${response.status}`);
+    throw new Error(`OpenDesk answered DELETE ${path} with status ${response.status}`);
   }
+}
+
+export function unpairMachine(config: Config, userId: string, machineId: string): Promise<void> {
+  return deleteAsProject(config, userId, `/api/machines/${machineId}`);
+}
+
+export function endSessions(config: Config, userId: string, machineId: string): Promise<void> {
+  return deleteAsProject(config, userId, `/api/machines/${machineId}/sessions`);
 }

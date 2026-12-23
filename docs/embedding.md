@@ -10,10 +10,9 @@ You need [Bun](https://bun.sh), an OpenDesk server ([self-hosted](self-hosting.m
 bun install
 cd examples/embed
 cp .env.example .env
-bun run key
 ```
 
-`bun run key` prints an `OPENDESK_PROJECT_KEY=` line and, separately, the matching public key and its fingerprint. Put the line into `.env`, set `OPENDESK_URL` to your server, register the public key as described below, then run `bun run start` and open `http://localhost:3000`. There are two demo users in [`src/accounts.ts`](../examples/embed/src/accounts.ts): `ada` has a paid plan and `grace` doesn't. The login is deliberately minimal, so don't copy it into a real product.
+Set `OPENDESK_URL` in `.env` to your server's address, then run `bun run key`. It prints an `OPENDESK_PROJECT_KEY=` line to add to `.env`, followed by the key's fingerprint and a proof to register as described below. After that, run `bun run start` and open `http://localhost:3000`. There are two demo users in [`src/accounts.ts`](../examples/embed/src/accounts.ts): `ada` has a paid plan and `grace` doesn't. The login is deliberately minimal, so don't copy it into a real product.
 
 ## What stays on your backend
 
@@ -22,11 +21,17 @@ bun run key
 - **Which user owns which computer.** The server and the host check that a grant is signed by your key and names that computer, and nothing more. If your endpoint signs for whatever `machineId` the browser sends, any of your users can reach anyone's computer.
 - **Each computer's host key.** The browser uses it to check that it reached the real computer, and you get it from pairing.
 
-## Register the project's public key
+## Register the project key
 
-Sign in to your OpenDesk dashboard, open Settings, and under Projects paste the public key. The project belongs to that dashboard account, and removing it removes every computer paired with it, so use an account your team controls.
+The server only lets a key be registered by someone who holds it, so you paste in a short proof signed with the private key instead of the public key. In your OpenDesk dashboard, open Settings and, under Projects, paste the proof from `bun run key` into **Key proof** and register the project. It's valid for five minutes and only on the server named in it. If it expires, run the command again: with `OPENDESK_PROJECT_KEY` already set, it keeps that key and prints a new proof. Don't share a proof, because anyone who has it in time can register your key under their own account.
+
+If your server is brand new, create your account as soon as it's deployed. Sign-up closes by itself once one account exists, and [the quick start](../README.md#quick-start) says what to do if someone beat you to it.
+
+The project belongs to the account that registered it, so use one your team controls. Relay use by all your users counts against that account, and removing the project removes every computer paired with it.
 
 Every computer shows the fingerprint of whoever was given access, something like `ABCD-EFGH-JKMN`. Publish yours where your users can compare it.
+
+In your own code, a proof is one call, `signKeyProof(projectKey, serverOrigin, { ttlSeconds: 300 })` from `@opendesk/client/server`. Without the option it lasts two minutes.
 
 ## Pair a computer
 
@@ -105,10 +110,10 @@ Sign `perm: ["view"]` and the host ignores all input from that session, whatever
 
 ## Cut off access
 
-Stopping one user takes two steps, and you need both:
+When a subscription lapses, two things have to happen:
 
-1. **Stop signing grants for them.** Your endpoint refuses, so the browser can't open a new session or reconnect for long. A grant you signed earlier still works until it expires, though: two minutes in the example, five at most, plus a minute of clock tolerance.
-2. **Delete their computers.** A running session never goes back to your endpoint, so it carries on until the computer is removed. `DELETE /api/machines/:id` ends it at once, makes earlier grants useless and tells the host to forget your key.
+1. **Stop signing grants for that user.** Your endpoint refuses, so the browser can't open a new session or reconnect for long.
+2. **End the sessions that are already running.** A running session never goes back to your endpoint. `DELETE /api/machines/:id/sessions` disconnects everyone from a computer, relayed or direct, and leaves it paired, so the user carries on where they were if they subscribe again.
 
 ```ts
 export async function cutOffUser(
@@ -117,27 +122,34 @@ export async function cutOffUser(
   userId: string,
 ): Promise<void> {
   const owned = machines.list(userId);
-  await Promise.all(
-    owned.map(({ machineId }) => removeMachine(config, machines, userId, machineId)),
-  );
+  await Promise.all(owned.map(({ machineId }) => endSessions(config, userId, machineId)));
 }
 ```
 
-So when a subscription lapses and access has to end right away, flip the plan flag first and then call this from your billing webhook, retrying if the OpenDesk server can't be reached. The cost is that the user has to pair again if they come back. If you'd rather keep the pairing, do only the first step and accept that a session already open lasts until someone closes it, because a project has no way to end a session and keep the computer.
-
-The delete call needs a project token for the same user who paired it:
+Flip the plan flag first and then call this from your billing webhook. The request carries a project token for the user who paired the computer:
 
 ```ts
-const response = await fetch(new URL(`/api/machines/${machineId}`, config.openDeskOrigin), {
-  method: "DELETE",
-  headers: { authorization: await authorize(config, userId) },
-  signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-});
+async function deleteAsProject(config: Config, userId: string, path: string): Promise<void> {
+  const response = await fetch(new URL(path, config.openDeskOrigin), {
+    method: "DELETE",
+    headers: { authorization: await authorize(config, userId) },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`OpenDesk answered DELETE ${path} with status ${response.status}`);
+  }
+}
 ```
 
-A computer that's offline when you delete it doesn't hear about it, and keeps your key until someone removes it from the host's menu. The server refuses that computer and every grant for it, so nothing can connect through your server in the meantime.
+**If the call fails**, `cutOffUser` throws and you have to assume sessions are still running. Retry until it succeeds, for example by failing the webhook so your billing provider sends it again, or by queueing a job. Repeating it is harmless.
 
-If the private key leaks, remove the project in the dashboard, which drops all its computers, then generate a new key, register it and have people pair again. Anyone whose computer was offline should remove the old access from the host's menu.
+**A grant you signed before the lapse stays valid until it expires**: two minutes in the example, five at most, plus a minute of clock tolerance. The viewer doesn't reconnect by itself after being disconnected this way, but someone who has altered the page could reuse an unexpired grant. Call `cutOffUser` a second time once that window has passed to close whatever they reopened.
+
+A computer that has lost its connection to the OpenDesk server can't be told to disconnect, so a direct connection to it could carry on until someone ends it there.
+
+To take a computer away for good, delete it with `DELETE /api/machines/:id` and the same kind of token, as the example's Remove button does. That ends sessions, makes earlier grants useless and tells the host to forget your key. A computer that's offline at the time keeps your key until someone removes it from the host's menu, though the server refuses it in the meantime.
+
+If the private key leaks, remove the project in the dashboard, which drops all its computers. Then empty `OPENDESK_PROJECT_KEY`, run `bun run key` for a new one, register it and have people pair again. Anyone whose computer was offline should remove the old access from the host's menu.
 
 ## Reconnects
 
@@ -182,7 +194,7 @@ When a session ends, `state.status` is `closed` and `state.reason` says why. The
 | `grant-failed`                  | Your endpoint refused or failed. The error's `cause` is whatever `getGrant` threw                            | Show your own message, such as "plan has lapsed" |
 | `server-unreachable`            | The server is down, or refused the grant before the socket opened (unknown computer, project removed, clock) | Check the server's address and your clock        |
 | `host-offline`                  | The computer is off, asleep or not running OpenDesk                                                          | Wake it, then connect again                      |
-| `access-removed`                | The computer was removed, or your project's access was removed on it                                         | Pair again                                       |
+| `access-removed`                | You ended the session, the computer was removed, or your project's access was removed on it                  | Connect again, or pair again if it was removed   |
 | `unauthorized`                  | The computer refused the grant: it doesn't trust your key, or the grant was stale                            | Pair again, and check your server's clock        |
 | `busy`                          | A different `sub` is connected                                                                               | Wait                                             |
 | `replaced`                      | The same user connected somewhere else                                                                       | Connect again to take it back                    |
@@ -281,6 +293,15 @@ export function openDesktop(container: HTMLElement, options: DesktopOptions): Se
 
 ## Getting the packages
 
-Nothing is published to npm yet, so there's no `npm install` for any of this. The simplest route today is to bring `client/sdk`, `client/react`, `shared/protocol` and `shared/grants` into your own Bun workspaces, for instance through a git submodule. They ship TypeScript source, which Bun runs directly and your web bundler has to compile, and if you type-check with `tsc` you'll need `allowImportingTsExtensions`.
+Your backend and your page need one package, `@opendesk/client`, and it isn't published to npm yet. Build it and pack it from a clone of this repository:
 
-`bun run --filter @opendesk/client build` also writes a standalone package to `client/sdk/dist`, which you can install by path. It has the viewer and pairing but not the signing functions or the React component, so a backend still needs `shared/grants`.
+```sh
+bun install
+bun run --filter @opendesk/client build
+cd client/sdk/dist
+bun pm pack
+```
+
+That writes `opendesk-client-0.1.0.tgz`. Install the file in your app with `bun add /path/to/opendesk-client-0.1.0.tgz`, or `npm install` with the same path. A backend imports `@opendesk/client/server`, which has the signing functions and pairing, and a page without React imports `@opendesk/client`.
+
+The React component isn't in that file. `@opendesk/react` is a few source files in [`client/react/src`](../client/react/src) that import only React and `@opendesk/client`, so copy them into your app next to the installed package. They're TypeScript that imports with file extensions, so `tsc` needs `allowImportingTsExtensions`.
