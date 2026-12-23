@@ -56,6 +56,8 @@ func (a *attempt) reportInput(err error) {
 }
 
 func (a *attempt) captureScreen() error {
+	a.monitor.Enter()
+	defer a.monitor.Leave()
 	for _, ready := range []<-chan struct{}{a.previous, a.track.bound} {
 		select {
 		case <-a.ctx.Done():
@@ -63,9 +65,10 @@ func (a *attempt) captureScreen() error {
 		case <-ready:
 		}
 	}
+	a.monitor.Ready(a.ctx)
 	feed := a.watchCursor()
 	a.capture.hideCursor(feed != nil)
-	stopped, err := a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
+	stopped, err := a.startCapture()
 	if err != nil {
 		if feed != nil {
 			feed.lose()
@@ -97,13 +100,22 @@ func (a *attempt) captureScreen() error {
 	}
 }
 
+func (a *attempt) startCapture() (<-chan error, error) {
+	stopped, err := a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
+	if err == nil || a.ctx.Err() != nil || errors.Is(err, media.ErrPermission) || !a.monitor.GiveUp(err) {
+		return stopped, err
+	}
+	a.monitor.Ready(a.ctx)
+	return a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
+}
+
 func (a *attempt) recaptureWithCursor(feed *cursorFeed) (<-chan error, error) {
 	defer feed.returnToVideo()
 	a.capture.hideCursor(false)
 	if err := a.capture.closeSource(); err != nil {
 		a.log.Warn("could not stop the screen source", "error", err)
 	}
-	return a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
+	return a.startCapture()
 }
 
 func (a *attempt) explainCapture(err error) error {

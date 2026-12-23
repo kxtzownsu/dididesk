@@ -33,7 +33,7 @@ od_failure od_failure_with_message(const char *message) {
 }
 
 od_failure od_failure_no_display(void) {
-  od_failure failure = od_failure_with_message("no main display was found");
+  od_failure failure = od_failure_with_message("the shared display was not found");
   failure.kind = OD_FAILURE_NO_DISPLAY;
   return failure;
 }

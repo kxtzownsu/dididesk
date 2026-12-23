@@ -5,4 +5,4 @@ import (
 	cursordarwin "github.com/lucideproxy/opendesk/host/internal/cursor/darwin"
 )
 
-func (native) Cursor() (cursor.Watcher, error) { return cursordarwin.New(), nil }
+func (n native) Cursor() (cursor.Watcher, error) { return cursordarwin.New(n.shared), nil }

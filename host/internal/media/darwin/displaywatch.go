@@ -12,7 +12,17 @@ import (
 type displayState struct {
 	identifier uint32
 	pixels     media.Size
+	isVirtual  bool
+	revision   int
 }
+
+type displayChange int
+
+const (
+	displaySteady displayChange = iota
+	displayReplaced
+	displayDisturbed
+)
 
 type geometry struct {
 	width        float64
@@ -35,11 +45,19 @@ func newDisplayWatch(current func() displayState) *displayWatch {
 	return &displayWatch{expected: current(), current: current}
 }
 
-func (w *displayWatch) changed() bool {
+func (w *displayWatch) change() displayChange {
 	w.mutex.Lock()
 	moved := w.moved
 	w.mutex.Unlock()
-	return moved || w.current() != w.expected
+	current := w.current()
+	switch {
+	case current.revision != w.expected.revision:
+		return displayReplaced
+	case moved || current != w.expected:
+		return displayDisturbed
+	default:
+		return displaySteady
+	}
 }
 
 func (w *displayWatch) pictureShown(surface media.Size, shown geometry) {

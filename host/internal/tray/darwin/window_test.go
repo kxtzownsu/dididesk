@@ -109,7 +109,8 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	target, r := newRecordedTray()
 	state := tray.State{
 		Status: tray.StatusReady, Server: server, CanStartAtLogin: true, StartAtLogin: true, CanRenewRecoveryCode: true,
-		Access: []tray.Access{{ID: "one", Name: "Chrome", Fingerprint: "AB12"}},
+		CanUseVirtualMonitor: true,
+		Access:               []tray.Access{{ID: "one", Name: "Chrome", Fingerprint: "AB12"}},
 	}
 	target.Update(state)
 	var got string
@@ -117,9 +118,10 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 		built.settings.fill(settingsPage(state))
 		got = built.settings.describe()
 		built.settings.click("Start at login")
+		built.settings.click("Virtual monitor")
 	})
-	describes(t, got, "switch Start at login on", "label Chrome", "button Remove…", "button New Code…")
-	r.expect(t, "start at login false")
+	describes(t, got, "switch Start at login on", "switch Virtual monitor off", "label Chrome", "button Remove…", "button New Code…")
+	r.expectAnyOrder(t, "start at login false", "virtual monitor true")
 
 	onWindows(t, target, func(built appWindows) {
 		built.settings.fill(settingsPage(state))

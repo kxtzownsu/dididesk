@@ -198,6 +198,8 @@ export function buildControlFixtures() {
     { type: "wheel", dx: 0, dy: -120.5 },
     { type: "release" },
     { type: "settings", maxKbps: 20000, maxFps: 60 },
+    { type: "viewport", width: 390, height: 844 },
+    { type: "viewport", width: 16384, height: 1 },
     { type: "ping", id: 7, time: 1234.5 },
   ];
   const fromHost: ControlFromHost[] = [
@@ -220,6 +222,10 @@ export function buildControlFixtures() {
     { type: "button", button: 0, down: true, x: 70000, y: 0 },
     { type: "wheel", dx: "1", dy: 0 },
     { type: "settings", maxKbps: 1, maxFps: 60 },
+    { type: "viewport", width: 0, height: 844 },
+    { type: "viewport", width: 390, height: 16385 },
+    { type: "viewport", width: 390.5, height: 844 },
+    { type: "viewport", width: 390 },
     { type: "display", width: 1, height: 1 },
   ];
   const invalidFromHost = [

@@ -15,6 +15,7 @@ import (
 	"time"
 	"unsafe"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
@@ -32,7 +33,7 @@ type captureReceiver struct {
 type displayCapture interface {
 	size() media.Size
 	stopped() <-chan error
-	displayChanged() bool
+	change() displayChange
 	reconfigure(ctx context.Context, wanted demand) error
 	detach()
 	finish()
@@ -50,19 +51,29 @@ type screenCapture struct {
 
 func screenCapturePermitted() bool { return bool(C.od_capture_permitted()) }
 
-func currentDisplay() displayState {
-	state := C.od_display_current()
+func stateOf(shared *displaydarwin.Shared) displayState {
+	shown, err := shared.Current()
+	if err != nil {
+		return displayState{}
+	}
+	width, height := shown.Pixels()
 	return displayState{
-		identifier: uint32(state.identifier),
-		pixels:     media.Size{Width: int(state.width), Height: int(state.height)},
+		identifier: shown.ID, pixels: media.Size{Width: width, Height: height},
+		isVirtual: shown.IsVirtual, revision: shown.Revision,
 	}
 }
 
-func startScreenCapture(waiting mailbox, config media.Config, wanted demand) (displayCapture, error) {
-	watch := newDisplayWatch(currentDisplay)
-	var display C.od_display
-	if err := captureError(C.od_display_find(C.uint32_t(watch.expected.identifier), &display)); err != nil {
-		return nil, fmt.Errorf("find main display: %w", err)
+func startScreenCapture(
+	shared *displaydarwin.Shared, waiting mailbox, config media.Config, wanted demand,
+) (displayCapture, error) {
+	watch := newDisplayWatch(func() displayState { return stateOf(shared) })
+	expected := watch.expected
+	display := C.od_display{
+		width: C.int(expected.pixels.Width), height: C.int(expected.pixels.Height),
+		has_known_pixels: C.bool(expected.isVirtual),
+	}
+	if err := captureError(C.od_display_find(C.uint32_t(expected.identifier), &display)); err != nil {
+		return nil, fmt.Errorf("find the shared display: %w", err)
 	}
 	defer C.od_display_release(display)
 	receiver := &captureReceiver{waiting: waiting, watch: watch, stopped: make(chan error, 1)}
@@ -86,7 +97,7 @@ func (s *screenCapture) size() media.Size { return s.pixels }
 
 func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 
-func (s *screenCapture) displayChanged() bool { return s.receiver.watch.changed() }
+func (s *screenCapture) change() displayChange { return s.receiver.watch.change() }
 
 func (s *screenCapture) reconfigure(ctx context.Context, wanted demand) error {
 	settings := nativeSettings(fit(s.display, s.config.MaxSize, wanted.area), wanted.fps, s.config.HideCursor)

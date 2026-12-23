@@ -40,6 +40,9 @@ type State struct {
 
 	CanStartAtLogin bool
 	StartAtLogin    bool
+
+	CanUseVirtualMonitor bool
+	VirtualMonitor       bool
 }
 
 type Actions struct {
@@ -52,6 +55,7 @@ type Actions struct {
 	RemoveAccess        func(id string)
 	DismissNotice       func()
 	SetStartAtLogin     func(enabled bool)
+	SetVirtualMonitor   func(enabled bool)
 	Quit                func()
 	Stop                func()
 }

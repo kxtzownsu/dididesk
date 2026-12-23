@@ -293,6 +293,13 @@ func generalCard(state tray.State) card {
 			Buttons: []button{{Command: commandSetStartAtLogin, Payload: strconv.FormatBool(!state.StartAtLogin)}},
 		})
 	}
+	if state.CanUseVirtualMonitor {
+		content = append(content, block{
+			Kind: blockSwitch, Text: "Virtual monitor", Detail: "Shares a separate screen that fits your device.",
+			On:      state.VirtualMonitor,
+			Buttons: []button{{Command: commandSetVirtualMonitor, Payload: strconv.FormatBool(!state.VirtualMonitor)}},
+		})
+	}
 	server := block{Kind: blockRow, Text: "Server", Detail: hostName(state.Server)}
 	if state.Server == "" {
 		server.Detail = "Not set"

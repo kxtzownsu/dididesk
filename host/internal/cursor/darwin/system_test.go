@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
 func TestTheRealCursorIsReadable(t *testing.T) {
@@ -38,7 +39,7 @@ func TestWatchingTheRealCursorDeliversItsState(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	delivered := 0
-	if err := New().Watch(ctx, func(state cursor.State) {
+	if err := New(displaydarwin.NewShared()).Watch(ctx, func(state cursor.State) {
 		delivered++
 		if state.X < 0 || state.X > 1 || state.Y < 0 || state.Y > 1 {
 			t.Errorf("state %+v", state)

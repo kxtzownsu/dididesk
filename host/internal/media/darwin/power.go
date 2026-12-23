@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"time"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
@@ -30,6 +31,7 @@ type displayPower interface {
 }
 
 type systemPower struct {
+	shared   *displaydarwin.Shared
 	activity C.IOPMAssertionID
 }
 
@@ -37,7 +39,10 @@ func (p *systemPower) declareActivity() error {
 	return powerError("declare user activity", C.od_power_declare_activity(&p.activity))
 }
 
-func (p *systemPower) asleep() bool { return bool(C.od_power_display_asleep()) }
+func (p *systemPower) asleep() bool {
+	shown, err := p.shared.Current()
+	return err != nil || bool(C.od_power_display_asleep(C.uint32_t(shown.ID)))
+}
 
 func (p *systemPower) keepAwake() (func(), error) {
 	var assertion C.IOPMAssertionID

@@ -65,6 +65,8 @@ func (e effects) perform(chosen command, payload string, state tray.State) {
 		e.openURL(accessibilitySettings)
 	case commandSetStartAtLogin:
 		startWith(e.actions.SetStartAtLogin, payload == strconv.FormatBool(true))
+	case commandSetVirtualMonitor:
+		startWith(e.actions.SetVirtualMonitor, payload == strconv.FormatBool(true))
 	case commandCopy:
 		e.copy(payload)
 	case commandAskServer:

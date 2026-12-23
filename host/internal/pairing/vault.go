@@ -31,6 +31,7 @@ type Vault struct {
 	folder  config.Folder
 	secrets keystore.Store
 	saving  sync.Mutex
+	setting sync.Mutex
 }
 
 func NewVault(folder config.Folder, secrets keystore.Store) *Vault {
@@ -136,20 +137,32 @@ func (v *Vault) Reset() error {
 }
 
 func (v *Vault) AskOnceAboutStartAtLogin() (first bool, err error) {
+	err = v.changeSettings(func(settings *config.State) {
+		first, settings.StartAtLoginAsked = !settings.StartAtLoginAsked, true
+	})
+	return first, err
+}
+
+func (v *Vault) VirtualMonitor() (enabled bool, err error) {
 	settings, err := v.folder.Load()
-	if err != nil || settings.StartAtLoginAsked {
-		return false, err
-	}
-	settings.StartAtLoginAsked = true
-	return true, v.folder.Save(settings)
+	return settings.VirtualMonitor, err
+}
+
+func (v *Vault) SetVirtualMonitor(enabled bool) error {
+	return v.changeSettings(func(settings *config.State) { settings.VirtualMonitor = enabled })
 }
 
 func (v *Vault) changeSettings(change func(*config.State)) error {
+	v.setting.Lock()
+	defer v.setting.Unlock()
 	settings, err := v.folder.Load()
 	if err != nil {
 		return err
 	}
-	change(&settings)
+	before := settings
+	if change(&settings); settings == before {
+		return nil
+	}
 	return v.folder.Save(settings)
 }
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media/darwin/decoder"
 )
 
@@ -14,7 +15,7 @@ func TestLiveScreenCapture(t *testing.T) {
 		t.Fatal("grant Screen Recording to this terminal before running the live test")
 	}
 	recorded := &recorder{}
-	source := NewScreenSource()
+	source := NewScreenSource(displaydarwin.NewShared())
 	if err := source.Start(t.Context(), hd, recorded.deliver); err != nil {
 		t.Fatal(err)
 	}

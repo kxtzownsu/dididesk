@@ -12,6 +12,8 @@ import "C"
 import (
 	"errors"
 	"unsafe"
+
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
 type point struct{ x, y float64 }
@@ -22,31 +24,24 @@ type display struct {
 }
 
 type system struct {
-	mainDisplay func() (display, error)
-	location    func() (point, error)
-	visible     func() bool
-	readLook    func(*look) error
+	sharedDisplay func() (display, error)
+	location      func() (point, error)
+	visible       func() bool
+	readLook      func(*look) error
 }
 
-func macSystem() system {
+func macSystem(shared *displaydarwin.Shared) system {
 	return system{
-		mainDisplay: mainDisplay,
-		location:    cursorLocation,
-		visible:     func() bool { return bool(C.od_cursor_visible()) },
-		readLook:    readLook,
+		sharedDisplay: func() (display, error) { return areaOf(shared) },
+		location:      cursorLocation,
+		visible:       func() bool { return bool(C.od_cursor_visible()) },
+		readLook:      readLook,
 	}
 }
 
-func mainDisplay() (display, error) {
-	bounds := C.CGDisplayBounds(C.CGMainDisplayID())
-	if bounds.size.width <= 0 || bounds.size.height <= 0 {
-		return display{}, errors.New("there is no main display")
-	}
-	return display{
-		origin: point{float64(bounds.origin.x), float64(bounds.origin.y)},
-		width:  float64(bounds.size.width),
-		height: float64(bounds.size.height),
-	}, nil
+func areaOf(shared *displaydarwin.Shared) (display, error) {
+	shown, err := shared.Current()
+	return display{origin: point{shown.X, shown.Y}, width: shown.Width, height: shown.Height}, err
 }
 
 func cursorLocation() (point, error) {

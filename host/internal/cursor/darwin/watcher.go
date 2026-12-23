@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
 const (
@@ -19,7 +20,7 @@ type Watcher struct{ system system }
 
 var _ cursor.Watcher = (*Watcher)(nil)
 
-func New() *Watcher { return &Watcher{system: macSystem()} }
+func New(shared *displaydarwin.Shared) *Watcher { return &Watcher{system: macSystem(shared)} }
 
 func (w *Watcher) Watch(ctx context.Context, changed func(cursor.State)) error {
 	reads := time.NewTicker(readInterval)

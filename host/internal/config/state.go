@@ -9,6 +9,7 @@ import (
 type State struct {
 	Name              string `json:"name,omitempty"`
 	StartAtLoginAsked bool   `json:"startAtLoginAsked,omitempty"`
+	VirtualMonitor    bool   `json:"virtualMonitor,omitempty"`
 }
 
 type Folder string

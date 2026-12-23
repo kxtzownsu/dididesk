@@ -22,7 +22,7 @@ func (i *Injector) Wheel(dx, dy float64) error {
 	if horizontal == 0 && vertical == 0 {
 		return nil
 	}
-	at, err := i.pointer()
+	at, err := i.pointerOnScreen()
 	if err != nil {
 		return fmt.Errorf("wheel: %w", err)
 	}

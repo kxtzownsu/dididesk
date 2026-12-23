@@ -25,6 +25,7 @@ typedef struct {
   uint32_t identifier;
   int width;
   int height;
+  bool has_known_pixels;
 } od_display;
 
 typedef struct {
@@ -34,14 +35,7 @@ typedef struct {
   bool hide_cursor;
 } od_capture_settings;
 
-typedef struct {
-  uint32_t identifier;
-  int width;
-  int height;
-} od_display_state;
-
 bool od_capture_permitted(void);
-od_display_state od_display_current(void);
 
 od_failure od_display_find(uint32_t identifier, od_display *display);
 void od_display_release(od_display display);

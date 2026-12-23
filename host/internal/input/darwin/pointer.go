@@ -78,12 +78,22 @@ func (d display) clamp(p point) point {
 	}
 }
 
+func (d display) contains(p point) bool {
+	return p.x >= d.origin.x && p.x < d.origin.x+d.width &&
+		p.y >= d.origin.y && p.y < d.origin.y+d.height
+}
+
+func (d display) center() point { return point{d.origin.x + d.width/2, d.origin.y + d.height/2} }
+
 func (i *Injector) pointerState() (display, point, error) {
-	screen, err := i.system.mainDisplay()
+	screen, err := i.system.sharedDisplay()
 	if err != nil {
 		return display{}, point{}, err
 	}
 	from, err := i.pointer()
+	if err == nil && !screen.contains(from) {
+		from = screen.center()
+	}
 	return screen, from, err
 }
 
@@ -92,6 +102,13 @@ func (i *Injector) pointer() (point, error) {
 		return i.position, nil
 	}
 	return i.system.cursor()
+}
+
+func (i *Injector) pointerOnScreen() (point, error) {
+	if _, at, err := i.pointerState(); err == nil {
+		return at, nil
+	}
+	return i.pointer()
 }
 
 func (i *Injector) move(target point, deltaX, deltaY int) error {
@@ -132,7 +149,7 @@ func (i *Injector) button(button input.Button, down bool) error {
 	if down == held {
 		return nil
 	}
-	at, err := i.pointer()
+	at, err := i.pointerOnScreen()
 	if err != nil {
 		return fmt.Errorf("mouse button %d: %w", button, err)
 	}

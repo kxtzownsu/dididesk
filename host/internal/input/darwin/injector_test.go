@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
@@ -105,8 +106,8 @@ func TestConcurrentUseIsSafe(t *testing.T) {
 }
 
 func TestTheRealDisplayAndCursorAreReadable(t *testing.T) {
-	mac := macSystem()
-	screen, err := mac.mainDisplay()
+	mac := macSystem(displaydarwin.NewShared())
+	screen, err := mac.sharedDisplay()
 	if err != nil {
 		t.Fatal(err)
 	}

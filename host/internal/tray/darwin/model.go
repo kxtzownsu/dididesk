@@ -18,6 +18,7 @@ const (
 	commandAllowScreenRecording
 	commandAllowAccessibility
 	commandSetStartAtLogin
+	commandSetVirtualMonitor
 	commandCopy
 	commandAskServer
 	commandCancelServer

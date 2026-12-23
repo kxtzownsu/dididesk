@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	pointerRange  = 65_535
-	maxTextLength = 256
+	pointerRange    = 65_535
+	maxTextLength   = 256
+	maxViewportSide = 16_384
 )
 
 var (
@@ -24,6 +25,7 @@ var (
 		"wheel":    parseWheel,
 		"release":  parseRelease,
 		"settings": parseSettings,
+		"viewport": parseViewport,
 		"ping":     parsePing,
 	}
 	controlFromHost = parsers{
@@ -78,6 +80,11 @@ type Settings struct {
 	MaxFPS  int `json:"maxFps"`
 }
 
+type Viewport struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
 type Ping struct {
 	ID   float64 `json:"id"`
 	Time float64 `json:"time"`
@@ -109,6 +116,7 @@ func (Button) Type() string   { return "button" }
 func (Wheel) Type() string    { return "wheel" }
 func (Release) Type() string  { return "release" }
 func (Settings) Type() string { return "settings" }
+func (Viewport) Type() string { return "viewport" }
 func (Ping) Type() string     { return "ping" }
 func (Display) Type() string  { return "display" }
 func (Pong) Type() string     { return "pong" }
@@ -152,6 +160,13 @@ func parseSettings(r *fields.Reader) Message {
 	return Settings{
 		MaxKbps: int(r.Integer("maxKbps", 250, 100_000)),
 		MaxFPS:  int(r.Integer("maxFps", 1, 240)),
+	}
+}
+
+func parseViewport(r *fields.Reader) Message {
+	return Viewport{
+		Width:  int(r.Integer("width", 1, maxViewportSide)),
+		Height: int(r.Integer("height", 1, maxViewportSide)),
 	}
 }
 
