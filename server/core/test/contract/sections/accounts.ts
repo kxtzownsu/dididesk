@@ -74,6 +74,18 @@ export const accountSection: Section = ({ describe, test }, server) => {
       assert.equal(reply.status, 404);
     });
 
+    test("resets a password only with a link made on the server", async () => {
+      const client = new ApiClient(server());
+      const asked = await client.post("/api/auth/request-password-reset", { email: randomEmail() });
+      assert.equal(asked.status, 404);
+      const guess = { token: "guessed", newPassword: PASSWORD };
+      const statuses: number[] = [];
+      for (let count = 0; count < 25 && !statuses.includes(429); count += 1) {
+        statuses.push((await client.post("/api/auth/reset-password", guess)).status);
+      }
+      assert.deepEqual(new Set(statuses), new Set([400, 429]));
+    });
+
     test("limits sign-in attempts from one address", async () => {
       const client = new ApiClient(server());
       const attempt = { email: randomEmail(), password: PASSWORD };

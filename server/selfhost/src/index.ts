@@ -1,4 +1,5 @@
 import { describeError } from "./errors.ts";
+import { resetPassword } from "./reset-password.ts";
 import { startServer } from "./server.ts";
 import { readSettings } from "./settings.ts";
 
@@ -11,6 +12,13 @@ function fail(error: unknown): never {
 
 async function main() {
   const settings = readSettings(process.env);
+  const [command, email] = process.argv.slice(2);
+  if (command === "reset-password") {
+    console.log(await resetPassword(settings, email));
+    return;
+  }
+  if (command !== undefined) throw new Error(`"${command}" is not a command, try reset-password`);
+
   const server = await startServer(settings);
   const { routes, publicOrigin } = settings.configuration;
   console.log(
