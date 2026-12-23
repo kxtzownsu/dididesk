@@ -1,0 +1,14 @@
+*
+!bun.lock
+!package.json
+!tsconfig.base.json
+!client
+!server
+!shared
+!examples
+!tests/*/package.json
+**/.env*
+**/*.sqlite*
+**/dist
+**/node_modules
+**/.wrangler

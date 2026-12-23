@@ -1,0 +1,41 @@
+import { join } from "node:path";
+
+const INDEX = "/index.html";
+const HASHED_ASSETS = "/assets/";
+
+async function listFiles(folder: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  for await (const name of new Bun.Glob("**/*").scan({ cwd: folder, onlyFiles: true })) {
+    files.set(`/${name}`, join(folder, name));
+  }
+  return files;
+}
+
+function decodePath(url: string): string {
+  const { pathname } = new URL(url);
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
+export async function loadDashboard(folder: string) {
+  const files = await listFiles(folder).catch((error: unknown) => {
+    throw new Error(`cannot read the dashboard folder ${folder}`, { cause: error });
+  });
+  const index = files.get(INDEX);
+  if (!index) {
+    throw new Error(
+      `no index.html in ${folder}: build the dashboard or set OPENDESK_DASHBOARD_DIR`,
+    );
+  }
+  return (request: Request): Promise<Response> => {
+    const path = decodePath(request.url);
+    const found = files.get(path);
+    const immutable = found !== undefined && path.startsWith(HASHED_ASSETS);
+    const cacheControl = immutable ? "public, max-age=31536000, immutable" : "no-cache";
+    const headers = { "cache-control": cacheControl };
+    return Promise.resolve(new Response(Bun.file(found ?? index), { headers }));
+  };
+}
