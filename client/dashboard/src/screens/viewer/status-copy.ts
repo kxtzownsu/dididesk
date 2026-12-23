@@ -22,7 +22,7 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
   }),
   "access-removed": (name) => ({
     title: "Your session was ended",
-    detail: `This browser was disconnected from ${name}, and its access may have been removed. If it was, authorize this browser by entering the recovery code again.`,
+    detail: `This browser was disconnected from ${name}, and its access may have been removed. If so, enter the recovery code again.`,
     next: "authorize",
   }),
   "host-offline": (name) => ({

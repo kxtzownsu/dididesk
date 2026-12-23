@@ -79,3 +79,9 @@ export async function type(input: HTMLInputElement, value: string): Promise<void
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+export async function choose(menu: string, item: string): Promise<void> {
+  await click(button(menu));
+  await until(() => document.querySelector('[role="menu"]') !== null, `the menu "${menu}"`);
+  await click(find('[role="menuitem"]', item));
+}

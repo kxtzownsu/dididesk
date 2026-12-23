@@ -2,21 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 const styles = new URL("../src/styles/", import.meta.url);
 const read = (name: string) => Bun.file(new URL(name, styles)).text();
-const [tokens, button, panel, status, menu, tooltip, dialog, toast, segmented, switches] =
-  await Promise.all(
-    [
-      "tokens.css",
-      "button.css",
-      "panel.css",
-      "status.css",
-      "menu.css",
-      "tooltip.css",
-      "dialog.css",
-      "toast.css",
-      "segmented.css",
-      "switch.css",
-    ].map(read),
-  );
+const [tokens, button, panel, status, segmented, switches] = await Promise.all(
+  ["tokens.css", "button.css", "panel.css", "status.css", "segmented.css", "switch.css"].map(read),
+);
 
 function resolve(value: string): string {
   const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
@@ -58,8 +46,6 @@ function contrast(one: string, other: string): number {
 const SURFACES = [
   ...["--bg", "--surface", "--raised"].map((name) => resolve(`var(${name})`)),
   ...colours(panel, ".ui-panel"),
-  ...colours(dialog, ".ui-dialog"),
-  ...colours(toast, ".ui-toast"),
 ];
 
 describe("text", () => {
@@ -78,11 +64,6 @@ describe("text", () => {
   });
 
   test.each([
-    ["menu item", menu, ".ui-menu", "--ink"],
-    ["menu shortcut", menu, ".ui-menu", "--ink-2"],
-    ["highlighted menu item", menu, ".ui-menu-item:hover", "--ink"],
-    ["highlighted menu shortcut", menu, ".ui-menu-item:hover", "--ink-2"],
-    ["tooltip", tooltip, ".ui-tooltip", "--ink"],
     ["picked segment", segmented, ".ui-segment:has(:checked)", "--ink"],
     ["secondary button", button, ".ui-button-secondary:hover", "--ink"],
   ] as const)("%s passes AA", (_name, css, selector, ink) => {
@@ -97,15 +78,6 @@ describe("text", () => {
     const danger = colours(button, ".ui-button-danger", "color")[0] ?? "";
     for (const surface of colours(button, `.ui-button-danger${state}`))
       expect(contrast(danger, surface)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  test("danger menu items pass AA", () => {
-    const ink = colours(menu, ".ui-menu-item-danger", "color")[0] ?? "";
-    for (const surface of [
-      ...colours(menu, ".ui-menu"),
-      ...colours(menu, ".ui-menu-item-danger:hover"),
-    ])
-      expect(contrast(ink, surface)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -8,8 +8,8 @@ import {
   type SessionState,
   type SessionStats,
 } from "@opendesk/react";
-import type { StatusTone } from "@opendesk/ui";
 import { useRef, useState } from "react";
+import type { StatusTone } from "../../components/status.tsx";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 import type { ViewerCredentials } from "../../sdk.ts";
 import { QUALITIES, type Quality } from "./quality.ts";
@@ -78,7 +78,7 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
   return (
     <main
       ref={stage}
-      className="viewer"
+      className="fixed inset-0 overflow-hidden bg-background"
       onPointerMove={(event) => {
         if (event.clientY <= REVEAL_EDGE_PX) toolbar.reveal();
       }}
@@ -122,8 +122,13 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
         onDone={focusScreen}
       />
       {toolbar.visible ? null : (
-        <button type="button" className="toolbar-handle" onClick={toolbar.reveal}>
-          <span className="ui-visually-hidden">Show controls</span>
+        <button
+          type="button"
+          aria-label="Show controls"
+          className="absolute top-0 left-1/2 z-20 flex h-5 w-20 -translate-x-1/2 cursor-pointer justify-center"
+          onClick={toolbar.reveal}
+        >
+          <span aria-hidden="true" className="h-1 w-12 rounded-b-full bg-ring" />
         </button>
       )}
       {statsOpen && state.status === "connected" ? <StatsPanel samples={samples} /> : null}

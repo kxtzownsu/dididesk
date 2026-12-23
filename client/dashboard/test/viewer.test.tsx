@@ -89,7 +89,7 @@ describe("viewer", () => {
     await emit("state", connected);
     await emit("state", { status: "closed", reason: "access-removed" });
     await see("Your session was ended");
-    expect([...document.querySelectorAll(".overlay button")]).toEqual([]);
+    expect([...document.querySelectorAll("[data-overlay] button")]).toEqual([]);
     expect(find("a", "Authorize this browser").getAttribute("href")).toBe(
       `/authorize/${studio.id}`,
     );

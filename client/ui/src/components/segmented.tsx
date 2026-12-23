@@ -1,7 +1,6 @@
-import { use, useId } from "react";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { classNames } from "../lib/class-names";
-import { FieldContext } from "./field-context";
 
 export type SegmentedOption<Value extends string> = {
   value: Value;
@@ -30,16 +29,8 @@ export function Segmented<Value extends string>({
   className,
 }: SegmentedProps<Value>) {
   const generatedName = useId();
-  const field = use(FieldContext);
   return (
-    <div
-      role="radiogroup"
-      id={field?.controlId}
-      aria-label={label}
-      aria-labelledby={label ? undefined : field?.labelId}
-      aria-describedby={field?.describedBy}
-      className={classNames("ui-segmented", className)}
-    >
+    <div role="radiogroup" aria-label={label} className={classNames("ui-segmented", className)}>
       {options.map((option) => (
         <label key={option.value} className="ui-segment">
           <input

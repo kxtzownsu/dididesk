@@ -1,5 +1,5 @@
 import type { SessionStats } from "@opendesk/react";
-import { DotBars, Panel } from "@opendesk/ui";
+import { DotBars } from "@opendesk/ui";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 
 const PENDING = "Measuring";
@@ -28,43 +28,48 @@ function rows(stats: SessionStats): [string, string][] {
   ];
 }
 
-function History({ samples }: { samples: readonly SessionStats[] }) {
-  const latencies = samples.flatMap(({ roundTripMs }) =>
-    roundTripMs === null ? [] : [roundTripMs],
-  );
+type HistoryProps = { label: string; values: readonly number[]; format: (value: number) => string };
+
+function History({ label, values, format }: HistoryProps) {
   return (
-    <div className="history">
-      <p>Latency over time</p>
-      <DotBars values={latencies} label="Latency over time" formatValue={milliseconds} />
-      <p>Bitrate over time</p>
-      <DotBars
-        values={samples.map(({ kbps }) => kbps)}
-        label="Bitrate over time"
-        formatValue={bitrate}
-      />
+    <div className="grid gap-1.5">
+      <p className="text-muted-foreground">{label}</p>
+      <DotBars values={values} label={label} formatValue={format} className="history" />
     </div>
   );
 }
 
 export function StatsPanel({ samples }: { samples: readonly SessionStats[] }) {
   const stats = samples.at(-1);
+  const latencies = samples.flatMap(({ roundTripMs }) =>
+    roundTripMs === null ? [] : [roundTripMs],
+  );
+
   return (
-    <Panel as="aside" className="stats" aria-label="Connection statistics">
+    <aside
+      aria-label="Connection statistics"
+      className="absolute right-3 bottom-3 z-20 grid max-h-[calc(100%-5.5rem)] w-64 max-w-[calc(100%-1.5rem)] gap-3 overflow-y-auto rounded-xl border bg-popover p-4 text-xs"
+    >
       {stats ? (
         <>
-          <dl>
+          <dl className="grid gap-1">
             {rows(stats).map(([term, value]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{value}</dd>
+              <div key={term} className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{term}</dt>
+                <dd className="tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
-          <History samples={samples} />
+          <History label="Latency over time" values={latencies} format={milliseconds} />
+          <History
+            label="Bitrate over time"
+            values={samples.map(({ kbps }) => kbps)}
+            format={bitrate}
+          />
         </>
       ) : (
         <p>Measuring the connection</p>
       )}
-    </Panel>
+    </aside>
   );
 }

@@ -71,6 +71,6 @@ describe("quick switcher", () => {
   test("says when nothing matches", async () => {
     const input = await openSwitcher();
     await type(input, "zzz");
-    expect(text()).toContain("Nothing matches");
+    expect(text()).toContain("No results");
   });
 });

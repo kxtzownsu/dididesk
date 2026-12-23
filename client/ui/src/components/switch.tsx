@@ -1,7 +1,6 @@
 import { useId } from "react";
 import type { ChangeEvent, ComponentProps, ReactNode } from "react";
 import { classNames } from "../lib/class-names";
-import { useFieldControl } from "./field-context";
 
 export type SwitchProps = Omit<ComponentProps<"input">, "type" | "role" | "children"> & {
   label?: ReactNode;
@@ -24,8 +23,7 @@ export function Switch({
   const describedBy = [rest["aria-describedby"], description && descriptionId]
     .filter(Boolean)
     .join(" ");
-  const control = useFieldControl({ ...rest, "aria-describedby": describedBy || undefined });
-  const id = control.id ?? generatedId;
+  const id = rest.id ?? generatedId;
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange?.(event);
     onCheckedChange?.(event.currentTarget.checked);
@@ -33,8 +31,8 @@ export function Switch({
   const input = (
     <input
       {...rest}
-      {...control}
       id={id}
+      aria-describedby={describedBy || undefined}
       {...SWITCH_TYPE}
       className="ui-switch"
       onChange={handleChange}

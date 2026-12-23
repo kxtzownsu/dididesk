@@ -1,32 +1,26 @@
 import type { Machine } from "@opendesk/protocol";
-import { Button, buttonClass, type ButtonStyle } from "@opendesk/ui";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "../../components/link.tsx";
 
-type ConnectActionProps = { machine: Machine; authorized: boolean; style?: ButtonStyle };
-
-export function ConnectAction({ machine, authorized, style }: ConnectActionProps) {
+export function ConnectAction({ machine, authorized }: { machine: Machine; authorized: boolean }) {
   if (!authorized) {
     return (
       <Link
         href={`/authorize/${machine.id}`}
-        className={buttonClass(style)}
+        className={buttonVariants({ variant: "outline" })}
         aria-label={`Authorize this browser for ${machine.name}`}
       >
-        Authorize browser
+        Authorize
       </Link>
     );
   }
   if (!machine.online) {
-    return (
-      <Button {...style} disabled>
-        Connect
-      </Button>
-    );
+    return <Button disabled>Connect</Button>;
   }
   return (
     <Link
       href={`/connect/${machine.id}`}
-      className={buttonClass(style)}
+      className={buttonVariants()}
       aria-label={`Connect to ${machine.name}`}
     >
       Connect

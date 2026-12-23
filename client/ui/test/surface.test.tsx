@@ -14,27 +14,11 @@ const SAMPLES: Record<string, () => ReactNode> = {
   PanelHeader: () => <ui.PanelHeader title="Title" icon="i" actions="a" />,
   Inset: () => <ui.Inset raised>Text</ui.Inset>,
   Status: () => <ui.Status tone="busy">Connecting</ui.Status>,
-  Field: () => (
-    <ui.Field label="Name" error="Wrong">
-      <ui.Input />
-    </ui.Field>
-  ),
-  Input: () => <ui.Input leading="a" trailing="b" />,
-  Select: () => <ui.Select />,
   Switch: () => <ui.Switch label="Sound" />,
   Segmented: () => (
     <ui.Segmented value="a" onChange={noop} options={[{ value: "a", label: "A" }]} />
   ),
-  Dialog: () => <ui.Dialog open onClose={noop} title="Title" />,
-  Menu: () => <ui.Menu label="More" items={[{ label: "One" }, "separator"]} />,
-  Tooltip: () => (
-    <ui.Tooltip label="Tip">
-      <ui.Button>Go</ui.Button>
-    </ui.Tooltip>
-  ),
   CopyButton: () => <ui.CopyButton value="x" />,
-  Toast: () => <ui.Toast onDismiss={noop}>Saved</ui.Toast>,
-  ToastRegion: () => <ui.ToastRegion />,
   Figure: () => <ui.Figure value="4" unit="ms" />,
   DotBars: () => <ui.DotBars label="Delay" values={[1, 2]} />,
   DotMeter: () => <ui.DotMeter label="Memory" value={1} max={2} />,
