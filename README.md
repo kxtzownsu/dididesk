@@ -32,9 +32,9 @@ bash host/packaging/macos/build-app.sh build
 
 That writes `build/OpenDesk.app`. Open it, and it asks for the address of your server, which is one of the two below. It then shows a pairing code to type into the server's dashboard, or into your own app if you embed OpenDesk.
 
-Closing its window leaves it running in the menu bar. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input. The app is unsigned, so macOS ties both to one exact build: after you update OpenDesk, click **Turn On…** for each again.
+Closing its window leaves it running in the menu bar. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
-The app is unsigned, so macOS treats every new build as a different app. After an update you pair the Mac again and allow both permissions again.
+The app is unsigned, so macOS treats every new build as a different app. After an update you pair the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `OPENDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
 
 ### Hosted on Cloudflare
 
