@@ -1,4 +1,6 @@
-import { Status } from "@dididesk/ui";
+import { buttonClass, Status } from "@dididesk/ui";
+import { Hammer } from "lucide-react";
+import type { SiteConfig } from "../../site.config.ts";
 import platformsNarrow from "../art/platforms-narrow.png";
 import platformsWide from "../art/platforms-wide.png";
 import { Card } from "../components/card.tsx";
@@ -9,12 +11,21 @@ const SYSTEMS = [
   { name: "Linux", tone: "idle", word: "Planned" },
 ] as const;
 
-export function Platforms() {
+export function Platforms({ site }: { site: SiteConfig }) {
   return (
     <Card
       id="platforms"
       title="Macs first"
-      line="This is early software, and the Mac app isn't notarized yet"
+      line="This is early software, and for now you build the Mac app yourself"
+      action={
+        <a
+          href={`${site.githubUrl}#the-host-app`}
+          className={buttonClass({ variant: "secondary", size: "sm" })}
+        >
+          <Hammer size={16} aria-hidden="true" />
+          Build the Mac app
+        </a>
+      }
     >
       <picture className="platforms-doors">
         <source media="(min-width: 720px)" srcSet={platformsWide} width={960} height={192} />

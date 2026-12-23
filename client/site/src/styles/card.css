@@ -26,6 +26,24 @@
   line-height: 20px;
 }
 
+.card-action {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+@media (min-width: 720px) {
+  .card-heading:has(.card-action) {
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+  }
+
+  .card-action {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+    margin-top: 0;
+  }
+}
+
 .guide-links {
   display: flex;
   flex-wrap: wrap;
