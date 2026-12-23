@@ -1,0 +1,64 @@
+import { mock } from "bun:test";
+import * as sdk from "@opendesk/client";
+
+type Listener = (value: never) => void;
+
+export class FakeSession implements sdk.Session {
+  state: sdk.SessionState = { status: "connecting", route: null };
+  closed = false;
+  readonly settingsUpdates: unknown[] = [];
+  private readonly listeners = new Map<string, Set<Listener>>();
+
+  constructor(readonly options: sdk.ConnectOptions) {}
+
+  on: sdk.Session["on"] = (name, listener) => {
+    const registered = this.listeners.get(name) ?? new Set<Listener>();
+    this.listeners.set(name, registered);
+    registered.add(listener);
+    return () => {
+      registered.delete(listener);
+    };
+  };
+
+  get listenerCount(): number {
+    return [...this.listeners.values()].reduce((total, set) => total + set.size, 0);
+  }
+
+  emit(name: string, value: unknown): void {
+    if (name === "state") this.state = value as sdk.SessionState;
+    for (const listener of this.listeners.get(name) ?? []) listener(value as never);
+  }
+
+  updateSettings(settings: unknown): void {
+    this.settingsUpdates.push(settings);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+export const sessions: FakeSession[] = [];
+export const connectFailure: { error: Error | null } = { error: null };
+
+void mock.module("@opendesk/client", () => ({
+  ...sdk,
+  connect: (options: sdk.ConnectOptions) => {
+    if (connectFailure.error) throw connectFailure.error;
+    const session = new FakeSession(options);
+    sessions.push(session);
+    return session;
+  },
+}));
+
+export function openSessions(): FakeSession[] {
+  return sessions.filter((session) => !session.closed);
+}
+
+export function onlySession(): FakeSession {
+  const [session, ...others] = openSessions();
+  if (!session || others.length > 0) {
+    throw new Error(`expected one open session, found ${openSessions().length}`);
+  }
+  return session;
+}
