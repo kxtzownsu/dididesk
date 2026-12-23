@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "start": "bun src/server.ts",
+    "key": "bun scripts/generate-project-key.ts",
     "typecheck": "tsc -p .",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test"
   },
   "dependencies": {
     "@opendesk/client": "workspace:*",

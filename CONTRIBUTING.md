@@ -1,0 +1,54 @@
+# Contributing
+
+Security problems go through [the security policy](SECURITY.md) and not a public issue.
+
+## Setup
+
+You need [Bun](https://bun.sh) 1.4.4 and the Go version in [`host/go.mod`](host/go.mod). Building and testing the macOS host also needs a Mac with the Xcode command line tools.
+
+```sh
+bun install
+bun run check
+```
+
+`bun run check` is what CI runs, apart from the macOS app build and the browser tests. The first run downloads the Go linters. To run part of it, name the tasks:
+
+```sh
+bun scripts/check.ts lint typecheck
+bun run format
+```
+
+Tests that need Google Chrome are separate:
+
+```sh
+bun run --filter @opendesk/client test:browser
+bun run --filter @opendesk/e2e e2e
+```
+
+To work on the dashboard against a local Worker, copy `server/worker/.dev.vars.example` to `server/worker/.dev.vars` and fill it in, with `PUBLIC_ORIGIN` set to Vite's address, `http://localhost:5173`, because the server refuses sign-ins from any other origin. Build the dashboard once, since the Worker won't start without it, then run the last two commands side by side:
+
+```sh
+bun run --filter @opendesk/dashboard build
+bun run --filter @opendesk/worker dev
+bun run --filter @opendesk/dashboard dev
+```
+
+## Code
+
+- **No code comments**, in any language. Use names that carry the meaning, and split a function when it needs explaining. The only exceptions are directives a compiler reads, such as `//go:build` and the cgo preamble, and `bun scripts/no-comments.ts` enforces this.
+- **Small files with one job**, with no options nothing uses yet. Errors are wrapped with context and never swallowed.
+- **Tests that would fail** if the behaviour broke. Don't skip or weaken one to get a pass.
+- **The protocol comes first.** A change to what goes over the wire starts in [`docs/protocol.md`](docs/protocol.md), then the schemas in `shared/`, then fixtures (`bun run fixtures`), so Go and TypeScript can't disagree.
+- **Original code only.** Contributions are under [Apache-2.0](LICENSE), so don't copy from GPL projects or anything you can't license that way.
+
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org), with the area as the scope where one fits:
+
+```
+feat(host): add Windows capture
+fix(server): refuse expired pairing codes
+docs: explain view-only grants
+```
+
+Keep each pull request to one change, and say how you tested it, including anything you couldn't test.

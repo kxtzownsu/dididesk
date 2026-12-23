@@ -1,0 +1,64 @@
+# Architecture
+
+OpenDesk is a host app on the computer being controlled, a viewer in the browser, and a small server that introduces the two. Video and input travel over WebRTC and never pass through that server. The server is assumed to be something that could be broken into, so the decision about who gets in is made on the host. The exact formats are in [the protocol](protocol.md).
+
+```
+Browser (viewer SDK) ── WebSocket ──▶ Server ◀── WebSocket ── Host app
+         │                        accounts, pairing,              │
+         │                        signaling                       │
+         └──────── WebRTC video and input: relay or direct ───────┘
+```
+
+## The pieces
+
+| Folder                       | What it is                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `host/`                      | Go app for the controlled computer: captures the screen, encodes H.264, injects input      |
+| `client/sdk`, `client/react` | The viewer as plain TypeScript, and a thin React wrapper                                   |
+| `client/dashboard`           | The web app for people who use OpenDesk directly                                           |
+| `server/core`                | The API, accounts and signaling, with storage, sockets and relays behind swappable pieces  |
+| `server/worker`              | `server/core` on Cloudflare Workers, with D1 and one Durable Object per computer           |
+| `server/selfhost`            | `server/core` on Bun, with SQLite and rooms in memory                                      |
+| `shared/protocol`, `grants`  | Message schemas and signing code, with fixtures that the Go and TypeScript tests both read |
+| `deploy/`                    | Docker Compose, Caddy and coturn                                                           |
+
+Both servers are the same code with different plumbing, and one contract test suite runs against each, so behaviour can't quietly drift between the hosted and self-hosted versions.
+
+## Connecting
+
+1. **The host waits.** It keeps a WebSocket open to the server, signed in with its own key.
+2. **The viewer gets a grant.** The dashboard signs one with a key stored in the browser, and an embedding site asks its backend for one.
+3. **The server introduces them.** It checks the grant well enough to turn away unwanted traffic, hands both sides relay credentials, and passes their messages along.
+4. **The host decides.** It checks the grant against the keys it has pinned, and both sides sign their session descriptions so that neither can be swapped out in transit.
+5. **Media flows.** The host offers one video track and two data channels, one reliable for keys and clicks and one lossy for mouse movement, because a late pointer position is worth less than the next one.
+
+The server hands out an ordered list of routes: Cloudflare TURN, your own coturn, or a direct connection. The viewer gives each a few seconds and remembers what worked. Relays come first by default because they work on strict networks and don't reveal either side's IP address to the other, at the price of some delay and relay traffic. Listing `direct` first reverses that trade. coturn is the relay you can run yourself, serving TURN over TLS on your own domain.
+
+The video plays in an ordinary `<video>` element with the jitter buffer turned as low as the browser allows. The viewer draws the remote cursor itself, so the pointer doesn't wait for the video.
+
+## Who is trusted with what
+
+The host keeps a list of **issuers**, the public keys allowed to sign grants for it. An issuer is either a browser belonging to a dashboard user, or a **project** key held by a backend that embeds OpenDesk. Nothing else can start a session.
+
+- **Pairing puts the first issuer there.** The host shows a 20 character code. The first 5 characters let the server find the pairing and the other 15 never reach it. Both the person claiming the code and the host prove they know the secret part, so the server can't substitute its own key for either of theirs.
+- **The viewer pins the host.** A dashboard browser stores the host key it proved during pairing or recovery, and an embedding site gets it from its own pairing call. An offer that isn't signed by that key is refused as tampered.
+- **Grants are narrow.** Each names one computer, one viewer session key and the permissions, and lives for at most five minutes. Stealing one isn't enough, because the viewer also has to sign with the session key.
+- **View-only is enforced on the host**, which ignores input from a grant without `control`.
+- **New browsers use a recovery code**, shown once on a computer paired from the dashboard. It never goes to the server. Computers paired by a project have none.
+- **The people at the computer can see.** The host names who has access with a key fingerprint, announces new ones, and shows when someone is connected.
+
+Removing access reaches the host as well as the server. It drops an issuer when someone removes it in its menu, when the server says the device was removed, or when the server's list of admitted keys no longer includes it, and it forgets everything when the server says the computer itself was removed. The host only ever uses that list to remove keys. A dishonest server can therefore lock people out, which it could do anyway by going offline, but it can't let anyone in that way. A server that also serves the dashboard can change the page instead, which is the first limit below.
+
+## Known limits
+
+**Whoever serves the web page can change its code.** The signatures protect you from a compromised signaling server or relay, and they do nothing against a compromised dashboard or embedding site. A changed page can use the keys your browser holds, ask for grants as you, watch the screen and type. Self-hosting moves that trust to you. The dashboard sends a strict Content-Security-Policy and loads no third-party scripts, which lowers the chance of this but doesn't remove it.
+
+- **An embedding backend can reach every computer paired with it.** It holds the project key and supplies each host key to its pages, so its users trust it completely.
+- **The server sees metadata.** It knows accounts, computer names, who connects to what and from where, and it can refuse service. A relay sees encrypted traffic and IP addresses, and a direct connection shows each side the other's address.
+- **A grant is checked when a session starts.** Letting it expire doesn't end a running session. Something has to remove the access.
+- **A project can only remove whole computers.** There's no way for an embedding site to end one user's session and keep their computer paired.
+- **A computer that's offline when it's deleted keeps the old key** until someone removes it in its menu. The server refuses it in the meantime.
+- **coturn credentials can't be revoked.** They stay usable for relaying until they expire, a day by default, even after the session ends. Cloudflare's are revoked when the viewer disconnects. They give no access to any computer, only to relay bandwidth.
+- **Whoever claims a pairing code first gets access.** Anyone who sees the code within its five minutes could be that person. The claim then fails for you, and the host shows who got in so you can remove them.
+- **The computer itself is trusted.** Someone who already controls it, or the account the host runs under, is outside what OpenDesk defends against.
+- **None of this has been independently audited.**
