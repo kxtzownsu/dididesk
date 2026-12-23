@@ -1,5 +1,5 @@
 import type { Route, SessionState } from "@dididesk/react";
-import { Inset, Status, type StatusTone } from "@dididesk/ui";
+import { Status, type StatusTone } from "../../components/status.tsx";
 import { ROUTE_FAILURES, ROUTE_NAMES } from "../../lib/routes.ts";
 
 export type RouteListProps = {
@@ -31,15 +31,13 @@ export function RouteList(props: RouteListProps) {
   const shown = rows(props);
   if (shown.length === 0) return null;
   return (
-    <Inset>
-      <ul className="route-list" aria-label="Routes">
-        {shown.map(({ route, tone, word }) => (
-          <li key={route}>
-            <span>{ROUTE_NAMES[route]}</span>
-            <Status tone={tone}>{word}</Status>
-          </li>
-        ))}
-      </ul>
-    </Inset>
+    <ul className="divide-y rounded-lg border" aria-label="Routes">
+      {shown.map(({ route, tone, word }) => (
+        <li key={route} className="flex flex-wrap items-center justify-between gap-x-4 px-3 py-2">
+          <span>{ROUTE_NAMES[route]}</span>
+          <Status tone={tone}>{word}</Status>
+        </li>
+      ))}
+    </ul>
   );
 }

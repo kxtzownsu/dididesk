@@ -36,8 +36,8 @@ func systemEffects() effects {
 		copy:                   func(text string) { copyText(generalPasteboard, text) },
 		openURL:                openURL,
 		confirm:                confirmWithUser,
-		requestScreenRecording: requestScreenRecording,
-		requestAccessibility:   requestAccessibility,
+		requestScreenRecording: systemPermission(screenRecordingService, requestScreenRecording).request,
+		requestAccessibility:   systemPermission(accessibilityService, requestAccessibility).request,
 	}
 }
 

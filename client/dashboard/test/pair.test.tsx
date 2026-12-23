@@ -30,7 +30,7 @@ async function pairingServer(claim?: () => Response) {
 
 async function findMachine(code: string): Promise<void> {
   await type(field("Pairing code"), code);
-  await click(button("Find machine"));
+  await click(button("Continue"));
 }
 
 beforeEach(() => {
@@ -49,11 +49,11 @@ describe("pairing", () => {
     expect(calls[0]?.body).toEqual({ lookup: "7KQ2M" });
     expect(pinned.size).toBe(0);
 
-    await click(button("Pair this machine"));
+    await click(button("Pair"));
     await see("Studio Mac is paired");
     expect(pinned.get(machine.machineId)).toBe(machine.hostKey);
     expect(text()).toContain(DEVICE_FINGERPRINT);
-    expect(text()).toContain("compare it with the one shown there");
+    expect(text()).toContain("should show the same one");
 
     const registered = calls.find((call) => call.path === "/api/devices");
     expect(registered?.body).toMatchObject({ proof: "proof-for:https://desk.example.com" });
@@ -78,7 +78,7 @@ describe("pairing", () => {
     await render(<Pair userId="user-1" onPaired={() => undefined} />);
     await findMachine(CODE);
     await see("Pair Studio Mac?");
-    await click(button("Pair this machine"));
+    await click(button("Pair"));
     await see("is paired");
     expect(JSON.stringify(calls)).not.toContain("ABCDE");
   });
@@ -110,7 +110,7 @@ describe("pairing", () => {
     await render(<Pair userId="user-1" onPaired={() => undefined} />);
     await findMachine(CODE);
     await see("Pair Studio Mac?");
-    await click(button("Pair this machine"));
+    await click(button("Pair"));
     await see(message);
     expect(pinned.size).toBe(0);
   });

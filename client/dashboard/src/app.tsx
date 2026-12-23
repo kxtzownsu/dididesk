@@ -1,11 +1,11 @@
 import type { ServerConfig } from "@dididesk/protocol";
-import { buttonClass, Button } from "@dididesk/ui";
 import { useEffect } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { auth, expectAuth } from "./api/auth.ts";
 import { getServerConfig } from "./api/config.ts";
-import { DeadEnd } from "./components/dead-end.tsx";
 import { Link } from "./components/link.tsx";
 import { ErrorNotice, Loading } from "./components/notice.tsx";
+import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
 import { AppShell } from "./components/shell/app-shell.tsx";
 import { MachinesProvider, useMachines } from "./lib/machines.tsx";
 import { matchPage, type Page, usePathname } from "./lib/router.ts";
@@ -59,23 +59,25 @@ function SignedIn({ config, user, onSignedOut }: SignedInProps) {
   return (
     <MachinesProvider userId={user.id}>
       <AppShell name={config.name} email={user.email} pathname={pathname} onSignOut={leave}>
-        {signOut.error ? <ErrorNotice message={signOut.error} /> : null}
+        {signOut.error ? (
+          <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+            <ErrorNotice message={signOut.error} />
+          </div>
+        ) : null}
         {page.name === "machines" ? <Machines userId={user.id} /> : null}
         {page.name === "pair" ? <PairScreen userId={user.id} /> : null}
         {page.name === "authorize" ? (
           <Authorize key={page.machineId} machineId={page.machineId} userId={user.id} />
         ) : null}
-        {page.name === "settings" ? (
-          <Settings userId={user.id} email={user.email} onSignOut={leave} />
-        ) : null}
+        {page.name === "settings" ? <Settings userId={user.id} email={user.email} /> : null}
         {page.name === "not-found" ? (
-          <main className="page">
-            <DeadEnd title="Page not found">
-              <Link href="/" className={buttonClass({ variant: "primary" })}>
+          <CenteredPage>
+            <CenteredCard title="Page not found">
+              <Link href="/" className={buttonVariants()}>
                 Go to your machines
               </Link>
-            </DeadEnd>
-          </main>
+            </CenteredCard>
+          </CenteredPage>
         ) : null}
       </AppShell>
     </MachinesProvider>
@@ -94,21 +96,26 @@ export function App() {
 
   if (config.error) {
     return (
-      <main className="boot">
-        <ErrorNotice message={config.error} />
-        <Button onClick={() => window.location.reload()}>Try again</Button>
-      </main>
+      <Standalone>
+        <CenteredCard title="Can't load Dididesk" description={config.error}>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+        </CenteredCard>
+      </Standalone>
     );
   }
   if (!config.data || (!session.data && session.isPending)) {
     return (
-      <main className="boot">
+      <Standalone>
         <Loading label="Loading" />
-      </main>
+      </Standalone>
     );
   }
   if (session.data) {
     return <SignedIn config={config.data} user={session.data.user} onSignedOut={config.reload} />;
   }
-  return <SignIn name={name} signupAllowed={config.data.signup} onSignupChanged={config.reload} />;
+  return (
+    <Standalone>
+      <SignIn name={name} signupAllowed={config.data.signup} onSignupChanged={config.reload} />
+    </Standalone>
+  );
 }

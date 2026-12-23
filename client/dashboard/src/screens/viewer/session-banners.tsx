@@ -1,5 +1,7 @@
 import type { NoticeCode, DidideskError } from "@dididesk/react";
-import { Toast } from "@dididesk/ui";
+import { TriangleAlert, X } from "lucide-react";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 type BannerProps = {
   machineName: string;
@@ -28,8 +30,14 @@ export function SessionBanners({ onDismiss, ...rest }: BannerProps) {
   const text = bannerText(rest);
   if (!text) return null;
   return (
-    <Toast tone="warn" className="banner" onDismiss={onDismiss}>
-      {text}
-    </Toast>
+    <Alert className="absolute bottom-3 left-3 z-20 w-[min(26rem,calc(100%-1.5rem))] pr-11">
+      <TriangleAlert aria-hidden="true" className="text-warning" />
+      <AlertTitle className="font-normal">{text}</AlertTitle>
+      <AlertAction className="top-1 right-1">
+        <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={onDismiss}>
+          <X aria-hidden="true" />
+        </Button>
+      </AlertAction>
+    </Alert>
   );
 }

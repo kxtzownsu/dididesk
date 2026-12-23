@@ -1,9 +1,11 @@
 import type { Machine } from "@dididesk/protocol";
-import { Button, CopyButton, Dialog, Field, Input } from "@dididesk/ui";
-import { type SyntheticEvent, useId } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { endSessions, removeMachine, renameMachine } from "../../api/machines.ts";
-import { ErrorNotice } from "../../components/notice.tsx";
-import { PLATFORM_NAMES } from "../../lib/format.ts";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
+import { CopyField } from "../../components/copy-field.tsx";
+import { FormDialog } from "../../components/form-dialog.tsx";
+import { PendingButton } from "../../components/pending-button.tsx";
+import { TextField } from "../../components/text-field.tsx";
 import { formText } from "../../lib/form-text.ts";
 import { useTask } from "../../lib/use-task.ts";
 import { forgetMachine } from "../../sdk.ts";
@@ -12,11 +14,9 @@ type DialogProps = { machine: Machine; onClose: () => void; onDone: () => Promis
 
 export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
   const task = useTask();
-  const formId = useId();
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = formText(new FormData(event.currentTarget), "name").trim();
+  function submit(form: FormData) {
+    const name = formText(form, "name").trim();
     if (!name) {
       task.fail("Give the machine a name.");
       return;
@@ -29,127 +29,67 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
   }
 
   return (
-    <Dialog
-      open
+    <FormDialog
+      title="Rename machine"
+      onSubmit={submit}
       onClose={onClose}
-      title={`Rename ${machine.name}`}
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form={formId} loading={task.pending}>
-            Save name
-          </Button>
-        </>
+      action={
+        <PendingButton type="submit" pending={task.pending}>
+          Save
+        </PendingButton>
       }
     >
-      <form id={formId} onSubmit={submit}>
-        <Field label="Name" error={task.error}>
-          <Input name="name" defaultValue={machine.name} maxLength={64} autoComplete="off" />
-        </Field>
-      </form>
-    </Dialog>
+      <TextField
+        label="Name"
+        name="name"
+        defaultValue={machine.name}
+        maxLength={64}
+        autoComplete="off"
+        error={task.error}
+      />
+    </FormDialog>
   );
 }
 
-export function RemoveDialog({
-  machine,
-  userId,
-  onClose,
-  onDone,
-}: DialogProps & { userId: string }) {
-  const task = useTask();
+export function RemoveDialog(props: DialogProps & { userId: string }) {
+  const { machine, userId, onClose, onDone } = props;
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      role="alertdialog"
+    <ConfirmDialog
       title={`Remove ${machine.name}?`}
-      description="It disappears from your account and can't be reached through this server. To use it again, pair it again."
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            loading={task.pending}
-            onClick={() =>
-              void task.run(async () => {
-                await removeMachine(machine.id);
-                await forgetMachine(userId, machine.id);
-                onClose();
-                await onDone();
-              })
-            }
-          >
-            Remove machine
-          </Button>
-        </>
-      }
-    >
-      {task.error ? <ErrorNotice message={task.error} /> : null}
-    </Dialog>
+      description="You'll have to pair it again to use it."
+      action="Remove"
+      onClose={onClose}
+      onConfirm={async () => {
+        await removeMachine(machine.id);
+        await forgetMachine(userId, machine.id);
+        await onDone();
+      }}
+    />
   );
 }
 
-function CopiedFact({ term, value }: { term: string; value: string }) {
+export function DisconnectDialog({ machine, onClose }: Pick<DialogProps, "machine" | "onClose">) {
   return (
-    <div>
-      <dt>{term}</dt>
-      <dd>
-        <code title={value}>{value}</code>
-        <CopyButton value={value} label={`Copy ${term.toLowerCase()}`} variant="ghost" iconOnly />
-      </dd>
-    </div>
+    <ConfirmDialog
+      title={`Disconnect everyone from ${machine.name}?`}
+      description="Running sessions end now. Nobody loses access."
+      action="Disconnect"
+      onClose={onClose}
+      onConfirm={() => endSessions(machine.id)}
+    />
   );
 }
 
 export function DetailsDialog({ machine, onClose }: Pick<DialogProps, "machine" | "onClose">) {
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={machine.name}
-      actions={<Button onClick={onClose}>Done</Button>}
-    >
-      <dl className="facts">
-        <div>
-          <dt>System</dt>
-          <dd>{PLATFORM_NAMES[machine.platform]}</dd>
-        </div>
-        <CopiedFact term="Machine ID" value={machine.id} />
-        <CopiedFact term="Host key" value={machine.hostKey} />
-      </dl>
-    </Dialog>
-  );
-}
-
-export function DisconnectDialog({ machine, onClose }: Pick<DialogProps, "machine" | "onClose">) {
-  const task = useTask();
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      role="alertdialog"
-      title={`Disconnect everyone from ${machine.name}?`}
-      description="Every session running on it ends now. Nobody's access is removed."
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            loading={task.pending}
-            onClick={() =>
-              void task.run(async () => {
-                await endSessions(machine.id);
-                onClose();
-              })
-            }
-          >
-            Disconnect everyone
-          </Button>
-        </>
-      }
-    >
-      {task.error ? <ErrorNotice message={task.error} /> : null}
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="pr-8 leading-snug wrap-anywhere">{machine.name}</DialogTitle>
+        </DialogHeader>
+        <CopyField label="Machine ID" value={machine.id} />
+        <CopyField label="Host key" value={machine.hostKey} />
+      </DialogContent>
     </Dialog>
   );
 }

@@ -1,21 +1,12 @@
 import { type Machine, RECOVERY_CODE_LENGTH } from "@dididesk/protocol";
-import {
-  Button,
-  buttonClass,
-  DitherCanvas,
-  DitherThumb,
-  Inset,
-  Panel,
-  PanelHeader,
-  Status,
-} from "@dididesk/ui";
-import { ShieldCheck } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import { CodeField } from "../components/code-field.tsx";
-import { FingerprintCheck } from "../components/fingerprint.tsx";
+import { FingerprintField } from "../components/fingerprint-field.tsx";
 import { Link } from "../components/link.tsx";
 import { ErrorNotice, Loading } from "../components/notice.tsx";
-import { PageHeader } from "../components/page-header.tsx";
+import { CenteredCard, CenteredPage } from "../components/page.tsx";
+import { PendingButton } from "../components/pending-button.tsx";
 import { codeProblem } from "../lib/code-input.ts";
 import { useMachines } from "../lib/machines.tsx";
 import { useTask } from "../lib/use-task.ts";
@@ -42,39 +33,28 @@ function RecoveryForm({ machine, userId }: { machine: Machine; userId: string })
 
   if (fingerprint) {
     return (
-      <Panel>
-        <div className="panel-body">
-          <Status tone="ok">Authorized</Status>
-          <p role="status">This browser can now connect to {machine.name}.</p>
-          <FingerprintCheck fingerprint={fingerprint} />
-          <div className="actions">
-            <Link href={`/connect/${machine.id}`} className={buttonClass({ variant: "primary" })}>
-              Connect
-            </Link>
-            <Link href="/" className={buttonClass()}>
-              Back to machines
-            </Link>
-          </div>
-        </div>
-      </Panel>
+      <CenteredCard
+        focusTitle
+        title="Browser authorized"
+        description={`This browser can now connect to ${machine.name}.`}
+      >
+        <FingerprintField fingerprint={fingerprint} />
+        <Link href={`/connect/${machine.id}`} className={buttonVariants()}>
+          Connect
+        </Link>
+      </CenteredCard>
     );
   }
 
   return (
-    <Panel>
-      <PanelHeader
-        title={machine.name}
-        icon={<DitherThumb seed={machine.id} size={28} />}
-        actions={
-          <Status tone={machine.online ? "ok" : "idle"}>
-            {machine.online ? "Online" : "Offline"}
-          </Status>
-        }
-      />
-      <form className="panel-body" onSubmit={submit} noValidate>
+    <CenteredCard
+      title="Authorize this browser"
+      description={`Enter the recovery code you saved when you paired ${machine.name}. The Mac has to be on.`}
+    >
+      <form className="grid gap-4" onSubmit={submit} noValidate>
         <CodeField
           label="Recovery code"
-          hint="26 characters. The Mac has to be on."
+          placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-X"
           value={code}
           error={task.error}
           onChange={(value) => {
@@ -82,17 +62,11 @@ function RecoveryForm({ machine, userId }: { machine: Machine; userId: string })
             task.fail(null);
           }}
         />
-        {task.pending ? <Loading label={`Asking ${machine.name}`} /> : null}
-        <div className="actions">
-          <Button type="submit" variant="primary" loading={task.pending}>
-            Authorize this browser
-          </Button>
-          <Link href="/" className={buttonClass()}>
-            Cancel
-          </Link>
-        </div>
+        <PendingButton type="submit" pending={task.pending}>
+          Authorize
+        </PendingButton>
       </form>
-    </Panel>
+    </CenteredCard>
   );
 }
 
@@ -101,38 +75,21 @@ export function Authorize({ machineId, userId }: { machineId: string; userId: st
   const machine = data?.machines.find((entry) => entry.id === machineId);
 
   return (
-    <main className="page">
-      <PageHeader
-        title="Authorize this browser"
-        summary="Let this browser connect to a machine that was paired from somewhere else."
-      />
-      {error ? <ErrorNotice message={error} /> : null}
-      <div className="columns columns-halves">
-        <div className="column">
-          {!data && !error ? <Loading label="Loading" /> : null}
-          {data && !machine ? (
-            <Panel>
-              <div className="panel-body">
-                <p>That machine isn't in your account.</p>
-                <Link href="/" className="text-link">
-                  Go to your machines
-                </Link>
-              </div>
-            </Panel>
-          ) : null}
-          {machine ? <RecoveryForm machine={machine} userId={userId} /> : null}
-          <Panel>
-            <PanelHeader title="About the recovery code" icon={<ShieldCheck size={16} />} />
-            <div className="panel-body">
-              <Inset>The Mac showed it once, right after you paired it.</Inset>
-              <Inset>It stays in this browser and is never sent to the server.</Inset>
-            </div>
-          </Panel>
+    <CenteredPage>
+      {error ? (
+        <div className="w-full max-w-sm">
+          <ErrorNotice message={error} />
         </div>
-        <Panel className="scene-panel">
-          <DitherCanvas scene="doorway" seed={machineId} className="scene scene-fill" />
-        </Panel>
-      </div>
-    </main>
+      ) : null}
+      {!data && !error ? <Loading label="Loading" /> : null}
+      {data && !machine ? (
+        <CenteredCard title="That machine isn't in your account">
+          <Link href="/" className={buttonVariants()}>
+            Go to your machines
+          </Link>
+        </CenteredCard>
+      ) : null}
+      {machine ? <RecoveryForm machine={machine} userId={userId} /> : null}
+    </CenteredPage>
   );
 }

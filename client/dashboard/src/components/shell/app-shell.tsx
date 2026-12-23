@@ -1,71 +1,35 @@
-import { Button, Dialog } from "@dididesk/ui";
-import { Menu, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Link } from "../link.tsx";
+import { Header, type HeaderProps } from "./header.tsx";
 import { QuickSwitcher } from "./quick-switcher.tsx";
-import { Brand, type ShellProps, Sidebar } from "./sidebar.tsx";
 
-type AppShellProps = Omit<ShellProps, "onSearch"> & { children: ReactNode };
+type AppShellProps = Omit<HeaderProps, "onSearch"> & { children: ReactNode };
 
-type Overlay = "none" | "menu" | "switcher";
-
-export function AppShell({ children, ...shell }: AppShellProps) {
-  const [overlay, setOverlay] = useState<Overlay>("none");
-  const [shownAt, setShownAt] = useState(shell.pathname);
-  const close = () => setOverlay("none");
-  const search = () => setOverlay("switcher");
-
-  if (shownAt !== shell.pathname) {
-    setShownAt(shell.pathname);
-    close();
-  }
+export function AppShell({ children, ...header }: AppShellProps) {
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
-      setOverlay((current) => (current === "switcher" ? "none" : "switcher"));
+      setSearching((open) => !open);
     };
     window.addEventListener("keydown", listen);
     return () => window.removeEventListener("keydown", listen);
   }, []);
 
   return (
-    <div className="shell">
-      <a href="#content" className="skip-link">
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-lg bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+      >
         Skip to content
       </a>
-      <aside className="shell-side">
-        <Sidebar {...shell} onSearch={search} />
-      </aside>
-      <header className="shell-bar">
-        <Link href="/" className="brand-link">
-          <Brand name={shell.name} />
-        </Link>
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<Search size={18} aria-hidden="true" />}
-          onClick={search}
-        >
-          Jump to
-        </Button>
-        <Button
-          variant="ghost"
-          iconOnly
-          icon={<Menu size={18} aria-hidden="true" />}
-          onClick={() => setOverlay("menu")}
-        >
-          Open menu
-        </Button>
-      </header>
-      <div id="content" className="shell-content" tabIndex={-1}>
+      <Header {...header} onSearch={() => setSearching(true)} />
+      <div id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {children}
       </div>
-      <Dialog open={overlay === "menu"} onClose={close} title="Menu">
-        <Sidebar {...shell} onSearch={search} />
-      </Dialog>
-      <QuickSwitcher open={overlay === "switcher"} onClose={close} />
+      <QuickSwitcher open={searching} onOpenChange={setSearching} />
     </div>
   );
 }

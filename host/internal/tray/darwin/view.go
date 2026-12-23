@@ -99,6 +99,8 @@ func systemAccess() access {
 	}
 }
 
+func bundleIdentifier() string { return takeString(C.trayBundleIdentifier()) }
+
 func requestScreenRecording() { C.trayRequestScreenRecording() }
 
 func requestAccessibility() { C.trayRequestAccessibility() }

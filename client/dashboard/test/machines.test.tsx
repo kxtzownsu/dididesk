@@ -10,6 +10,7 @@ import { DidideskError } from "@dididesk/client";
 import { json, serve } from "./support/fake-server.ts";
 import {
   button,
+  choose,
   cleanup,
   click,
   field,
@@ -78,8 +79,8 @@ describe("machine list", () => {
     machinesServer([]);
     await renderMachines();
     await see("No machines yet");
-    expect(text()).toContain("Install Dididesk on the Mac");
-    expect(text()).toContain("https://desk.example.com");
+    expect(text()).toContain("Install Dididesk on your Mac");
+    expect(field("Server address").value).toBe("https://desk.example.com");
   });
 
   test("offers to connect only to machines that are online", async () => {
@@ -87,7 +88,7 @@ describe("machine list", () => {
     await renderMachines();
     await see("Attic box");
     expect(find("a", "Connect to Studio Mac").getAttribute("href")).toBe(`/connect/${studio.id}`);
-    expect(text()).toContain("Offline, last seen 3 days ago");
+    expect(text()).toContain("Last seen 3 days ago");
     expect(button("Connect").disabled).toBe(true);
   });
 
@@ -97,16 +98,18 @@ describe("machine list", () => {
     await see("Studio Mac");
     expect(text().split("Studio Mac")).toHaveLength(2);
     expect(text()).not.toContain(HOST_KEY);
-    await click(button("Details"));
-    await see(HOST_KEY);
-    expect(text()).toContain(studio.id);
+    await choose("More for Studio Mac", "Details");
+    await see("Host key");
+    expect(field("Host key").value).toBe(HOST_KEY);
+    expect(field("Machine ID").value).toBe(studio.id);
   });
 
   test("offers to disconnect people only from a machine that is online", async () => {
     machinesServer([attic]);
     await renderMachines();
     await see("Attic box");
-    expect(find("button", "More for Attic box")).toBeDefined();
+    await click(button("More for Attic box"));
+    await see("Details");
     expect(text()).not.toContain("Disconnect everyone");
   });
 
@@ -114,30 +117,30 @@ describe("machine list", () => {
     pinned.delete(studio.id);
     machinesServer([studio]);
     await renderMachines();
-    await see("Authorize browser");
+    await see("Authorize");
   });
 
   test("does not trust a host key that differs from the pinned one", async () => {
     machinesServer([{ ...studio, hostKey: "X".repeat(42) + "A" }]);
     await renderMachines();
-    await see("Authorize browser");
+    await see("Authorize");
   });
 
   test("asks for authorization after this browser was removed from the account", async () => {
     machinesServer([studio], () => json([]));
     await renderMachines();
-    await see("Authorize browser");
+    await see("Authorize");
   });
 
   test("renames a machine", async () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
-    await click(button("Rename"));
+    await choose("More for Studio Mac", "Rename");
     const input = document.querySelector<HTMLInputElement>('input[name="name"]');
     if (!input) throw new Error("no rename field");
     await type(input, "  Edit suite ");
-    await click(button("Save name"));
+    await click(button("Save"));
     await until(() => calls.some((call) => call.method === "PATCH"), "the rename request");
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ name: "Edit suite" });
   });
@@ -146,14 +149,10 @@ describe("machine list", () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
-    await click(button("Disconnect everyone"));
+    await choose("More for Studio Mac", "Disconnect everyone");
     await see("Disconnect everyone from Studio Mac?");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
-    const confirm = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(
-      (entry) => entry.textContent === "Disconnect everyone",
-    );
-    if (!confirm) throw new Error("no confirm button");
-    await click(confirm);
+    await click(button("Disconnect"));
     await until(() => calls.some((call) => call.method === "DELETE"), "the request");
     expect(calls.find((call) => call.method === "DELETE")?.path).toBe(
       `/api/machines/${studio.id}/sessions`,
@@ -165,10 +164,10 @@ describe("machine list", () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
-    await click(button("Remove"));
+    await choose("More for Studio Mac", "Remove");
     await see("Remove Studio Mac?");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
-    await click(button("Remove machine"));
+    await click(button("Remove"));
     await until(() => !pinned.has(studio.id), "the key to be forgotten");
     expect(calls.some((call) => call.method === "DELETE")).toBe(true);
   });
@@ -177,7 +176,7 @@ describe("machine list", () => {
 async function submitRecoveryCode(code: string): Promise<void> {
   await see("Recovery code");
   await type(field("Recovery code"), code);
-  await click(button("Authorize this browser"));
+  await click(button("Authorize"));
 }
 
 describe("authorizing a browser", () => {

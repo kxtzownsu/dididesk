@@ -1,9 +1,12 @@
-import { Button, DitherCanvas, Field, Input, Panel } from "@dididesk/ui";
+import { Logo } from "@dididesk/ui";
 import { type SyntheticEvent, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { auth, expectAuth } from "../api/auth.ts";
 import { getServerConfig } from "../api/config.ts";
 import { ErrorNotice } from "../components/notice.tsx";
-import { Brand } from "../components/shell/sidebar.tsx";
+import { CenteredCard } from "../components/page.tsx";
+import { PendingButton } from "../components/pending-button.tsx";
+import { TextField } from "../components/text-field.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
 import { useTask } from "../lib/use-task.ts";
@@ -48,63 +51,40 @@ export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
   }
 
   return (
-    <main className="signin">
-      <Panel className="signin-scene">
-        <DitherCanvas scene="desk" className="scene scene-fill" />
-        <div className="signin-caption">
-          <p className="display">Your computers, from any browser</p>
-        </div>
-      </Panel>
-      <div className="signin-side">
-        <Brand name={name} />
-        <Panel>
-          <div className="panel-body">
-            <h1>{creating ? "Create an account" : "Sign in"}</h1>
-            <form className="form" onSubmit={submit}>
-              {creating ? (
-                <Field label="Name">
-                  <Input name="name" autoComplete="name" required />
-                </Field>
-              ) : null}
-              <Field label="Email">
-                <Input name="email" type="email" autoComplete="username" required />
-              </Field>
-              <Field
-                key={mode}
-                label="Password"
-                hint={creating ? "At least 8 characters." : undefined}
-              >
-                <Input
-                  name="password"
-                  type="password"
-                  autoComplete={creating ? "new-password" : "current-password"}
-                  minLength={creating ? 8 : 1}
-                  required
-                />
-              </Field>
-              {task.error ? <ErrorNotice message={task.error} /> : null}
-              <Button type="submit" variant="primary" size="lg" loading={task.pending}>
-                {creating ? "Create account" : "Sign in"}
-              </Button>
-            </form>
-          </div>
-        </Panel>
-        {signupAllowed ? (
-          <p className="signin-switch">
-            {creating ? "Already have an account?" : "New here?"}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                task.fail(null);
-                setMode(creating ? "sign-in" : "sign-up");
-              }}
-            >
-              {creating ? "Sign in instead" : "Create an account"}
-            </Button>
-          </p>
-        ) : null}
-      </div>
-    </main>
+    <>
+      <Logo size={32} />
+      <CenteredCard title={creating ? "Create an account" : `Sign in to ${name}`}>
+        <form className="grid gap-4" onSubmit={submit}>
+          {creating ? <TextField label="Name" name="name" autoComplete="name" required /> : null}
+          <TextField label="Email" name="email" type="email" autoComplete="username" required />
+          <TextField
+            key={mode}
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete={creating ? "new-password" : "current-password"}
+            placeholder={creating ? "At least 8 characters" : undefined}
+            minLength={creating ? 8 : 1}
+            required
+          />
+          {task.error ? <ErrorNotice message={task.error} /> : null}
+          <PendingButton type="submit" pending={task.pending}>
+            {creating ? "Create account" : "Sign in"}
+          </PendingButton>
+        </form>
+      </CenteredCard>
+      {signupAllowed ? (
+        <Button
+          variant="link"
+          className="text-muted-foreground"
+          onClick={() => {
+            task.fail(null);
+            setMode(creating ? "sign-in" : "sign-up");
+          }}
+        >
+          {creating ? "Sign in instead" : "Create an account"}
+        </Button>
+      ) : null}
+    </>
   );
 }

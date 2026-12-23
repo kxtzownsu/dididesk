@@ -4,8 +4,8 @@ import { Buttons } from "./sections/buttons";
 import { Charts } from "./sections/charts";
 import { Dithers } from "./sections/dithers";
 import { Forms } from "./sections/forms";
-import { Overlays } from "./sections/overlays";
 import { Panels } from "./sections/panels";
+import { Statuses } from "./sections/status";
 import { Tokens } from "./sections/tokens";
 
 export function Gallery() {
@@ -19,7 +19,7 @@ export function Gallery() {
       <Dithers />
       <Buttons />
       <Forms />
-      <Overlays />
+      <Statuses />
       <Charts />
       <Tokens />
       <Brand />

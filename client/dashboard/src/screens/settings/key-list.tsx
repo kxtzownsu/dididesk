@@ -1,8 +1,9 @@
-import { Button, Dialog } from "@dididesk/ui";
+import { type LucideIcon, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ErrorNotice } from "../../components/notice.tsx";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { useTask } from "../../lib/use-task.ts";
 
 export type KeyEntry = {
   key: string;
@@ -14,81 +15,50 @@ export type KeyEntry = {
 
 type KeyListProps = {
   entries: KeyEntry[];
+  icon: LucideIcon;
   removeWarning: (entry: KeyEntry) => string;
   onRemove: (entry: KeyEntry) => Promise<void>;
 };
 
-type RemovalProps = Pick<KeyListProps, "removeWarning" | "onRemove"> & {
-  entry: KeyEntry;
-  onClose: () => void;
-};
-
-function Removal({ entry, removeWarning, onRemove, onClose }: RemovalProps) {
-  const task = useTask();
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      role="alertdialog"
-      title={`Remove ${entry.name}?`}
-      description={removeWarning(entry)}
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            loading={task.pending}
-            onClick={() =>
-              void task.run(async () => {
-                await onRemove(entry);
-                onClose();
-              })
-            }
-          >
-            Remove
-          </Button>
-        </>
-      }
-    >
-      {task.error ? <ErrorNotice message={task.error} /> : null}
-    </Dialog>
-  );
-}
-
-export function KeyList({ entries, removeWarning, onRemove }: KeyListProps) {
+export function KeyList({ entries, icon: Icon, removeWarning, onRemove }: KeyListProps) {
   const [removing, setRemoving] = useState<KeyEntry | null>(null);
 
   return (
     <>
-      <ul className="rows">
+      <ul className="divide-y">
         {entries.map((entry) => (
-          <li key={entry.key}>
-            <div className="row-main">
-              <p className="row-title">{entry.name}</p>
-              <div className="row-facts">
-                {entry.current ? <span className="current">This browser</span> : null}
-                <span>Added {formatDate(entry.createdAt)}</span>
-                <span>
-                  Fingerprint <code>{entry.fingerprint}</code>
-                </span>
-              </div>
+          <li key={entry.key} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 font-medium">
+                <span className="truncate">{entry.name}</span>
+                {entry.current ? <Badge variant="secondary">This browser</Badge> : null}
+              </p>
+              <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                <code className="font-mono text-xs leading-5" title="Fingerprint">
+                  {entry.fingerprint}
+                </code>
+                <span className="text-xs leading-5">Added {formatDate(entry.createdAt)}</span>
+              </p>
             </div>
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
+              className="text-muted-foreground"
               aria-label={`Remove ${entry.name}`}
               onClick={() => setRemoving(entry)}
             >
-              Remove
+              <Trash2 aria-hidden="true" />
             </Button>
           </li>
         ))}
       </ul>
       {removing ? (
-        <Removal
-          entry={removing}
-          removeWarning={removeWarning}
-          onRemove={onRemove}
+        <ConfirmDialog
+          title={`Remove ${removing.name}?`}
+          description={removeWarning(removing)}
+          action="Remove"
+          onConfirm={() => onRemove(removing)}
           onClose={() => setRemoving(null)}
         />
       ) : null}

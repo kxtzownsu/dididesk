@@ -1,20 +1,18 @@
-import { Button, Field, Input, Panel, PanelHeader, Status } from "@dididesk/ui";
-import { User } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { auth, expectAuth } from "../../api/auth.ts";
+import { FormDialog } from "../../components/form-dialog.tsx";
 import { ErrorNotice } from "../../components/notice.tsx";
+import { PendingButton } from "../../components/pending-button.tsx";
+import { TextField } from "../../components/text-field.tsx";
 import { formText } from "../../lib/form-text.ts";
 import { useTask } from "../../lib/use-task.ts";
+import { Section } from "./section.tsx";
 
-export function Account({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const task = useTask();
-  const [changed, setChanged] = useState(false);
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    setChanged(false);
+  function submit(form: FormData) {
     void task.run(async () => {
       await expectAuth(
         auth.changePassword({
@@ -23,50 +21,61 @@ export function Account({ email, onSignOut }: { email: string; onSignOut: () => 
           revokeOtherSessions: true,
         }),
       );
-      element.reset();
-      setChanged(true);
+      onChanged();
+      onClose();
     });
   }
 
   return (
-    <Panel aria-label="Account">
-      <PanelHeader
-        title="Account"
-        icon={<User size={16} />}
-        actions={
-          <Button size="sm" onClick={onSignOut}>
-            Sign out
-          </Button>
-        }
+    <FormDialog
+      title="Change password"
+      description="This signs you out everywhere else."
+      onSubmit={submit}
+      onClose={onClose}
+      action={
+        <PendingButton type="submit" pending={task.pending}>
+          Save
+        </PendingButton>
+      }
+    >
+      <TextField
+        label="Current password"
+        name="current"
+        type="password"
+        autoComplete="current-password"
+        required
       />
-      <div className="panel-body">
-        <p className="wrap">
-          Signed in as <strong>{email}</strong>
-        </p>
-        <form className="form" onSubmit={submit}>
-          <h3>Change password</h3>
-          <Field label="Current password">
-            <Input name="current" type="password" autoComplete="current-password" required />
-          </Field>
-          <Field
-            label="New password"
-            hint="At least 8 characters. Changing it signs you out everywhere else."
-          >
-            <Input name="next" type="password" autoComplete="new-password" minLength={8} required />
-          </Field>
-          {task.error ? <ErrorNotice message={task.error} /> : null}
-          {changed ? (
-            <p role="status">
-              <Status tone="ok">Password changed</Status>
-            </p>
-          ) : null}
-          <div className="actions">
-            <Button type="submit" loading={task.pending}>
-              Change password
-            </Button>
-          </div>
-        </form>
-      </div>
-    </Panel>
+      <TextField
+        label="New password"
+        name="next"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        required
+      />
+      {task.error ? <ErrorNotice message={task.error} /> : null}
+    </FormDialog>
+  );
+}
+
+export function Account({ email }: { email: string }) {
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
+
+  return (
+    <Section
+      title="Account"
+      action={
+        <Button size="sm" variant="outline" onClick={() => setChanging(true)}>
+          Change password
+        </Button>
+      }
+    >
+      <p className="wrap-anywhere text-muted-foreground">{email}</p>
+      {changed ? <p role="status">Password changed</p> : null}
+      {changing ? (
+        <PasswordDialog onClose={() => setChanging(false)} onChanged={() => setChanged(true)} />
+      ) : null}
+    </Section>
   );
 }

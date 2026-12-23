@@ -18,8 +18,8 @@ test("a new user signs up, pairs a machine and controls it from the dashboard", 
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("main").getByRole("link", { name: "Pair a machine" }).click();
   await page.getByLabel("Pairing code").fill(host.pairingCode);
-  await page.getByRole("button", { name: "Find machine" }).click();
-  await page.getByRole("button", { name: "Pair this machine" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Pair", exact: true }).click();
   await host.ready();
   await page.getByRole("link", { name: "Connect" }).click();
   await expectMovingPicture(page);

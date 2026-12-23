@@ -1,8 +1,19 @@
 import { RELEASE_KEYBOARD_SHORTCUT } from "@dididesk/react";
-import { Button, buttonClass, Select, Status, type StatusTone, Tooltip } from "@dididesk/ui";
-import { ChartColumn, Eye, Maximize, Minimize, MousePointer2, Power } from "lucide-react";
-import type { MouseEvent, Ref } from "react";
+import { cn } from "cn";
+import {
+  ChartColumn,
+  Eye,
+  type LucideIcon,
+  Maximize,
+  Minimize,
+  MousePointer2,
+  Power,
+} from "lucide-react";
+import type { ComponentProps, MouseEvent, Ref } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Link } from "../../components/link.tsx";
+import { Status, type StatusTone } from "../../components/status.tsx";
 import { isQuality, QUALITIES, type Quality } from "./quality.ts";
 
 export type ToolbarProps = {
@@ -23,6 +34,17 @@ export type ToolbarProps = {
   onDone: () => void;
 };
 
+type ToolProps = ComponentProps<typeof Button> & { icon: LucideIcon; children: string };
+
+function Tool({ icon: Icon, children, ...rest }: ToolProps) {
+  return (
+    <Button variant="ghost" size="sm" className="aria-pressed:bg-muted" title={children} {...rest}>
+      <Icon aria-hidden="true" />
+      <span className="max-md:sr-only">{children}</span>
+    </Button>
+  );
+}
+
 export function Toolbar(props: ToolbarProps) {
   const { viewOnly, canControl, statsOpen, fullscreen, onDone } = props;
   const watching = viewOnly || !canControl;
@@ -36,67 +58,52 @@ export function Toolbar(props: ToolbarProps) {
 
   return (
     <div
-      className="toolbar"
       role="group"
       aria-label="Session controls"
       data-visible={props.visible}
+      className={cn(
+        "group absolute top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border bg-popover p-1.5 transition-[opacity,translate] duration-150",
+        "data-[visible=false]:not-focus-within:pointer-events-none data-[visible=false]:not-focus-within:-translate-y-3 data-[visible=false]:not-focus-within:opacity-0",
+      )}
     >
-      <div className="toolbar-title">
-        <strong>{props.machineName}</strong>
+      <div className="flex items-center gap-3 px-2 max-md:basis-full max-md:justify-center">
+        <strong className="max-w-48 truncate font-medium">{props.machineName}</strong>
         <Status tone={props.tone}>{props.connection}</Status>
       </div>
-      <div className="toolbar-controls">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Eye size={15} aria-hidden="true" />}
+      <div className="flex flex-wrap items-center justify-center gap-1">
+        <Tool
+          icon={Eye}
           aria-pressed={watching}
           disabled={!canControl}
           onClick={thenReturnToScreen(() => props.onViewOnly(!viewOnly))}
         >
           View only
-        </Button>
-        <Tooltip
-          side="bottom"
-          label="Send mouse movement instead of position. Press Esc to release."
+        </Tool>
+        <Tool
+          icon={MousePointer2}
+          disabled={watching}
+          title="Send mouse movement instead of position. Press Esc to release."
+          onClick={props.onPointerLock}
         >
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<MousePointer2 size={15} aria-hidden="true" />}
-            disabled={watching}
-            onClick={props.onPointerLock}
-          >
-            Lock pointer
-          </Button>
-        </Tooltip>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<ChartColumn size={15} aria-hidden="true" />}
+          Lock pointer
+        </Tool>
+        <Tool
+          icon={ChartColumn}
           aria-pressed={statsOpen}
           onClick={thenReturnToScreen(() => props.onStats(!statsOpen))}
         >
           Stats
-        </Button>
+        </Tool>
         {fullscreen.supported ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={
-              fullscreen.active ? (
-                <Minimize size={15} aria-hidden="true" />
-              ) : (
-                <Maximize size={15} aria-hidden="true" />
-              )
-            }
+          <Tool
+            icon={fullscreen.active ? Minimize : Maximize}
             onClick={thenReturnToScreen(fullscreen.toggle)}
           >
             {fullscreen.active ? "Exit full screen" : "Full screen"}
-          </Button>
+          </Tool>
         ) : null}
-        <Select
-          className="toolbar-quality"
+        <NativeSelect
+          size="sm"
           aria-label="Quality limit"
           value={props.quality}
           onChange={(event) => {
@@ -104,19 +111,23 @@ export function Toolbar(props: ToolbarProps) {
           }}
         >
           {Object.entries(QUALITIES).map(([value, { label }]) => (
-            <option key={value} value={value}>
+            <NativeSelectOption key={value} value={value}>
               {label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
+        </NativeSelect>
         <span ref={props.exitRef}>
-          <Link href="/" className={buttonClass({ variant: "danger", size: "sm" })}>
-            <Power size={15} aria-hidden="true" />
-            <span className="ui-button-label">Disconnect</span>
+          <Link
+            href="/"
+            title="Disconnect"
+            className={buttonVariants({ variant: "destructive", size: "sm" })}
+          >
+            <Power aria-hidden="true" />
+            <span className="max-md:sr-only">Disconnect</span>
           </Link>
         </span>
       </div>
-      <p className="toolbar-hint">
+      <p className="hidden w-0 basis-full text-center text-xs text-muted-foreground md:group-focus-within:block">
         {RELEASE_KEYBOARD_SHORTCUT} moves the keyboard from the remote screen to these controls.
       </p>
     </div>

@@ -1,10 +1,10 @@
 import type { Route } from "@dididesk/react";
-import { Button, buttonClass } from "@dididesk/ui";
 import { useCallback } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { listMachines } from "../../api/machines.ts";
-import { DeadEnd } from "../../components/dead-end.tsx";
 import { Link } from "../../components/link.tsx";
-import { ErrorNotice, Loading } from "../../components/notice.tsx";
+import { Loading } from "../../components/notice.tsx";
+import { CenteredCard, Standalone } from "../../components/page.tsx";
 import { useResource } from "../../lib/use-resource.ts";
 import { viewerCredentials } from "../../sdk.ts";
 import { RemoteSession } from "./remote-session.tsx";
@@ -26,34 +26,33 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
   }
 
   return (
-    <main className="boot">
+    <Standalone>
       {error ? (
-        <>
-          <ErrorNotice message={error} />
+        <CenteredCard title="Can't open this machine" description={error}>
           <Button onClick={() => void reload()}>Try again</Button>
-        </>
+        </CenteredCard>
       ) : null}
       {!data && !error ? <Loading label="Loading" /> : null}
       {data && !data.machine ? (
-        <DeadEnd title="That machine isn't in your account">
-          <Link href="/" className={buttonClass({ variant: "primary" })}>
+        <CenteredCard title="That machine isn't in your account">
+          <Link href="/" className={buttonVariants()}>
             Back to machines
           </Link>
-        </DeadEnd>
+        </CenteredCard>
       ) : null}
       {data?.machine && !data.credentials ? (
-        <DeadEnd title="Authorize this browser first" scene="doorway">
-          <p>It hasn't been trusted by {data.machine.name} yet.</p>
-          <div className="actions">
-            <Link href={`/authorize/${machineId}`} className={buttonClass({ variant: "primary" })}>
-              Authorize this browser
-            </Link>
-            <Link href="/" className={buttonClass()}>
-              Back to machines
-            </Link>
-          </div>
-        </DeadEnd>
+        <CenteredCard
+          title="Authorize this browser first"
+          description={`${data.machine.name} doesn't trust it yet.`}
+        >
+          <Link href={`/authorize/${machineId}`} className={buttonVariants()}>
+            Authorize this browser
+          </Link>
+          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+            Back to machines
+          </Link>
+        </CenteredCard>
       ) : null}
-    </main>
+    </Standalone>
   );
 }
