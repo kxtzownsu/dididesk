@@ -1,54 +1,38 @@
-import { Inset, Panel, PanelHeader } from "@dididesk/ui";
-import { Server } from "lucide-react";
+import { Cloud, Server } from "lucide-react";
 import type { SiteConfig } from "../../site.config.ts";
-import { Island } from "../components/island.tsx";
-import { Section } from "../components/section.tsx";
+import { Card } from "../components/card.tsx";
+import { CommandBlock } from "../components/command-block.tsx";
+import { GuideLinks } from "../components/guide-links.tsx";
 
 export function SelfHost({ site }: { site: SiteConfig }) {
-  const steps = [
+  const guides = [
     {
-      text: "Get the source and create your settings file. The secrets are generated for you.",
-      command: `git clone ${site.githubUrl}\ncd dididesk/deploy\nsh setup.sh`,
+      href: `${site.githubUrl}/blob/main/docs/self-hosting.md`,
+      label: "Docker guide",
+      icon: Server,
     },
-    {
-      text: "Put your domain and routes in the .env file.",
-      command: null,
-    },
-    {
-      text: "Start it. HTTPS certificates are set up on the first run.",
-      command: "docker compose up -d --build",
-    },
+    { href: `${site.githubUrl}#hosted-on-cloudflare`, label: "Cloudflare guide", icon: Cloud },
   ];
   return (
-    <Section
+    <Card
       id="self-host"
-      title="Run the whole thing yourself"
-      lead="One small server with a domain is enough. It holds the accounts and introduces the two ends. Video and input never pass through it, only through a relay if you use one."
+      title="Host it yourself"
+      line="On your own server or your own Cloudflare account"
     >
-      <div className="self-host-grid">
-        <Panel as="div" className="steps">
-          <PanelHeader icon={<Server />} title="Docker Compose" headingLevel={3} />
-          <ol>
-            {steps.map(({ text, command }) => (
-              <li key={text}>
-                <p>{text}</p>
-                {command ? (
-                  <Inset className="code">
-                    <pre>
-                      <code>{command}</code>
-                    </pre>
-                  </Inset>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-          <p className="steps-note">
-            The same server also runs on Cloudflare Workers, if you&apos;d rather not keep a machine
-            running.
-          </p>
-        </Panel>
-        <Island name="settings" id="route-settings" />
+      <div className="card-code">
+        <CommandBlock
+          id="setup"
+          commands={`git clone ${site.githubUrl}\ncd dididesk/deploy\nsh setup.sh`}
+          copyLabel="Copy the setup commands"
+        />
+        <p>Set your domain in .env, then start it</p>
+        <CommandBlock
+          id="start"
+          commands="docker compose up -d --build"
+          copyLabel="Copy the start command"
+        />
       </div>
-    </Section>
+      <GuideLinks guides={guides} />
+    </Card>
   );
 }

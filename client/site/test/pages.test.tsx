@@ -44,10 +44,10 @@ describe.each(["home", "not-found"] as const)("%s page", (page) => {
 describe("home page", () => {
   test("every link inside the page has a target", () => {
     const document = open("home");
-    const targets = [...document.querySelectorAll("a[href*='#']")].map(
+    const targets = [...document.querySelectorAll("a[href^='#'], a[href^='/#']")].map(
       (link) => link.getAttribute("href")?.split("#")[1] ?? "",
     );
-    expect(targets.length).toBeGreaterThan(4);
+    expect(targets.length).toBeGreaterThan(2);
     for (const target of targets) expect(document.getElementById(target)).not.toBeNull();
   });
 

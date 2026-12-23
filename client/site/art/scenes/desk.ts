@@ -1,5 +1,6 @@
 import type { Scene } from "../dither.ts";
 import { boxDistance, clamp, segmentDistance, smoothstep } from "../shapes.ts";
+import { glow } from "./glow.ts";
 
 export type DeskLayout = {
   width: number;
@@ -23,22 +24,13 @@ export function desk({ width, height, screen }: DeskLayout): Scene {
   const left = middle - halfScreen;
   const right = middle + halfScreen;
 
-  function wall(x: number, y: number): number {
-    const distance = Math.max(
-      0,
-      boxDistance(x, y, middle, screen.top + screen.height / 2, halfScreen, screen.height / 2, 6),
-    );
-    const falloff = 0.42 * Math.exp(-distance / 16) + 0.36 * Math.exp(-distance / 70);
-    return falloff * smoothstep(0, screen.top, y);
-  }
-
-  function surface(x: number, y: number): number {
-    const depth = (y - deskTop) / (height - deskTop);
-    const reach = Math.max(0, Math.abs(x - middle) - halfScreen * (0.82 + depth * 0.3));
-    const sheen = Math.exp(-reach / 46) * (0.78 * Math.exp(-depth * 2.1));
-    const edge = depth < 0.03 ? 0.12 : 0;
-    return (sheen + edge) * (1 - smoothstep(0.72, 1, depth));
-  }
+  const lightAt = glow({
+    screen: { ...screen, middle, corner: 6 },
+    deskTop,
+    bottom: height,
+    reach: 1,
+    strength: 1,
+  });
 
   function plant(x: number, y: number): number {
     const potX = left - 26;
@@ -109,7 +101,7 @@ export function desk({ width, height, screen }: DeskLayout): Scene {
     light(x, y) {
       const solid = solids(x, y);
       if (solid && y < deskTop + 3) return rim(solid.distance, solid.lit);
-      return y < deskTop ? wall(x, y) : surface(x, y);
+      return lightAt(x, y);
     },
   };
 }

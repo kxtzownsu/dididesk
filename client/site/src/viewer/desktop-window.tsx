@@ -1,6 +1,5 @@
 import type { PointerEvent, ReactNode } from "react";
-import type { App } from "./desktop-state.ts";
-import type { Point } from "./delay-line.ts";
+import type { App, Point } from "./desktop-state.ts";
 
 type Props = {
   app: App;

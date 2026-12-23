@@ -1,15 +1,13 @@
 import type { ComponentProps, ComponentType } from "react";
 import { CopyButton } from "@dididesk/ui";
-import { PassCheck } from "./access/pass-check.tsx";
-import { RouteBoard } from "./routes/route-board.tsx";
-import { RouteSettings } from "./selfhost/route-settings.tsx";
+import { PhoneDemo } from "./phone/phone-demo.tsx";
+import { RouteDemo } from "./routes/route-demo.tsx";
 import { ViewerDemo } from "./viewer/viewer-demo.tsx";
 
 const ISLANDS = {
   copy: CopyButton,
-  pass: PassCheck,
-  routes: RouteBoard,
-  settings: RouteSettings,
+  phone: PhoneDemo,
+  routes: RouteDemo,
   viewer: ViewerDemo,
 };
 

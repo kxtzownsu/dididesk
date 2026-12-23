@@ -65,6 +65,8 @@ func (f *fakeInjector) Button(button input.Button, down bool) error {
 
 func (f *fakeInjector) Key(code string, down bool) error { return f.record("key %s %v", code, down) }
 
+func (f *fakeInjector) Text(text string) error { return f.record("text %s", text) }
+
 func (f *fakeInjector) Close() error {
 	f.lock.Lock()
 	defer f.lock.Unlock()

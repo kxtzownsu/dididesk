@@ -1,8 +1,8 @@
 .hero {
   --window-width: min(100vw - 32px, 460px);
-  --window-height: 600px;
+  --window-height: 432px;
   --desk-above: 120px;
-  --desk-below: 210px;
+  --desk-below: 147px;
 }
 
 .hero-words {
@@ -10,16 +10,16 @@
   z-index: 1;
   display: grid;
   justify-items: center;
-  padding-top: clamp(40px, 7vh, 76px);
+  padding-top: 32px;
   text-align: center;
 }
 
 .hero h1 {
   font-family: var(--font-pixel);
-  font-size: min(10.9vw, 88px);
+  font-size: min(10.9vw, 72px);
   font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 0.98;
+  line-height: 1;
 }
 
 .hero h1 span {
@@ -27,10 +27,9 @@
 }
 
 .hero-words p {
-  max-width: 58ch;
-  margin-top: 22px;
+  margin-top: 16px;
   color: var(--ink-2);
-  font-size: clamp(16px, 1.3vw, 18px);
+  font-size: 17px;
   text-wrap: balance;
 }
 
@@ -39,13 +38,13 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .hero-stage {
   position: relative;
   height: calc(var(--window-height) + var(--desk-below));
-  margin-top: 76px;
+  margin-top: 48px;
 }
 
 .hero-desk {
@@ -69,27 +68,27 @@
   margin-inline: auto;
 }
 
-@media (min-width: 730px) {
+@media (max-width: 480px) {
+  .hero-actions {
+    gap: 8px;
+  }
+
+  .hero-actions .ui-button {
+    padding-inline: 14px;
+  }
+}
+
+@media (min-width: 768px) {
   .hero {
-    --window-width: 690px;
-    --window-height: 621px;
+    --window-width: 720px;
+    --window-height: 504px;
     --desk-above: 132px;
-    --desk-below: 237px;
+    --desk-below: 159px;
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1008px) {
   .hero {
-    --window-width: 840px;
-  }
-}
-
-@media (min-width: 1200px) {
-  .hero {
-    --window-width: 1119px;
-  }
-
-  .hero h1 {
-    font-size: min(5.6vw, 84px);
+    --window-width: 960px;
   }
 }

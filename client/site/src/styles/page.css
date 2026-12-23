@@ -1,11 +1,10 @@
 html {
-  scroll-padding-top: 32px;
+  scroll-padding-top: 24px;
 }
 
 body {
   overflow-x: clip;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 15px;
 }
 
 img {
@@ -14,20 +13,10 @@ img {
   image-rendering: pixelated;
 }
 
-ul,
-ol {
+ul {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-p a {
-  color: var(--accent-200);
-  text-underline-offset: 3px;
-}
-
-p a:hover {
-  color: var(--accent-100);
 }
 
 p {
@@ -40,40 +29,15 @@ pre {
 
 .shell {
   width: 100%;
-  max-width: 1288px;
+  max-width: 1008px;
   margin-inline: auto;
   padding-inline: 24px;
 }
 
-.section {
-  padding-top: clamp(96px, 12vw, 168px);
-}
-
-.section-heading {
+.cards {
+  position: relative;
   display: grid;
-  gap: 14px;
-  margin-bottom: clamp(28px, 4vw, 48px);
-}
-
-.section-heading h2 {
-  max-width: 22ch;
-  font-size: clamp(32px, 4.4vw, 56px);
-  letter-spacing: -0.035em;
-  line-height: 1.04;
-}
-
-.section-heading p {
-  max-width: 60ch;
-  color: var(--ink-2);
-  font-size: 17px;
-  text-wrap: balance;
-}
-
-.section-note {
-  max-width: 72ch;
-  margin-top: 20px;
-  color: var(--ink-2);
-  font-size: 15px;
+  gap: 16px;
 }
 
 @media (max-width: 480px) {
@@ -82,21 +46,26 @@ pre {
   }
 }
 
-.section-with-figure {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
-  margin-bottom: clamp(28px, 4vw, 48px);
+@media (min-width: 720px) {
+  .cards {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .cards > * {
+    grid-column: span 6;
+  }
+
+  .cards > #platforms {
+    grid-column: 1 / -1;
+  }
 }
 
-.section-with-figure .section-heading {
-  margin-bottom: 0;
-}
+@media (min-width: 1008px) {
+  .cards > #phone-demo {
+    grid-column: span 5;
+  }
 
-@media (max-width: 899px) {
-  .section-with-figure {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+  .cards > #route-demo {
+    grid-column: span 7;
   }
 }

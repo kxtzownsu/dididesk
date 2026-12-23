@@ -1,7 +1,7 @@
 import type { Rgb } from "./png.ts";
 
-const VIOLET_ON_BLACK = [
-  "#000000",
+const VIOLET_ON_NIGHT = [
+  "#08070c",
   "#0f0629",
   "#1c0b4c",
   "#321684",
@@ -18,4 +18,4 @@ function toRgb(hex: string): Rgb {
   return [value >> 16, (value >> 8) & 255, value & 255];
 }
 
-export const PALETTE: readonly Rgb[] = VIOLET_ON_BLACK.map(toRgb);
+export const PALETTE: readonly Rgb[] = VIOLET_ON_NIGHT.map(toRgb);

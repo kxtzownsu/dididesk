@@ -6,6 +6,10 @@
       "down": true
     },
     {
+      "type": "text",
+      "text": "Zoë 👋🏽"
+    },
+    {
       "type": "button",
       "button": 0,
       "down": true,
@@ -90,6 +94,18 @@
     {
       "type": "key",
       "code": "KeyA"
+    },
+    {
+      "type": "text",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "text": "one\ntwo"
+    },
+    {
+      "type": "text",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     {
       "type": "button",

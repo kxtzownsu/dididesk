@@ -57,6 +57,8 @@ func (r *remoteInput) handleControl(message protocol.Message) {
 		switch message := message.(type) {
 		case protocol.Key:
 			return r.key(injector, message)
+		case protocol.Text:
+			return injector.Text(message.Text)
 		case protocol.Button:
 			return r.button(injector, message)
 		case protocol.Wheel:

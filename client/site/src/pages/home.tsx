@@ -1,11 +1,10 @@
 import type { SiteConfig } from "../../site.config.ts";
+import { Island } from "../components/island.tsx";
 import { SiteFooter } from "../components/site-footer.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
-import { Access } from "../sections/access.tsx";
 import { Embed } from "../sections/embed.tsx";
 import { Hero } from "../sections/hero.tsx";
 import { Platforms } from "../sections/platforms.tsx";
-import { Routes } from "../sections/routes.tsx";
 import { SelfHost } from "../sections/self-host.tsx";
 
 export function Home({ site }: { site: SiteConfig }) {
@@ -17,11 +16,13 @@ export function Home({ site }: { site: SiteConfig }) {
       <SiteHeader site={site} />
       <main id="main">
         <Hero site={site} />
-        <Routes />
-        <Access />
-        <Embed site={site} />
-        <SelfHost site={site} />
-        <Platforms site={site} />
+        <div className="cards shell">
+          <Island name="phone" id="phone-demo" />
+          <Island name="routes" id="route-demo" />
+          <SelfHost site={site} />
+          <Embed site={site} />
+          <Platforms />
+        </div>
       </main>
       <SiteFooter site={site} />
     </>

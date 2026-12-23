@@ -1,6 +1,5 @@
 export const ROUTES = ["cloudflare", "coturn", "direct"] as const;
 export type Route = (typeof ROUTES)[number];
-export type RouteOrder = "relays-first" | "direct-first";
 
 export type Phase =
   | { kind: "trying"; route: Route; waiting: readonly Route[] }
@@ -8,25 +7,15 @@ export type Phase =
   | { kind: "failed" };
 
 export type Attempts = {
-  order: RouteOrder;
   working: Readonly<Record<Route, boolean>>;
   lastWorked: Route | null;
   unanswered: readonly Route[];
   phase: Phase;
 };
 
-export type Action =
-  | { type: "set-working"; route: Route; working: boolean }
-  | { type: "set-order"; order: RouteOrder }
-  | { type: "settle" };
-
-const ORDERS: Record<RouteOrder, readonly Route[]> = {
-  "relays-first": ["cloudflare", "coturn", "direct"],
-  "direct-first": ["direct", "cloudflare", "coturn"],
-};
+export type Action = { type: "set-working"; route: Route; working: boolean } | { type: "settle" };
 
 export const INITIAL: Attempts = {
-  order: "relays-first",
   working: { cloudflare: true, coturn: true, direct: true },
   lastWorked: "cloudflare",
   unanswered: [],
@@ -34,10 +23,8 @@ export const INITIAL: Attempts = {
 };
 
 function start(attempts: Attempts): Attempts {
-  const { lastWorked, order } = attempts;
-  const queue = ORDERS[order].toSorted(
-    (a, b) => Number(b === lastWorked) - Number(a === lastWorked),
-  );
+  const { lastWorked } = attempts;
+  const queue = ROUTES.toSorted((a, b) => Number(b === lastWorked) - Number(a === lastWorked));
   return next({ ...attempts, unanswered: [] }, queue);
 }
 
@@ -72,8 +59,6 @@ export function reduce(attempts: Attempts, action: Action): Attempts {
       return settle(attempts);
     case "set-working":
       return setWorking(attempts, action.route, action.working);
-    case "set-order":
-      return start({ ...attempts, order: action.order, lastWorked: null });
   }
 }
 

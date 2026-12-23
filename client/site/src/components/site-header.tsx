@@ -1,13 +1,5 @@
-import { buttonClass, Wordmark } from "@dididesk/ui";
+import { Wordmark } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
-
-const LINKS = [
-  { href: "/#routes", label: "Routes" },
-  { href: "/#access", label: "Access" },
-  { href: "/#embed", label: "Embed" },
-  { href: "/#self-host", label: "Self-host" },
-  { href: "/#status", label: "Status" },
-];
 
 export function SiteHeader({ site }: { site: SiteConfig }) {
   return (
@@ -15,18 +7,19 @@ export function SiteHeader({ site }: { site: SiteConfig }) {
       <a href="/" className="site-home" aria-label={`${site.name} home`}>
         <Wordmark size="md" />
       </a>
-      <nav aria-label="Sections">
+      <nav aria-label="Main">
         <ul>
-          {LINKS.map(({ href, label }) => (
-            <li key={href}>
-              <a href={href}>{label}</a>
-            </li>
-          ))}
+          <li>
+            <a href="/#self-host">Self-host</a>
+          </li>
+          <li>
+            <a href="/#embed">Embed</a>
+          </li>
+          <li>
+            <a href={site.githubUrl}>GitHub</a>
+          </li>
         </ul>
       </nav>
-      <a href={site.githubUrl} className={buttonClass({ variant: "secondary" })}>
-        GitHub
-      </a>
     </header>
   );
 }

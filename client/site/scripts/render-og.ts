@@ -28,13 +28,14 @@ const html = `<!doctype html>
   @font-face { font-family: Pixel; src: url("file://${FONTS}/geist-pixel.woff2"); }
   @font-face { font-family: Sans; src: url("file://${FONTS}/geist-sans.woff2"); font-weight: 100 900; }
   body { position: relative; width: 1200px; height: 630px; margin: 0; overflow: hidden; color: #f4f2fb;
-    background: url("data:image/png;base64,${background}") 0 0 / 1200px 630px; image-rendering: pixelated; }
+    background: #08070c url("data:image/png;base64,${background}") 0 0 / 1200px 630px; image-rendering: pixelated; }
   div { position: absolute; top: 52px; left: 60px; display: flex; align-items: center; gap: 16px; font: 500 30px Sans; letter-spacing: -0.015em; }
+  svg { color: #7c5cff; }
   h1 { position: absolute; top: 158px; left: 56px; margin: 0; font: 400 102px/0.98 Pixel; letter-spacing: -0.03em; }
   p { position: absolute; bottom: 52px; left: 60px; margin: 0; font: 500 32px Sans; letter-spacing: -0.015em; }
 </style>
 <div>${mark}Dididesk</div>
-<h1>Your computer,<br>in a browser tab</h1>
+<h1>Your Mac,<br>in a browser tab</h1>
 <p>Open-source remote desktop</p>`;
 
 const workspace = await mkdtemp(join(tmpdir(), "dididesk-og-"));
