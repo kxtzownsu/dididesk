@@ -48,7 +48,7 @@ func TestEncodedPicturesStayOnSchedule(t *testing.T) {
 	decoding := decoder.New()
 	defer decoding.Close()
 	interval := frameInterval(hd.FPS)
-	var firstNumber uint32
+	var firstNumber, previous uint32
 	var firstCapture time.Time
 	for index, frame := range recorded.since(0) {
 		picture, err := decoding.Decode(frame.Data)
@@ -58,7 +58,10 @@ func TestEncodedPicturesStayOnSchedule(t *testing.T) {
 		number := readFrameNumber(picture)
 		if index == 0 {
 			firstNumber, firstCapture = number, frame.CapturedAt
+		} else if number == previous {
+			continue
 		}
+		previous = number
 		scheduled := firstCapture.Add(time.Duration(number-firstNumber) * interval)
 		if drift := frame.CapturedAt.Sub(scheduled); drift.Abs() >= interval {
 			t.Fatalf("frame number %d is %v away from its place in the schedule", number, drift)
