@@ -38,6 +38,10 @@ linters:
         path: internal/signaling/backoff\.go
         text: "G404:"
       - linters:
+          - gosec
+        path: internal/tray/darwin/permission\.go
+        text: "G204:"
+      - linters:
           - bodyclose
         path: internal/signaling/dial\.go
 

@@ -157,6 +157,12 @@ void trayMenuChooseItem(void *menu, int index) {
   }
 }
 
+char *trayBundleIdentifier(void) {
+  @autoreleasepool {
+    return strdup((NSBundle.mainBundle.bundleIdentifier ?: @"").UTF8String);
+  }
+}
+
 bool trayScreenRecordingGranted(void) {
   return CGPreflightScreenCaptureAccess();
 }

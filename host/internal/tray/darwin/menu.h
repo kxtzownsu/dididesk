@@ -18,6 +18,7 @@ int trayMenuItemCount(void *menu);
 char *trayMenuItemTitle(void *menu, int index);
 void trayMenuChooseItem(void *menu, int index);
 
+char *trayBundleIdentifier(void);
 bool trayScreenRecordingGranted(void);
 bool trayAccessibilityGranted(void);
 void trayRequestScreenRecording(void);
