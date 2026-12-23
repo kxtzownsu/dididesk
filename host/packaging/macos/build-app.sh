@@ -52,7 +52,11 @@ cp "$brand/OpenDesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$app/Cont
 sed "s/@VERSION@/$version/g" "$packaging/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 
-codesign --force --options runtime --sign "$identity" "$app"
+signing=(--force --options runtime --sign "$identity")
+if [[ $identity != - ]]; then
+  signing+=(--timestamp)
+fi
+codesign "${signing[@]}" "$app"
 codesign --verify --strict "$app"
 
 echo "$app"

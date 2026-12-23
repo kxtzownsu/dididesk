@@ -28,7 +28,7 @@ jobs:
             [[ -n ${!name} ]] || missing+=("$name")
           done
           if ((${#missing[@]})); then
-            echo "::error::Nothing was deployed. Add these repository secrets first: ${missing[*]}"
+            echo "::error::Nothing was deployed. Add these secrets to the production environment first: ${missing[*]}"
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
