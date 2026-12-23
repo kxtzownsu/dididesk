@@ -58,6 +58,11 @@ export class FakeHost {
     this.session?.peer.close();
   }
 
+  forgetInput(): void {
+    this.control.length = 0;
+    this.packets.length = 0;
+  }
+
   tell(message: ControlFromHost): void {
     this.channels?.control.send(JSON.stringify(message));
   }

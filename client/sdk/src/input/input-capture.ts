@@ -2,8 +2,11 @@ import type { DidideskError } from "../errors.ts";
 import { contentBox, type Size } from "./content-box.ts";
 import { KeyboardLock } from "./keyboard-lock.ts";
 import { KeyboardTracker } from "./keyboard.ts";
+import type { PictureZoom } from "./picture-zoom.ts";
 import { PointerTracker } from "./pointer.ts";
+import { type KeyboardState, ScreenKeyboard } from "./screen-keyboard.ts";
 import type { InputSink } from "./sink.ts";
+import { TouchGestures } from "./touch-gestures.ts";
 import { wheelPixels } from "./wheel.ts";
 
 const POINTER_EVENTS = ["pointerdown", "pointermove", "pointerup"] as const;
@@ -14,19 +17,30 @@ export type InputCaptureOptions = {
   video: HTMLVideoElement;
   sink: InputSink;
   display: () => Size | null;
+  hostWidth: () => number | null;
+  zoom: PictureZoom;
+  keyboardChanged: (state: KeyboardState) => void;
   report: (error: DidideskError) => void;
 };
 
 export class InputCapture {
+  readonly screenKeyboard: ScreenKeyboard;
   private readonly lifetime = new AbortController();
   private readonly pointer: PointerTracker;
+  private readonly touch: TouchGestures;
   private readonly keyboard: KeyboardTracker;
   private readonly keyboardLock: KeyboardLock;
 
   constructor(private readonly options: InputCaptureOptions) {
-    const { surface, video, sink, display, report } = options;
+    const { surface, video, sink, display, zoom, keyboardChanged, report } = options;
     this.pointer = new PointerTracker(surface, sink, () => contentBox(video, display()));
+    this.touch = new TouchGestures({
+      pointer: this.pointer,
+      zoom,
+      scroll: (dx, dy) => this.scrollByTouch(dx, dy),
+    });
     this.keyboard = new KeyboardTracker(sink);
+    this.screenKeyboard = new ScreenKeyboard({ surface, sink, changed: keyboardChanged });
     this.keyboardLock = new KeyboardLock(surface, report);
     this.listenToSurface();
     this.listenToPage();
@@ -37,6 +51,7 @@ export class InputCapture {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort();
     this.release();
+    this.screenKeyboard.dispose();
     this.pointer.dispose();
     this.keyboardLock.unlock();
   }
@@ -47,13 +62,14 @@ export class InputCapture {
     surface.addEventListener(
       "pointerdown",
       (event) => {
-        surface.focus({ preventScroll: true });
+        if (this.screenKeyboard.isOpen) this.screenKeyboard.startOver();
+        else surface.focus({ preventScroll: true });
         this.keyboard.releaseLostModifiers(event);
       },
       { signal },
     );
     for (const name of POINTER_EVENTS) {
-      surface.addEventListener(name, (event) => this.pointer.track(event), { signal });
+      surface.addEventListener(name, (event) => this.follow(event), { signal });
     }
     for (const name of BROWSER_ACTIONS) {
       surface.addEventListener(name, (event) => event.preventDefault(), { signal });
@@ -86,6 +102,23 @@ export class InputCapture {
     ownerDocument.addEventListener("fullscreenchange", () => this.keyboardLock.sync(), { signal });
   }
 
+  private follow(event: PointerEvent): void {
+    if (event.pointerType === "touch") {
+      this.touch.track(event);
+      return;
+    }
+    this.touch.stopGliding();
+    this.pointer.track(event);
+  }
+
+  private scrollByTouch(dx: number, dy: number): void {
+    const { video, sink, display, hostWidth } = this.options;
+    const box = contentBox(video, display());
+    if (!box) return;
+    const scale = (hostWidth() ?? video.videoWidth) / box.width;
+    sink.sendControl({ type: "wheel", dx: dx * scale, dy: dy * scale });
+  }
+
   private scroll(event: WheelEvent): void {
     event.preventDefault();
     const { video, sink } = this.options;
@@ -95,6 +128,7 @@ export class InputCapture {
   }
 
   private release(): void {
+    this.touch.cancel();
     const isHolding = this.pointer.isHolding || this.keyboard.isHolding;
     this.pointer.forgetHeld();
     this.keyboard.forgetHeld();

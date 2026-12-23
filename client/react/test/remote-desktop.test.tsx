@@ -134,6 +134,40 @@ describe("lifecycle", () => {
   });
 });
 
+describe("phone keyboard", () => {
+  test("is opened through the handle and reported to the callback", async () => {
+    const handle = createRef<RemoteDesktopHandle>();
+    const seen: unknown[] = [];
+    await render(
+      <RemoteDesktop {...props} ref={handle} onKeyboardChange={(state) => seen.push(state)} />,
+    );
+    await settle(() => {
+      handle.current?.openKeyboard();
+      handle.current?.pressKey("Tab");
+      handle.current?.toggleModifier("MetaLeft");
+    });
+    expect(onlySession().pressedKeys).toEqual(["Tab"]);
+    expect(seen).toEqual([
+      { open: true, modifiers: [] },
+      { open: true, modifiers: ["MetaLeft"] },
+    ]);
+  });
+
+  test("closes for view only and stays closed", async () => {
+    const handle = createRef<RemoteDesktopHandle>();
+    await render(<RemoteDesktop {...props} ref={handle} />);
+    await settle(() => handle.current?.openKeyboard());
+    await render(<RemoteDesktop {...props} ref={handle} viewOnly />);
+    expect(onlySession().keyboard.open).toBe(false);
+    await settle(() => {
+      handle.current?.openKeyboard();
+      handle.current?.pressKey("Tab");
+    });
+    expect(onlySession().keyboard.open).toBe(false);
+    expect(onlySession().pressedKeys).toEqual([]);
+  });
+});
+
 describe("forwarding", () => {
   test("state, stats, notices and errors reach the callbacks", async () => {
     const received: unknown[] = [];

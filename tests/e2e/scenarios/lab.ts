@@ -1,5 +1,11 @@
 import { writeFile } from "node:fs/promises";
-import { type Browser, type BrowserContext, type Page, test as base } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+  test as base,
+} from "@playwright/test";
 import { type Account, registerDevice, signIn, signUp } from "../lib/account.ts";
 import { type FakeCloudflare, startFakeCloudflare } from "../lib/fake-cloudflare.ts";
 import { type Host, startHost } from "../lib/host.ts";
@@ -63,8 +69,8 @@ export class Lab {
     return { context, page, account: signedIn, deviceKey };
   }
 
-  async browserPage(server: RunningServer): Promise<Page> {
-    const context = await this.browser.newContext();
+  async browserPage(server: RunningServer, options?: BrowserContextOptions): Promise<Page> {
+    const context = await this.browser.newContext(options);
     this.cleanups.push(() => context.close());
     await instrument(context, server.origin);
     return context.newPage();

@@ -1,13 +1,13 @@
 import { type CSSProperties, type Ref, useId, useImperativeHandle } from "react";
 import { RELEASE_KEYBOARD_SHORTCUT } from "./keyboard-release.ts";
 import type { SessionState } from "./sdk.ts";
-import { type UseRemoteDesktopOptions, useRemoteDesktop } from "./use-remote-desktop.ts";
+import {
+  type RemoteDesktopControls,
+  type UseRemoteDesktopOptions,
+  useRemoteDesktop,
+} from "./use-remote-desktop.ts";
 
-export type RemoteDesktopHandle = {
-  focus: () => void;
-  requestPointerLock: () => void;
-  reconnect: () => void;
-};
+export type RemoteDesktopHandle = RemoteDesktopControls;
 
 export type RemoteDesktopProps = UseRemoteDesktopOptions & {
   label?: string | undefined;
@@ -47,13 +47,9 @@ export function RemoteDesktop({
 }: RemoteDesktopProps) {
   const hintId = useId();
   const session = useRemoteDesktop(options);
-  const { focus, requestPointerLock, reconnect } = session;
+  const { controls } = session;
 
-  useImperativeHandle(ref, () => ({ focus, requestPointerLock, reconnect }), [
-    focus,
-    requestPointerLock,
-    reconnect,
-  ]);
+  useImperativeHandle(ref, () => controls, [controls]);
 
   return (
     <div className={className} style={CONTAINER}>

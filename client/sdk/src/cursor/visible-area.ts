@@ -19,9 +19,9 @@ function frameOf(element: Element): Box {
   return { x: left, y: top, width, height };
 }
 
-export function visibleArea(video: HTMLVideoElement, picture: Box): Box {
+export function visibleArea(video: HTMLVideoElement, picture: Box, frame: Box): Box {
   const { body } = video.ownerDocument;
-  let area = intersect(picture, frameOf(video));
+  let area = intersect(picture, frame);
   let { position } = getComputedStyle(video);
   let inner: Element = video;
   while (inner !== scopeOf(inner).fullscreenElement && position !== "fixed") {

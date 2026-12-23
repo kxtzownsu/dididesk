@@ -48,7 +48,7 @@ export function StatsPanel({ samples }: { samples: readonly SessionStats[] }) {
   return (
     <aside
       aria-label="Connection statistics"
-      className="absolute right-3 bottom-3 z-20 grid max-h-[calc(100%-5.5rem)] w-64 max-w-[calc(100%-1.5rem)] gap-3 overflow-y-auto rounded-xl border bg-popover p-4 text-xs"
+      className="absolute right-3 bottom-3 z-20 pointer-coarse:bottom-18 grid max-h-[calc(100%-5.5rem)] w-64 max-w-[calc(100%-1.5rem)] gap-3 overflow-y-auto rounded-xl border bg-popover p-4 text-xs"
     >
       {stats ? (
         <>

@@ -33,6 +33,8 @@ type Listener = (value: never) => void;
 export class FakeSession implements client.Session {
   state: client.SessionState = { status: "connecting", route: null };
   closed = false;
+  keyboard: client.KeyboardState = { open: false, modifiers: [] };
+  readonly pressedKeys: string[] = [];
   readonly settingsUpdates: unknown[] = [];
   private readonly listeners = new Map<string, Set<Listener>>();
 
@@ -56,8 +58,34 @@ export class FakeSession implements client.Session {
     this.settingsUpdates.push(settings);
   }
 
+  openKeyboard(): void {
+    this.showKeyboard({ open: true, modifiers: [] });
+  }
+
+  closeKeyboard(): void {
+    this.showKeyboard({ open: false, modifiers: [] });
+  }
+
+  pressKey(code: string): void {
+    this.pressedKeys.push(code);
+  }
+
+  toggleModifier(modifier: client.ModifierKey): void {
+    const { open, modifiers } = this.keyboard;
+    const others = modifiers.filter((held) => held !== modifier);
+    this.showKeyboard({
+      open,
+      modifiers: others.length < modifiers.length ? others : [...others, modifier],
+    });
+  }
+
   close(): void {
     this.closed = true;
+  }
+
+  private showKeyboard(keyboard: client.KeyboardState): void {
+    this.keyboard = keyboard;
+    this.emit("keyboard", keyboard);
   }
 }
 

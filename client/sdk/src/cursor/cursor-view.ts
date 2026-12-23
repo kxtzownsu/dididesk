@@ -18,6 +18,7 @@ export type CursorViewOptions = {
   video: HTMLVideoElement;
   controlled: HTMLElement | null;
   display: () => Size | null;
+  frame: () => Box;
   fail: (error: unknown) => void;
 };
 
@@ -66,6 +67,10 @@ export class CursorView {
     this.render();
   }
 
+  refresh(): void {
+    this.pacer.request();
+  }
+
   dispose(): void {
     this.lifetime.abort();
     this.options.state.onChange = () => undefined;
@@ -109,7 +114,7 @@ export class CursorView {
       shape: appearance.shape,
       at,
       scale: box.width / appearance.displayWidth,
-      visible: visibleArea(this.options.video, box),
+      visible: visibleArea(this.options.video, box, this.options.frame()),
     };
   }
 

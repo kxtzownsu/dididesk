@@ -1,3 +1,4 @@
+import type { ModifierKey } from "./input/screen-keyboard.ts";
 import type { StreamSettings } from "./media/settings.ts";
 import { checkOptions, type ConnectOptions } from "./session/options.ts";
 import type { SessionState } from "./session/state.ts";
@@ -11,6 +12,10 @@ export interface Session {
     listener: (value: SessionEvents[Name]) => void,
   ): () => void;
   updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void;
+  openKeyboard(): void;
+  closeKeyboard(): void;
+  pressKey(code: string): void;
+  toggleModifier(modifier: ModifierKey): void;
   close(): void;
 }
 

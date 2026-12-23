@@ -141,6 +141,21 @@ describe("viewer", () => {
     expect(openSession()).toBe(session);
   });
 
+  test("shows remote keys while the phone keyboard is open", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Keyboard"));
+    await click(button("Escape"));
+    await click(button("Command"));
+    expect(session.pressedKeys).toEqual(["Escape"]);
+    expect(button("Command").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Shift").getAttribute("aria-pressed")).toBe("false");
+    await click(button("View only"));
+    expect(session.keyboard.open).toBe(false);
+    expect(document.querySelector('[aria-label="Remote keys"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Keyboard"]')).toBeNull();
+  });
+
   test("shows route, path, latency, frame rate, bitrate and loss", async () => {
     await openViewer();
     await emit("state", connected);
