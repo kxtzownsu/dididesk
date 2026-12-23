@@ -45,6 +45,10 @@ export async function registerMachine(): Promise<RegisteredMachine> {
   return { machineId, hostKey, deviceKey };
 }
 
+export function incoming(url: string, init?: RequestInit) {
+  return new Request(url, init) as Request<unknown, IncomingRequestCfProperties>;
+}
+
 export class RoomSocket {
   readonly #socket: WebSocket;
   readonly #received: string[] = [];

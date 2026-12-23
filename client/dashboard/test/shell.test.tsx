@@ -24,7 +24,12 @@ function press(target: EventTarget, key: string, ctrlKey = false): Promise<void>
 async function openSwitcher(): Promise<HTMLInputElement> {
   await render(
     <MachinesProvider userId="user-1">
-      <AppShell name="Dididesk" email="a@example.com" pathname="/" onSignOut={() => undefined}>
+      <AppShell
+        name="Dididesk"
+        email="a@example.com"
+        pathname="/machines"
+        onSignOut={() => undefined}
+      >
         content
       </AppShell>
     </MachinesProvider>,
@@ -65,7 +70,7 @@ describe("quick switcher", () => {
     const input = await openSwitcher();
     await press(input, "ArrowDown");
     await press(input, "Enter");
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/machines");
   });
 
   test("says when nothing matches", async () => {

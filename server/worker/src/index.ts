@@ -2,16 +2,24 @@ import { cleanUp, createApp } from "@dididesk/server";
 import { scryptPasswords } from "@dididesk/server/passwords";
 import { createDurableHub } from "./durable-hub.ts";
 import type { WorkerEnvironment } from "./environment.ts";
+import { createMailer } from "./mailer.ts";
 import { createServices } from "./services.ts";
+import { belongsToSite, redirectFromWorkersDev } from "./site.ts";
 
 export { MachineRoom } from "./machine-room.ts";
 
 export default {
-  fetch(request, environment) {
+  async fetch(request, environment) {
+    const url = new URL(request.url);
+    const services = createServices(environment);
+    const redirect = redirectFromWorkersDev(url, services.configuration.publicOrigin);
+    if (redirect) return redirect;
+    if (environment.SITE && belongsToSite(url.pathname)) return environment.SITE.fetch(request);
     const app = createApp({
-      ...createServices(environment),
+      ...services,
       hub: createDurableHub(environment),
       passwords: scryptPasswords,
+      mailer: createMailer(environment, services.configuration, services.log),
       clientAddress: ({ headers }) => headers.get("cf-connecting-ip") ?? "unknown",
       dashboard: (dashboardRequest) => environment.ASSETS.fetch(dashboardRequest),
     });

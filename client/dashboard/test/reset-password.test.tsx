@@ -25,7 +25,7 @@ describe("choosing a new password", () => {
       token: "test-token",
       newPassword: "chosen-test-password",
     });
-    expect(find("a", "Sign in").getAttribute("href")).toBe("/");
+    expect(find("a", "Sign in").getAttribute("href")).toBe("/machines");
   });
 
   test("explains a link that no longer works", async () => {

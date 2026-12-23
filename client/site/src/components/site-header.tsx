@@ -18,6 +18,9 @@ export function SiteHeader({ site }: { site: SiteConfig }) {
           <li>
             <a href={site.githubUrl}>GitHub</a>
           </li>
+          <li>
+            <a href={site.dashboardUrl}>Dashboard</a>
+          </li>
         </ul>
       </nav>
     </header>

@@ -1,31 +1,29 @@
 import { Logo } from "@dididesk/ui";
-import { type SyntheticEvent, useEffect, useState } from "react";
+import { type SyntheticEvent, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { auth, expectAuth } from "../api/auth.ts";
+import { auth, requireSuccess } from "../api/auth.ts";
 import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
 import { TextField } from "../components/text-field.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
+import { HOME } from "../lib/router.ts";
+import { useLinkToken } from "../lib/use-link-token.ts";
 import { useTask } from "../lib/use-task.ts";
 
-const LINK_ENDED = "This link has expired or was already used. Make a new one.";
+const LINK_ENDED = "This link has expired or was already used. Get a new one.";
 
 async function choosePassword(token: string, newPassword: string): Promise<void> {
   const result = await auth.resetPassword({ token, newPassword });
   if (result.error?.code === "INVALID_TOKEN") throw new UserFacingError(LINK_ENDED);
-  await expectAuth(Promise.resolve(result));
+  requireSuccess(result);
 }
 
 export function ResetPassword() {
-  const [token] = useState(() => window.location.hash.slice(1));
+  const token = useLinkToken();
   const [changed, setChanged] = useState(false);
   const task = useTask();
-
-  useEffect(() => {
-    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
-  }, []);
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,7 +37,7 @@ export function ResetPassword() {
   if (changed) {
     return (
       <CenteredCard scene="desk" title="Password changed" focusTitle>
-        <a href="/" className={buttonVariants()}>
+        <a href={HOME} className={buttonVariants()}>
           Sign in
         </a>
       </CenteredCard>

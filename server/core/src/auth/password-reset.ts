@@ -1,7 +1,7 @@
 import type { verification } from "../database/schema.ts";
 import { randomBase64Url, sha256 } from "../support/secrets.ts";
 
-const LIFETIME_MINUTES = 30;
+export const RESET_LIFETIME_MINUTES = 30;
 const TOKEN_BYTES = 32;
 
 export type ResetAccount = { id: string; email: string };
@@ -27,14 +27,18 @@ export async function preparePasswordReset(userId: string, now: Date): Promise<P
       id: crypto.randomUUID(),
       identifier: await sha256(`reset-password:${token}`),
       value: userId,
-      expiresAt: new Date(now.getTime() + LIFETIME_MINUTES * 60_000),
+      expiresAt: new Date(now.getTime() + RESET_LIFETIME_MINUTES * 60_000),
       createdAt: now,
       updatedAt: now,
     },
   };
 }
 
+export function passwordResetLink(publicOrigin: string, token: string): string {
+  return `${publicOrigin}/reset-password#${token}`;
+}
+
 export function describePasswordReset(email: string, publicOrigin: string, token: string): string {
-  const link = `${publicOrigin}/reset-password#${token}`;
-  return `Open this link within ${LIFETIME_MINUTES} minutes to choose a new password for ${email}:\n\n${link}`;
+  const link = passwordResetLink(publicOrigin, token);
+  return `Open this link within ${RESET_LIFETIME_MINUTES} minutes to choose a new password for ${email}:\n\n${link}`;
 }

@@ -73,7 +73,7 @@ func TestAReadyMacShowsOnlyItsNameAndStatus(t *testing.T) {
 	got := home(tray.State{Status: tray.StatusReady, MachineName: "Studio Mac", Server: server})
 	want := page{
 		Picture: "desk", Title: "Studio Mac", Status: "Ready to connect", Tone: toneGood,
-		Actions: []button{{Title: "Open Dashboard", Command: commandOpenPage, Payload: server, Style: stylePlain}},
+		Actions: []button{{Title: "Open Dashboard", Command: commandOpenPage, Payload: server + "/machines", Style: stylePlain}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("page %+v", got)
@@ -301,7 +301,7 @@ func TestAddressesAreShortened(t *testing.T) {
 		"http://localhost:8787":        "localhost:8787/pair",
 		"https://example.com/opendesk": "example.com/opendesk/pair",
 	} {
-		if got := withoutScheme(pairingPage(address)); got != want {
+		if got := withoutScheme(dashboardPage(address, "pair")); got != want {
 			t.Errorf("%s: %s", address, got)
 		}
 	}

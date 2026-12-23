@@ -4,5 +4,5 @@ import { devPages } from "./prerender/dev-pages.ts";
 
 export default defineConfig({
   plugins: [react(), devPages()],
-  build: { assetsInlineLimit: 0 },
+  build: { assetsDir: "site", assetsInlineLimit: 0 },
 });

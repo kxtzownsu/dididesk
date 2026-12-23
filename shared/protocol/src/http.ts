@@ -13,6 +13,7 @@ export const ServerConfig = v.object({
   name: v.string(),
   routes: v.array(Route),
   signup: v.boolean(),
+  email: v.boolean(),
 });
 
 export const CreatePairingRequest = v.object({

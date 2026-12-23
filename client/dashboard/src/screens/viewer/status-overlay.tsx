@@ -1,6 +1,7 @@
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "../../components/link.tsx";
 import { CenteredCard } from "../../components/page.tsx";
+import { HOME } from "../../lib/router.ts";
 import { RouteList, type RouteListProps } from "./route-list.tsx";
 import type { StatusCopy } from "./status-copy.ts";
 
@@ -31,7 +32,7 @@ export function StatusOverlay({ copy, machineId, onRetry, ...routeList }: Status
               Authorize this browser
             </Link>
           ) : null}
-          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+          <Link href={HOME} className={buttonVariants({ variant: "outline" })}>
             {copy.working ? "Cancel" : "Back to machines"}
           </Link>
         </div>

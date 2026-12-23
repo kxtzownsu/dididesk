@@ -5,6 +5,7 @@ import { listMachines } from "../../api/machines.ts";
 import { Link } from "../../components/link.tsx";
 import { Loading } from "../../components/notice.tsx";
 import { CenteredCard, Standalone } from "../../components/page.tsx";
+import { HOME } from "../../lib/router.ts";
 import { useResource } from "../../lib/use-resource.ts";
 import { viewerCredentials } from "../../sdk.ts";
 import { RemoteSession } from "./remote-session.tsx";
@@ -35,7 +36,7 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
       {!data && !error ? <Loading label="Loading" /> : null}
       {data && !data.machine ? (
         <CenteredCard scene="horizon" title="That machine isn't in your account">
-          <Link href="/" className={buttonVariants()}>
+          <Link href={HOME} className={buttonVariants()}>
             Back to machines
           </Link>
         </CenteredCard>
@@ -50,7 +51,7 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
             <Link href={`/authorize/${machineId}`} className={buttonVariants()}>
               Authorize this browser
             </Link>
-            <Link href="/" className={buttonVariants({ variant: "outline" })}>
+            <Link href={HOME} className={buttonVariants({ variant: "outline" })}>
               Back to machines
             </Link>
           </div>

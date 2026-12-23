@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+export const HOME = "/machines";
+
 const NAVIGATED = "dididesk:navigated";
 
 function subscribe(onChange: () => void): () => void {
@@ -25,9 +27,12 @@ export type Page =
   | { name: "pair" }
   | { name: "settings" }
   | { name: "reset-password" }
+  | { name: "verify-email" }
   | { name: "authorize"; machineId: string }
   | { name: "viewer"; machineId: string }
   | { name: "not-found" };
+
+const PLAIN_PAGES = ["machines", "pair", "settings", "reset-password", "verify-email"] as const;
 
 export function matchPage(pathname: string): Page {
   const [section = "", machineId, ...rest] = pathname.split("/").filter(Boolean);
@@ -38,8 +43,5 @@ export function matchPage(pathname: string): Page {
     return { name: "not-found" };
   }
   if (section === "") return { name: "machines" };
-  if (section === "pair" || section === "settings" || section === "reset-password") {
-    return { name: section };
-  }
-  return { name: "not-found" };
+  return { name: PLAIN_PAGES.find((page) => page === section) ?? "not-found" };
 }

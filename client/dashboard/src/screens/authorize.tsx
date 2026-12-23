@@ -9,6 +9,7 @@ import { CenteredCard, CenteredPage } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
 import { codeProblem } from "../lib/code-input.ts";
 import { useMachines } from "../lib/machines.tsx";
+import { HOME } from "../lib/router.ts";
 import { useTask } from "../lib/use-task.ts";
 import { authorizeBrowser } from "../sdk.ts";
 
@@ -88,7 +89,7 @@ export function Authorize({ machineId, userId }: { machineId: string; userId: st
       {!data && !error ? <Loading label="Loading" /> : null}
       {data && !machine ? (
         <CenteredCard scene="horizon" title="That machine isn't in your account">
-          <Link href="/" className={buttonVariants()}>
+          <Link href={HOME} className={buttonVariants()}>
             Go to your machines
           </Link>
         </CenteredCard>

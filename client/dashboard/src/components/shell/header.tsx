@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HOME } from "../../lib/router.ts";
 import { Link } from "../link.tsx";
 import { SECTIONS } from "./sections.ts";
 
@@ -46,7 +47,7 @@ export function Header({ name, email, pathname, onSignOut, onSearch }: HeaderPro
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-1 px-4">
-        <Link href="/" className="mr-4 flex items-center gap-2 font-semibold max-sm:mr-1">
+        <Link href={HOME} className="mr-4 flex items-center gap-2 font-semibold max-sm:mr-1">
           <Logo size={20} className="text-brand" />
           <span className="max-sm:sr-only">{name}</span>
         </Link>

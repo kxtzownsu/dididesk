@@ -35,6 +35,7 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
     hub,
     dashboard,
     passwords: scryptPasswords,
+    mailer: null,
     clientAddress: createClientAddress(
       settings.trustedProxies,
       (request) => server.requestIP(request)?.address ?? null,

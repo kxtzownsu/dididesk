@@ -11,7 +11,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useMachines } from "../../lib/machines.tsx";
 import { presence } from "../../lib/presence.ts";
-import { navigate } from "../../lib/router.ts";
+import { HOME, navigate } from "../../lib/router.ts";
 import { SECTIONS } from "./sections.ts";
 
 type QuickSwitcherProps = { open: boolean; onOpenChange: (open: boolean) => void };
@@ -41,7 +41,7 @@ export function QuickSwitcher({ open, onOpenChange }: QuickSwitcherProps) {
                     key={machine.id}
                     value={machine.id}
                     keywords={[machine.name]}
-                    onSelect={() => go(machine.online ? `/connect/${machine.id}` : "/")}
+                    onSelect={() => go(machine.online ? `/connect/${machine.id}` : HOME)}
                   >
                     <Monitor aria-hidden="true" />
                     {machine.name}

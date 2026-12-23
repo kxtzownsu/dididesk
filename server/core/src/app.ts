@@ -17,7 +17,7 @@ import { addressBucket } from "./limits/address.ts";
 import { describeError } from "./support/log.ts";
 
 export function createApp(dependencies: AppDependencies) {
-  const { configuration, database, clientAddress, dashboard, log } = dependencies;
+  const { configuration, database, clientAddress, dashboard, mailer, log } = dependencies;
   const auth = createAuth(dependencies);
   const app = new Hono<AppEnvironment>();
 
@@ -32,7 +32,7 @@ export function createApp(dependencies: AppDependencies) {
   app.get("/api/config", async (context) => {
     const { name, routes } = configuration;
     const signup = await isSignupOpen(database, configuration.signup);
-    const response: ServerConfig = { name, routes, signup };
+    const response: ServerConfig = { name, routes, signup, email: mailer !== null };
     return context.json(response);
   });
   app.route(AUTH_PATH, authRoutes(dependencies, auth));
