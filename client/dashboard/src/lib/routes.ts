@@ -16,5 +16,5 @@ export const ROUTE_FAILURES: Record<RouteFailure, string> = {
   timeout: "No answer in time",
   "connection-failed": "Couldn't connect",
   "route-unavailable": "Not available here",
-  "relay-limit": "Monthly relay limit reached",
+  "relay-limit": "Relay limit reached",
 };
