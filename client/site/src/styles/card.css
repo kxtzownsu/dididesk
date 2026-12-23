@@ -44,6 +44,21 @@
   }
 }
 
+.stage {
+  position: relative;
+  overflow: hidden;
+  border-block: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.stage-glow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  max-width: none;
+  transform: translateX(-50%);
+}
+
 .guide-links {
   display: flex;
   flex-wrap: wrap;

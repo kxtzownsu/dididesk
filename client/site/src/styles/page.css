@@ -61,7 +61,7 @@ pre {
 }
 
 @media (min-width: 1008px) {
-  .cards > #phone-demo {
+  .cards > #phone {
     grid-column: span 5;
   }
 

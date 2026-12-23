@@ -1,16 +1,21 @@
-.platforms-doors {
-  overflow: hidden;
+.platforms-stage {
+  display: grid;
+  justify-items: center;
+  padding: 30px 16px;
 }
 
-.platforms-doors img {
-  width: 100%;
+.platforms-app {
+  position: relative;
+  width: 420px;
   height: auto;
+  border-radius: 12px;
+  outline: 1px solid var(--line-strong);
+  image-rendering: auto;
 }
 
 .platforms-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
 }
 
 .platforms-list li {
@@ -30,13 +35,5 @@
   .platforms-list li {
     flex-direction: column;
     flex-wrap: nowrap;
-  }
-}
-
-@media (min-width: 1008px) {
-  .platforms-doors img {
-    width: 960px;
-    max-width: none;
-    margin-left: -1px;
   }
 }

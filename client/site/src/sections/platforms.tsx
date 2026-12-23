@@ -1,9 +1,9 @@
 import { buttonClass, Status } from "@opendesk/ui";
 import { Hammer } from "lucide-react";
 import type { SiteConfig } from "../../site.config.ts";
-import platformsNarrow from "../art/platforms-narrow.png";
-import platformsWide from "../art/platforms-wide.png";
+import appGlow from "../art/app.png";
 import { Card } from "../components/card.tsx";
+import macApp from "../pictures/mac-app.webp";
 
 const SYSTEMS = [
   { name: "macOS", tone: "ok", word: "Works today" },
@@ -27,10 +27,17 @@ export function Platforms({ site }: { site: SiteConfig }) {
         </a>
       }
     >
-      <picture className="platforms-doors">
-        <source media="(min-width: 720px)" srcSet={platformsWide} width={960} height={192} />
-        <img src={platformsNarrow} width={328} height={120} loading="lazy" alt="" />
-      </picture>
+      <div className="stage platforms-stage">
+        <img className="stage-glow" src={appGlow} width={960} height={303} loading="lazy" alt="" />
+        <img
+          className="platforms-app"
+          src={macApp}
+          width={840}
+          height={486}
+          loading="lazy"
+          alt="The OpenDesk app on a Mac, with a browser connected to it"
+        />
+      </div>
       <ul className="platforms-list">
         {SYSTEMS.map(({ name, tone, word }) => (
           <li key={name}>
