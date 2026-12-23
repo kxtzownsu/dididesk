@@ -60,7 +60,7 @@ jobs:
       - run: bun scripts/check.ts format comments lint:typescript lint:relay lint:shell lint:actions typecheck vet:linux vet:windows
 
   test:
-    name: Unit tests, Worker tests and dashboard build
+    name: Unit, Worker and browser tests, and web builds
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -74,7 +74,7 @@ jobs:
           go-version-file: host/go.mod
           cache-dependency-path: tests/e2e/turn/go.sum
       - uses: ./.github/actions/setup-workspace
-      - run: bun scripts/check.ts test:unit test:worker build:dashboard
+      - run: bun scripts/check.ts test:unit test:worker test:browser build
 
   host:
     name: Host on macOS
