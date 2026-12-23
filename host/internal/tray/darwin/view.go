@@ -4,7 +4,7 @@ package darwin
 
 /*
 #cgo CFLAGS: -fobjc-arc
-#cgo LDFLAGS: -framework AppKit
+#cgo LDFLAGS: -framework AppKit -framework ApplicationServices
 #include <stdlib.h>
 #include "menu.h"
 */
@@ -37,7 +37,7 @@ func (v menuView) render(items []item, image icon) {
 		}
 		withCString(entry.title, func(title *C.char) {
 			withCString(entry.payload, func(payload *C.char) {
-				C.trayViewAddItem(v.ref, title, C.int(entry.command), payload)
+				C.trayViewAddItem(v.ref, title, C.int(entry.command), payload, C.bool(entry.checked))
 			})
 		})
 	}
@@ -45,12 +45,18 @@ func (v menuView) render(items []item, image icon) {
 }
 
 func (v menuView) setIcon(image icon) (found bool) {
-	withCString(image.symbol, func(symbol *C.char) {
-		withCString(image.description, func(description *C.char) {
-			found = bool(C.trayViewSetIcon(v.ref, symbol, description, C.bool(image.dimmed)))
+	withCString(image.asset, func(asset *C.char) {
+		withCString(image.symbol, func(symbol *C.char) {
+			withCString(image.description, func(description *C.char) {
+				found = bool(C.trayViewSetIcon(v.ref, asset, symbol, description, C.bool(image.dimmed)))
+			})
 		})
 	})
 	return found
+}
+
+func (v menuView) iconSize() (width, scales int) {
+	return int(C.trayViewIconWidth(v.ref)), int(C.trayViewIconScales(v.ref))
 }
 
 func (v menuView) titles() []string {
@@ -59,6 +65,12 @@ func (v menuView) titles() []string {
 		titles[index] = takeString(C.trayViewItemTitle(v.ref, C.int(index)))
 	}
 	return titles
+}
+
+func (v menuView) open() { C.trayViewOpenMenu(v.ref) }
+
+func (v menuView) checked(index int) bool {
+	return bool(C.trayViewItemChecked(v.ref, C.int(index)))
 }
 
 func (v menuView) choose(index int) { C.trayViewChooseItem(v.ref, C.int(index)) }
@@ -76,6 +88,15 @@ func takePasteboardText(pasteboard string) (text string) {
 
 func openURL(url string) {
 	withCString(url, func(value *C.char) { C.trayOpenURL(value) })
+}
+
+type access struct{ screenRecording, accessibility bool }
+
+func systemAccess() access {
+	return access{
+		screenRecording: bool(C.trayScreenRecordingGranted()),
+		accessibility:   bool(C.trayAccessibilityGranted()),
+	}
 }
 
 func onMainThread() bool { return bool(C.trayOnMainThread()) }

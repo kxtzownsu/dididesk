@@ -24,6 +24,7 @@ fi
 
 packaging=$(cd "$(dirname "$0")" && pwd)
 host=$(cd "$packaging/../.." && pwd)
+brand=$host/../brand
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -45,8 +46,9 @@ done
 mkdir -p "$output"
 app=$(cd "$output" && pwd)/OpenDesk.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/opendesk-host"
+cp "$brand/OpenDesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$packaging/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 

@@ -1,9 +1,14 @@
 package platform
 
 import (
-	"errors"
-
 	"github.com/coinbaselarper/opendesk/host/internal/autostart"
+	autostartdarwin "github.com/coinbaselarper/opendesk/host/internal/autostart/darwin"
 )
 
-func (native) Autostart() (autostart.Setting, error) { return nil, errors.ErrUnsupported }
+func (native) Autostart() (autostart.Setting, error) {
+	setting, err := autostartdarwin.New()
+	if err != nil {
+		return nil, err
+	}
+	return setting, nil
+}

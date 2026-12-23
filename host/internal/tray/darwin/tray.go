@@ -27,6 +27,7 @@ type surface interface {
 
 type Tray struct {
 	newSurface func(cgo.Handle) surface
+	access     func() access
 	handle     cgo.Handle
 
 	mu      sync.Mutex
@@ -44,7 +45,7 @@ func New() *Tray {
 }
 
 func newTray(newSurface func(cgo.Handle) surface) *Tray {
-	created := &Tray{newSurface: newSurface}
+	created := &Tray{newSurface: newSurface, access: systemAccess}
 	created.handle = cgo.NewHandle(created)
 	return created
 }
@@ -97,7 +98,8 @@ func (t *Tray) render() {
 	state, running := t.state, t.running
 	t.mu.Unlock()
 	if running {
-		t.surface.render(menu(state), iconFor(state))
+		granted := t.access()
+		t.surface.render(menu(state, granted), iconFor(state, granted))
 	}
 }
 

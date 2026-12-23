@@ -3,6 +3,7 @@
 package darwin
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -19,22 +20,26 @@ const (
 	commandQuit
 	commandCopy
 	commandOpenURL
+	commandSetStartAtLogin
 )
 
 const (
-	screenRecordingSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-	accessibilitySettings   = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-	problemLineWidth        = 60
+	privacySettings         = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+	screenRecordingSettings = privacySettings + "?Privacy_ScreenCapture"
+	accessibilitySettings   = privacySettings + "?Privacy_Accessibility"
+	lineWidth               = 60
 )
 
 type item struct {
 	title     string
 	command   command
 	payload   string
+	checked   bool
 	separator bool
 }
 
 type icon struct {
+	asset       string
 	symbol      string
 	description string
 	dimmed      bool
@@ -42,14 +47,24 @@ type icon struct {
 
 func label(title string) item { return item{title: title} }
 
-func menu(state tray.State) []item {
+func paragraph(text string) []item {
+	var items []item
+	for _, line := range wrap(text, lineWidth) {
+		items = append(items, label(line))
+	}
+	return items
+}
+
+func menu(state tray.State, granted access) []item {
 	sections := [][]item{
 		statusSection(state),
 		viewerSection(state),
-		problemSection(state.Problem),
+		screenRecordingSection(granted.screenRecording),
+		accessibilitySection(granted.accessibility),
+		paragraph(state.Problem),
 		pairingSection(state),
 		recoverySection(state.RecoveryCode),
-		{{title: "Quit OpenDesk", command: commandQuit}},
+		applicationSection(state),
 	}
 	var items []item
 	for _, section := range sections {
@@ -101,18 +116,43 @@ func viewerSection(state tray.State) []item {
 	}
 }
 
-func problemSection(problem string) []item {
-	if problem == "" {
+func screenRecordingSection(granted bool) []item {
+	if granted {
 		return nil
 	}
-	var items []item
-	for _, line := range wrap(problem, problemLineWidth) {
-		items = append(items, label(line))
+	items := paragraph("Screen Recording is off, so viewers can't see this screen.")
+	items = append(items, item{
+		title:   "Open Screen Recording Settings…",
+		command: commandOpenURL,
+		payload: screenRecordingSettings,
+	})
+	return append(items, paragraph("After turning it on, quit and reopen OpenDesk.")...)
+}
+
+func accessibilitySection(granted bool) []item {
+	if granted {
+		return nil
 	}
-	return append(items,
-		item{title: "Open Screen Recording Settings…", command: commandOpenURL, payload: screenRecordingSettings},
-		item{title: "Open Accessibility Settings…", command: commandOpenURL, payload: accessibilitySettings},
-	)
+	items := paragraph("Accessibility is off, so viewers can't use the mouse or keyboard.")
+	items = append(items, item{
+		title:   "Open Accessibility Settings…",
+		command: commandOpenURL,
+		payload: accessibilitySettings,
+	})
+	return append(items, paragraph("If OpenDesk isn't listed there, add it with the + button.")...)
+}
+
+func applicationSection(state tray.State) []item {
+	var items []item
+	if state.CanStartAtLogin {
+		items = append(items, item{
+			title:   "Start at Login",
+			command: commandSetStartAtLogin,
+			payload: strconv.FormatBool(!state.StartAtLogin),
+			checked: state.StartAtLogin,
+		})
+	}
+	return append(items, item{title: "Quit OpenDesk", command: commandQuit})
 }
 
 func pairingSection(state tray.State) []item {
@@ -163,14 +203,19 @@ func wrap(text string, width int) []string {
 	return lines
 }
 
-func iconFor(state tray.State) icon {
+func iconFor(state tray.State, granted access) icon {
 	switch {
 	case state.Status == tray.StatusConnected:
-		return icon{symbol: "eye.circle.fill", description: "OpenDesk, someone is connected"}
-	case state.Problem != "":
+		return icon{
+			asset:       "trayConnectedTemplate",
+			symbol:      "eye.circle.fill",
+			description: "OpenDesk, someone is connected",
+		}
+	case state.Problem != "" || !granted.screenRecording || !granted.accessibility:
 		return icon{symbol: "exclamationmark.triangle", description: "OpenDesk needs attention"}
 	default:
 		return icon{
+			asset:       "trayTemplate",
 			symbol:      "display",
 			description: "OpenDesk, " + statusText(state.Status),
 			dimmed:      state.Status != tray.StatusReady,

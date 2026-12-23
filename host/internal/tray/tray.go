@@ -1,6 +1,9 @@
 package tray
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type Status int
 
@@ -11,13 +14,24 @@ const (
 	StatusConnected
 )
 
+type Access struct {
+	ID          string
+	Name        string
+	Fingerprint string
+	AddedAt     time.Time
+}
+
 type State struct {
 	Status       Status
 	MachineName  string
 	ViewerName   string
 	PairingCode  string
 	RecoveryCode string
+	Notice       string
 	Problem      string
+
+	Access               []Access
+	CanRenewRecoveryCode bool
 
 	CanStartAtLogin bool
 	StartAtLogin    bool
@@ -27,6 +41,9 @@ type Actions struct {
 	Pair                func()
 	Disconnect          func()
 	DismissRecoveryCode func()
+	RenewRecoveryCode   func()
+	RemoveAccess        func(id string)
+	DismissNotice       func()
 	SetStartAtLogin     func(enabled bool)
 	Quit                func()
 }

@@ -2,7 +2,11 @@
 
 package darwin
 
-import "github.com/coinbaselarper/opendesk/host/internal/tray"
+import (
+	"strconv"
+
+	"github.com/coinbaselarper/opendesk/host/internal/tray"
+)
 
 type effects struct {
 	actions tray.Actions
@@ -24,6 +28,10 @@ func (e effects) perform(chosen command, payload string) {
 		e.copy(payload)
 	case commandOpenURL:
 		e.openURL(payload)
+	case commandSetStartAtLogin:
+		if e.actions.SetStartAtLogin != nil {
+			go e.actions.SetStartAtLogin(payload == strconv.FormatBool(true))
+		}
 	}
 }
 

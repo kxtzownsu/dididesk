@@ -10,6 +10,10 @@ import (
 var mainThreadWork = make(chan func())
 
 func TestMain(m *testing.M) {
+	if os.Getenv(bundledIconProbe) != "" {
+		printBundledIcons()
+		os.Exit(0)
+	}
 	finished := make(chan int)
 	go func() { finished <- m.Run() }()
 	for {
