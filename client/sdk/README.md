@@ -1,0 +1,158 @@
+# @opendesk/client
+
+The OpenDesk viewer for browsers. It has no framework and no global state, and ships three entry points:
+
+| Import                     | Runs in                 | Use it to                                        |
+| -------------------------- | ----------------------- | ------------------------------------------------ |
+| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it    |
+| `@opendesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery     |
+| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays |
+
+It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge, Safari and Firefox have.
+
+## Show a computer
+
+```html
+<div id="screen"><video id="video"></video></div>
+```
+
+```ts
+import { connect } from "@opendesk/client";
+
+const session = connect({
+  serverUrl: "https://desk.example.com",
+  machineId,
+  hostKey,
+  getGrant: async ({ viewerKey }) => {
+    const response = await fetch("/api/desk-grant", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ machineId, viewerKey }),
+    });
+    if (!response.ok) throw new Error("This account has no access");
+    return response.text();
+  },
+  video: document.querySelector("#video"),
+  input: document.querySelector("#screen"),
+});
+
+session.on("state", (state) => {
+  if (state.status === "connected") console.log(state.route, state.relayed);
+  if (state.status === "closed" && state.reason === "routes-failed") {
+    console.log(state.triedRoutes);
+  }
+});
+session.on("error", (error) => console.log(error.code, error.message));
+
+session.close();
+```
+
+`machineId` and `hostKey` come from pairing. Store the host key yourself and never take it from a request that the OpenDesk server could change: it is what proves you reached the right computer. If the check fails, the session closes as `tampered` and does not retry.
+
+`getGrant` gets a public key that is new for each session. It is called for every new connection and again when a grant is about to expire, so sign a fresh one every time.
+
+| Option     | Meaning                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `input`    | The element that takes mouse and keyboard, or `null`. Keep your toolbar outside it      |
+| `viewOnly` | Never send input, even when the grant allows control                                    |
+| `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                         |
+| `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps`. Change the last two with `updateSettings` |
+
+| Event     | Value                                                                              |
+| --------- | ---------------------------------------------------------------------------------- |
+| `state`   | `connecting`, `connected`, `reconnecting` or `closed`, each with its details       |
+| `stats`   | Once a second: round trip, frame rate, bitrate, loss, buffering, decode time, size |
+| `display` | The size of the picture the host sends                                             |
+| `notice`  | A problem on the host, such as `input-permission-missing`                          |
+| `error`   | An `OpenDeskError` with a `code`                                                   |
+
+`on` returns a function that removes the listener.
+
+- **Games and 3D:** call `requestPointerLock()` on the input element and movement becomes relative.
+- **System shortcuts:** put the input element in fullscreen and keys like Alt+Tab go to the host, in browsers with the Keyboard Lock API.
+- **Content Security Policy:** allow your server in `connect-src`, and `data:` in `img-src` for the host's cursor shapes. Without `data:`, people see a normal arrow instead.
+- **The host's cursor:** the SDK draws it at the size the host reports and clips it to the video, so a host can't draw over the rest of your page.
+- **Reconnecting:** after a drop the session comes back by itself, with a growing delay between tries. It stays closed when access was removed (`access-removed`), another viewer took over (`replaced`) or the host ended it (`host-stopped`).
+
+## Keys for one browser
+
+```ts
+import { connect } from "@opendesk/client";
+import { enrollDevice, openDevice } from "@opendesk/client/device";
+
+const device = await openDevice(userId);
+
+let hostKey = await device.hostKey(machineId);
+if (!hostKey) {
+  const enrolled = await enrollDevice({
+    device,
+    serverUrl: "https://desk.example.com",
+    machineId,
+    recoveryCode,
+    label: "Work laptop",
+  });
+  hostKey = enrolled.hostKey;
+}
+
+const session = connect({
+  serverUrl: "https://desk.example.com",
+  machineId,
+  hostKey,
+  getGrant: ({ viewerKey }) => device.signGrant({ machineId, viewerKey }),
+  video,
+  input,
+});
+```
+
+`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register `device.publicKey` with your OpenDesk server before you enroll, because the server turns away grants from keys it doesn't know. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
+
+`enrollDevice` pins the host key only after the host proves that it knows the recovery code. The code itself never leaves the browser.
+
+## Pair a computer
+
+In a browser with a signed-in session, after registering `device.publicKey` with the server:
+
+```ts
+import { openDevice } from "@opendesk/client/device";
+import { claimPairing } from "@opendesk/client/pairing";
+
+const device = await openDevice(userId);
+const { machineId, hostKey } = await claimPairing({
+  serverUrl: "https://desk.example.com",
+  code: "ABCDE-01234-56789-FGHJK",
+  issuer: { key: device.publicKey, kind: "device" },
+});
+await device.pinHostKey(machineId, hostKey);
+```
+
+On a backend with its own project key, `authorization` is sent as the `Authorization` header:
+
+```ts
+import { claimPairing } from "@opendesk/client/pairing";
+import { signProjectToken } from "@opendesk/grants";
+
+const token = await signProjectToken(projectKey, {
+  aud: "https://desk.example.com",
+  sub: userId,
+});
+const machine = await claimPairing({
+  serverUrl: "https://desk.example.com",
+  code,
+  issuer: { key: projectKey.publicKey, kind: "project" },
+  authorization: `Bearer ${token}`,
+});
+await saveMachine(userId, machine);
+```
+
+A wrong code and a server that changed the host's key both fail with `proof-failed`, and nothing is claimed. `pairing-claimed` means that someone else used the code first, so ask people to remove that access on the computer and pair again with a new code.
+
+## Develop
+
+```sh
+bun run typecheck
+bun run test
+bun run test:browser
+bun run build
+```
+
+`test:browser` needs Google Chrome. `test` also runs the real server from `server/core`. Inside this repository the package is used straight from `src`. `build` writes a complete npm package to `dist`, so publish that folder and not this one.

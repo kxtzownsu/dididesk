@@ -1,0 +1,227 @@
+import { generateSigningKey, type SigningKey } from "@opendesk/grants";
+import type { ControlFromHost, NoticeCode, Route } from "@opendesk/protocol";
+import { Connection, type OpenConnection } from "../connection/connection.ts";
+import { GrantSource } from "../connection/grant-source.ts";
+import { CursorState } from "../cursor/cursor-state.ts";
+import { Emitter } from "../emitter.ts";
+import { OpenDeskError, toOpenDeskError } from "../errors.ts";
+import type { Size } from "../input/content-box.ts";
+import { supportedCodecs } from "../media/codecs.ts";
+import { Playback } from "../media/playback.ts";
+import {
+  type ResolvedSettings,
+  resolveSettings,
+  type StreamSettings,
+  toSettingsMessage,
+  toVideoRequest,
+} from "../media/settings.ts";
+import { isRelayed } from "../stats/report.ts";
+import type { SessionStats } from "../stats/stats-monitor.ts";
+import { type Timing, withJitter } from "../timing.ts";
+import { delay } from "./delay.ts";
+import { LiveView } from "./live-view.ts";
+import type { ConnectOptions } from "./options.ts";
+import { endCodeFor, isExpectedEnding, isFinal } from "./retry-policy.ts";
+import { closedBy, type ClosedState, type SessionState } from "./state.ts";
+
+export type SessionEvents = {
+  state: SessionState;
+  stats: SessionStats;
+  display: Size;
+  notice: { code: NoticeCode };
+  error: OpenDeskError;
+};
+
+type Credentials = { sessionKey: SigningKey; grants: GrantSource };
+
+export class ViewerSession {
+  private readonly events = new Emitter<SessionEvents>();
+  private readonly lifetime = new AbortController();
+  private readonly playback: Playback;
+  private settings: ResolvedSettings;
+  private current: SessionState = { status: "connecting", route: null };
+  private connection: Connection | null = null;
+  private live: LiveView | null = null;
+  private peerChannels: OpenConnection["peer"]["channels"] | null = null;
+  private display: Size | null = null;
+  private retry = 0;
+  private hasConnected = false;
+
+  constructor(
+    private readonly options: ConnectOptions,
+    private readonly timing: Timing,
+  ) {
+    this.settings = resolveSettings(options.settings);
+    this.playback = new Playback(options.video, (error) => this.events.emit("error", error));
+    const view = options.video.ownerDocument.defaultView;
+    view?.addEventListener("pagehide", () => this.close(), { signal: this.lifetime.signal });
+    this.run().catch((error: unknown) => this.finish(toOpenDeskError(error)));
+  }
+
+  get state(): SessionState {
+    return this.current;
+  }
+
+  on<Name extends keyof SessionEvents>(
+    name: Name,
+    listener: (value: SessionEvents[Name]) => void,
+  ): () => void {
+    return this.events.on(name, listener);
+  }
+
+  updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void {
+    this.settings = resolveSettings(settings, this.settings);
+    this.peerChannels?.sendControl(toSettingsMessage(this.settings));
+  }
+
+  close(): void {
+    this.shutDown({ status: "closed", reason: "viewer-left" });
+  }
+
+  private async run(): Promise<void> {
+    const credentials = await this.createCredentials();
+    while (!this.isClosed()) {
+      const failure = await this.connectOnce(credentials);
+      if (this.isClosed()) return;
+      const delayMs = this.timing.retryDelaysMs[this.retry];
+      if (!this.hasConnected || isFinal(failure.code) || delayMs === undefined) {
+        this.finish(failure);
+        return;
+      }
+      this.connection?.end(endCodeFor(failure.code));
+      credentials.grants.discard();
+      this.retry += 1;
+      this.enter({ status: "reconnecting", route: null, retry: this.retry });
+      this.events.emit("error", failure);
+      await delay(withJitter(delayMs), this.lifetime.signal);
+    }
+  }
+
+  private async createCredentials(): Promise<Credentials> {
+    const { getGrant, machineId } = this.options;
+    try {
+      const sessionKey = await generateSigningKey();
+      return { sessionKey, grants: new GrantSource(getGrant, machineId, sessionKey.publicKey) };
+    } catch (cause) {
+      throw new OpenDeskError("unsupported-browser", "This browser cannot create Ed25519 keys", {
+        cause,
+      });
+    }
+  }
+
+  private async connectOnce({ sessionKey, grants }: Credentials): Promise<OpenDeskError> {
+    const { serverUrl, machineId, hostKey, routes } = this.options;
+    const cursor = new CursorState();
+    try {
+      const connection = new Connection({
+        serverUrl,
+        machineId,
+        hostKey,
+        sessionKey,
+        grants,
+        routes,
+        video: toVideoRequest(this.settings, supportedCodecs()),
+        timing: this.timing,
+        handlers: {
+          channelOpened: (channels) => this.useChannels(channels),
+          control: (message) => {
+            cursor.receive(message);
+            this.receive(message);
+          },
+          pointer: (packet) => cursor.move(packet),
+        },
+      });
+      this.connection = connection;
+      const opened = await connection.open((route) => this.enterRoute(route));
+      return await this.watch(opened, cursor);
+    } catch (error) {
+      return toOpenDeskError(error);
+    }
+  }
+
+  private async watch(opened: OpenConnection, cursor: CursorState): Promise<OpenDeskError> {
+    const { peer, route } = opened;
+    const canControl = opened.canControl && !this.options.viewOnly;
+    const report = await peer.readStats();
+    if (this.isClosed()) return toOpenDeskError(await peer.ended());
+    const connectedAt = Date.now();
+    this.hasConnected = true;
+    if (peer.receiver) this.playback.show(peer.receiver);
+    this.live = new LiveView({
+      connection: { ...opened, canControl },
+      cursor,
+      video: this.options.video,
+      input: this.options.input,
+      display: () => this.display,
+      statsIntervalMs: this.timing.statsIntervalMs,
+      emitStats: (stats) => this.publish(stats),
+      report: (error) => this.events.emit("error", toOpenDeskError(error)),
+    });
+    const relayed = report !== null && isRelayed(report);
+    this.enter({ status: "connected", route, relayed, canControl });
+    const failure = await peer.ended();
+    this.leaveLive();
+    if (Date.now() - connectedAt >= this.timing.stableAfterMs) this.retry = 0;
+    return toOpenDeskError(failure);
+  }
+
+  private useChannels(channels: OpenConnection["peer"]["channels"]): void {
+    this.peerChannels = channels;
+    channels.sendControl(toSettingsMessage(this.settings));
+  }
+
+  private receive(message: ControlFromHost): void {
+    this.live?.receive(message);
+    if (message.type === "notice") this.events.emit("notice", { code: message.code });
+    if (message.type !== "display") return;
+    this.display = { width: message.width, height: message.height };
+    this.events.emit("display", this.display);
+  }
+
+  private publish(stats: SessionStats): void {
+    if (this.current.status === "connected" && this.current.relayed !== stats.relayed) {
+      this.enter({ ...this.current, relayed: stats.relayed });
+    }
+    this.events.emit("stats", stats);
+  }
+
+  private enterRoute(route: Route): void {
+    this.enter(
+      this.hasConnected
+        ? { status: "reconnecting", route, retry: this.retry }
+        : { status: "connecting", route },
+    );
+  }
+
+  private enter(state: SessionState): void {
+    if (this.isClosed()) return;
+    this.current = state;
+    this.events.emit("state", state);
+  }
+
+  private leaveLive(): void {
+    this.live?.dispose();
+    this.live = null;
+    this.peerChannels = null;
+  }
+
+  private finish(failure: OpenDeskError): void {
+    this.shutDown(closedBy(failure), failure);
+  }
+
+  private shutDown(state: ClosedState, failure?: OpenDeskError): void {
+    if (this.isClosed()) return;
+    this.leaveLive();
+    this.lifetime.abort();
+    this.connection?.end(failure ? endCodeFor(failure.code) : "viewer-left");
+    this.playback.dispose();
+    this.current = state;
+    this.events.emit("state", state);
+    if (failure && !isExpectedEnding(failure.code)) this.events.emit("error", failure);
+    this.events.clear();
+  }
+
+  private isClosed(): boolean {
+    return this.lifetime.signal.aborted;
+  }
+}

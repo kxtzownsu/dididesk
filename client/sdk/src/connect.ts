@@ -1,0 +1,20 @@
+import type { StreamSettings } from "./media/settings.ts";
+import { checkOptions, type ConnectOptions } from "./session/options.ts";
+import type { SessionState } from "./session/state.ts";
+import { type SessionEvents, ViewerSession } from "./session/viewer-session.ts";
+import { DEFAULT_TIMING } from "./timing.ts";
+
+export interface Session {
+  readonly state: SessionState;
+  on<Name extends keyof SessionEvents>(
+    name: Name,
+    listener: (value: SessionEvents[Name]) => void,
+  ): () => void;
+  updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void;
+  close(): void;
+}
+
+export function connect(options: ConnectOptions): Session {
+  checkOptions(options);
+  return new ViewerSession(options, DEFAULT_TIMING);
+}

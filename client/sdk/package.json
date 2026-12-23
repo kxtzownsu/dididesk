@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/coinbaselarper/opendesk.git",
+    "url": "git+https://github.com/lucideproxy/opendesk.git",
     "directory": "client/sdk"
   },
   "type": "module",
@@ -19,7 +19,7 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p .",
-    "test": "bun test ./test/unit",
+    "test": "bun test ./test/unit ./test/server",
     "test:browser": "playwright test"
   },
   "dependencies": {

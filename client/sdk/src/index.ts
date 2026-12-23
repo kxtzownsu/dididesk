@@ -1,1 +1,9 @@
-export {};
+export type { NoticeCode, Route } from "@opendesk/protocol";
+export { connect, type Session } from "./connect.ts";
+export type { GetGrant, GrantRequest } from "./connection/grant-source.ts";
+export { type ErrorCode, OpenDeskError, type RouteFailure, type TriedRoute } from "./errors.ts";
+export type { StreamSettings } from "./media/settings.ts";
+export type { ConnectOptions } from "./session/options.ts";
+export type { CloseReason, SessionState } from "./session/state.ts";
+export type { SessionEvents } from "./session/viewer-session.ts";
+export type { SessionStats } from "./stats/stats-monitor.ts";

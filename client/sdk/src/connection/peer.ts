@@ -1,0 +1,367 @@
+import {
+  randomChallenge,
+  signDescription,
+  type SigningKey,
+  verifyDescription,
+} from "@opendesk/grants";
+import type {
+  Candidate,
+  ControlFromHost,
+  EndCode,
+  FromHost,
+  IceServer,
+  PointerPacket,
+  Route,
+  ServerErrorCode,
+  ToViewer,
+  VideoRequest,
+} from "@opendesk/protocol";
+import { OpenDeskError, RouteError } from "../errors.ts";
+import { isAddressedTo } from "../signaling/addressing.ts";
+import type { Signaling } from "../signaling/signaling.ts";
+import { Channels } from "./channels.ts";
+
+type Offer = Extract<FromHost, { type: "session.offer" }>;
+type Ice = Extract<ToViewer, { type: "session.ice" }>;
+
+export type PeerHandlers = {
+  channelOpened: (channels: Channels) => void;
+  control: (message: ControlFromHost) => void;
+  pointer: (packet: PointerPacket) => void;
+};
+
+export type PeerOptions = {
+  signaling: Signaling;
+  machineId: string;
+  hostKey: string;
+  sessionId: string;
+  sessionKey: SigningKey;
+  attempt: number;
+  route: Route;
+  grant: string;
+  video: VideoRequest;
+  routeTimeoutMs: number;
+  disconnectGraceMs: number;
+  endReasonGraceMs: number;
+  handlers: PeerHandlers;
+};
+
+function toRtcServer(server: IceServer): RTCIceServer {
+  const { urls, username, credential } = server;
+  return {
+    urls,
+    ...(username === undefined ? {} : { username }),
+    ...(credential === undefined ? {} : { credential }),
+  };
+}
+
+function toRtcCandidate(candidate: Candidate): RTCIceCandidateInit {
+  return {
+    candidate: candidate.candidate,
+    sdpMid: candidate.sdpMid ?? null,
+    sdpMLineIndex: candidate.sdpMLineIndex ?? null,
+    usernameFragment: candidate.usernameFragment ?? null,
+  };
+}
+
+export class Peer {
+  readonly channels: Channels;
+  private readonly lifetime = new AbortController();
+  private readonly challenge = randomChallenge();
+  private readonly created = Promise.withResolvers<RTCPeerConnection>();
+  private readonly established = Promise.withResolvers<undefined>();
+  private readonly ending = Promise.withResolvers<Error>();
+  private readonly unsubscribe: () => void;
+  private readonly routeTimer: ReturnType<typeof setTimeout>;
+  private dropTimer: ReturnType<typeof setTimeout> | undefined;
+  private connection: RTCPeerConnection | null = null;
+  private videoReceiver: RTCRtpReceiver | null = null;
+  private isConnected = false;
+  private hasOffer = false;
+  private hasAnswered = false;
+  private hasRemoteDescription = false;
+  private readonly remoteCandidates: (Candidate | null)[] = [];
+  private readonly localCandidates: (Candidate | null)[] = [];
+
+  constructor(private readonly options: PeerOptions) {
+    const { signaling, sessionId, attempt, route, grant, video, handlers } = options;
+    this.channels = new Channels(
+      {
+        opened: handlers.channelOpened,
+        message: handlers.control,
+        pointer: handlers.pointer,
+        closed: () => this.expectDrop(options.endReasonGraceMs),
+      },
+      this.lifetime.signal,
+    );
+    this.unsubscribe = signaling.subscribe({
+      message: (message) => this.receive(message),
+      closed: (error) => this.loseSignaling(error),
+    });
+    this.routeTimer = setTimeout(
+      () => this.fail(new RouteError("timeout")),
+      options.routeTimeoutMs,
+    );
+    signaling.send({
+      type: "session.request",
+      sessionId,
+      attempt,
+      route,
+      grant,
+      challenge: this.challenge,
+      video,
+    });
+  }
+
+  get receiver(): RTCRtpReceiver | null {
+    return this.videoReceiver;
+  }
+
+  connected(): Promise<undefined> {
+    const failed = this.ending.promise.then((error) => {
+      throw error;
+    });
+    return Promise.race([this.established.promise, failed]);
+  }
+
+  ended(): Promise<Error> {
+    return this.ending.promise;
+  }
+
+  async readStats(): Promise<RTCStatsReport | null> {
+    if (!this.connection || this.isOver()) return null;
+    return this.connection.getStats();
+  }
+
+  dispose(): void {
+    this.fail(new OpenDeskError("connection-lost", "The connection was closed"));
+  }
+
+  private isOver(): boolean {
+    return this.lifetime.signal.aborted;
+  }
+
+  private fail(error: Error): void {
+    if (this.isOver()) return;
+    this.lifetime.abort();
+    this.unsubscribe();
+    clearTimeout(this.routeTimer);
+    clearTimeout(this.dropTimer);
+    this.connection?.close();
+    this.ending.resolve(error);
+  }
+
+  private lose(): void {
+    this.fail(
+      this.isConnected
+        ? new OpenDeskError("connection-lost", "The connection to the host dropped")
+        : new RouteError("connection-failed"),
+    );
+  }
+
+  private expectDrop(graceMs: number): void {
+    this.dropTimer ??= setTimeout(() => this.lose(), graceMs);
+  }
+
+  private receive(message: ToViewer): void {
+    if (!isAddressedTo(message, this.options)) return;
+    switch (message.type) {
+      case "session.ice":
+        this.create(message);
+        break;
+      case "session.offer":
+        this.answer(message).catch((cause: unknown) =>
+          this.fail(new RouteError("connection-failed", cause)),
+        );
+        break;
+      case "session.candidate":
+        this.addCandidate(message.candidate);
+        break;
+      case "session.reject":
+        this.fail(new OpenDeskError(message.code, `The host refused the session: ${message.code}`));
+        break;
+      case "session.end":
+        this.handleEnd(message.code);
+        break;
+      case "server.error":
+        this.handleServerError(message.code, message.message);
+        break;
+      case "server.presence":
+        if (!message.hostOnline) this.loseHost();
+        break;
+      case "server.ready":
+      case "session.enrolled":
+        break;
+    }
+  }
+
+  private loseSignaling(error: OpenDeskError): void {
+    const isDrop = this.isConnected && error.code === "server-unreachable";
+    this.fail(isDrop ? new OpenDeskError("connection-lost", error.message) : error);
+  }
+
+  private loseHost(): void {
+    if (this.isConnected) return;
+    this.fail(new OpenDeskError("host-offline", "The host is offline"));
+  }
+
+  private handleEnd(code: EndCode): void {
+    switch (code) {
+      case "replaced":
+        this.fail(new OpenDeskError("replaced", "Another viewer took over this session"));
+        break;
+      case "host-stopped":
+        this.fail(new OpenDeskError("host-stopped", "The host ended the session"));
+        break;
+      case "tampered":
+        this.fail(new OpenDeskError("tampered", "The host could not verify this viewer"));
+        break;
+      case "host-disconnected":
+        this.loseHost();
+        break;
+      case "internal":
+      case "viewer-left":
+        this.fail(new OpenDeskError("connection-lost", "The host dropped the session"));
+        break;
+      case "route-failed":
+        this.lose();
+        break;
+      case "access-removed":
+        break;
+    }
+  }
+
+  private handleServerError(code: ServerErrorCode, message: string): void {
+    if (this.isConnected) return;
+    switch (code) {
+      case "route-unavailable":
+      case "relay-limit":
+        this.fail(new RouteError(code));
+        break;
+      case "host-offline":
+        this.loseHost();
+        break;
+      case "rate-limited":
+        this.fail(new OpenDeskError("rate-limited", message));
+        break;
+      case "bad-message":
+      case "internal":
+        this.fail(new OpenDeskError("server-error", message));
+        break;
+    }
+  }
+
+  private create({ iceServers, relayOnly }: Ice): void {
+    if (this.connection) return;
+    const connection = new RTCPeerConnection({
+      iceServers: iceServers.map(toRtcServer),
+      iceTransportPolicy: relayOnly ? "relay" : "all",
+      bundlePolicy: "max-bundle",
+    });
+    this.connection = connection;
+    const { signal } = this.lifetime;
+    connection.addEventListener(
+      "track",
+      ({ track, receiver }) => {
+        if (track.kind === "video") this.videoReceiver = receiver;
+      },
+      { signal },
+    );
+    connection.addEventListener("datachannel", ({ channel }) => this.channels.adopt(channel), {
+      signal,
+    });
+    connection.addEventListener("icecandidate", ({ candidate }) => this.shareCandidate(candidate), {
+      signal,
+    });
+    connection.addEventListener(
+      "connectionstatechange",
+      () => this.follow(connection.connectionState),
+      { signal },
+    );
+    this.created.resolve(connection);
+  }
+
+  private follow(state: RTCPeerConnectionState): void {
+    switch (state) {
+      case "connected":
+        clearTimeout(this.routeTimer);
+        clearTimeout(this.dropTimer);
+        this.dropTimer = undefined;
+        this.isConnected = true;
+        this.established.resolve(undefined);
+        break;
+      case "disconnected":
+        if (this.isConnected) this.expectDrop(this.options.disconnectGraceMs);
+        break;
+      case "failed":
+      case "closed":
+        this.lose();
+        break;
+      case "new":
+      case "connecting":
+        break;
+    }
+  }
+
+  private async answer(offer: Offer): Promise<void> {
+    if (this.hasOffer) return;
+    this.hasOffer = true;
+    const { machineId, hostKey, sessionId, sessionKey, attempt, signaling } = this.options;
+    const identity = { machineId, sessionId, attempt };
+    const isGenuine = await verifyDescription(
+      hostKey,
+      { ...identity, kind: "offer", challenge: this.challenge, sdp: offer.sdp },
+      offer.signature,
+    );
+    if (!isGenuine) {
+      this.fail(new OpenDeskError("tampered", "The offer was not signed by the pinned host key"));
+      return;
+    }
+    const connection = await this.created.promise;
+    if (this.isOver()) return;
+    await connection.setRemoteDescription({ type: "offer", sdp: offer.sdp });
+    this.hasRemoteDescription = true;
+    for (const candidate of this.remoteCandidates.splice(0)) this.addCandidate(candidate);
+    const { sdp = "" } = await connection.createAnswer();
+    const signature = await signDescription(sessionKey, {
+      ...identity,
+      kind: "answer",
+      challenge: offer.challenge,
+      sdp,
+    });
+    await connection.setLocalDescription({ type: "answer", sdp });
+    if (this.isOver()) return;
+    signaling.send({ type: "session.answer", sessionId, attempt, sdp, signature });
+    this.hasAnswered = true;
+    for (const candidate of this.localCandidates.splice(0)) this.sendCandidate(candidate);
+  }
+
+  private addCandidate(candidate: Candidate | null): void {
+    if (!this.connection || !this.hasRemoteDescription) {
+      this.remoteCandidates.push(candidate);
+      return;
+    }
+    this.connection
+      .addIceCandidate(candidate && toRtcCandidate(candidate))
+      .catch((cause: unknown) => {
+        if (!this.isConnected) this.fail(new RouteError("connection-failed", cause));
+      });
+  }
+
+  private shareCandidate(candidate: RTCIceCandidate | null): void {
+    if (candidate?.candidate === "") return;
+    const description = candidate && {
+      candidate: candidate.candidate,
+      sdpMid: candidate.sdpMid,
+      sdpMLineIndex: candidate.sdpMLineIndex,
+      usernameFragment: candidate.usernameFragment,
+    };
+    if (this.hasAnswered) this.sendCandidate(description);
+    else this.localCandidates.push(description);
+  }
+
+  private sendCandidate(candidate: Candidate | null): void {
+    const { signaling, sessionId, attempt } = this.options;
+    signaling.send({ type: "session.candidate", sessionId, attempt, candidate });
+  }
+}
