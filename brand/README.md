@@ -16,7 +16,9 @@ The mark is a screen with a pointer cut out of it. The pointer's tail runs throu
 | `tray.svg`                             | Source for `trayTemplate.png` and `trayTemplate@2x.png`: the host is running.             |
 | `tray-connected.svg`                   | Source for `trayConnectedTemplate.png` and its `@2x`: a person stands next to the screen. |
 | `social.svg`, `social.png`             | Link preview, 1200 by 630.                                                                |
-| `build.ts`, `render.ts`, `render.html` | Regenerate every PNG and the `.icns` from the SVGs.                                       |
+| `desk.png`, `deskAsleep.png`           | The picture in the Mac app's window, online and offline. Draw it at 3x without smoothing. |
+| `scene.ts`                             | Draws both desk pictures from the dither scene in `client/ui`.                            |
+| `build.ts`, `render.ts`, `render.html` | Regenerate every PNG and the `.icns`.                                                     |
 
 ## Rebuild
 

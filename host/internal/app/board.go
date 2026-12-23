@@ -27,6 +27,7 @@ const (
 
 type view struct {
 	started      bool
+	canStartOver bool
 	server       string
 	machineName  string
 	online       bool
@@ -79,6 +80,7 @@ func (v *view) state() tray.State {
 		Problem: v.problem(), Access: accessList(v.issuers), CanRenewRecoveryCode: v.recoverable,
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
 		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
+		CanStartOver: v.canStartOver,
 	}
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
 		state.Notice = notice(issuer)

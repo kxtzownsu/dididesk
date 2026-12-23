@@ -84,6 +84,8 @@ type fakeSecrets struct {
 	values map[string][]byte
 	err    error
 	setErr error
+
+	disowned bool
 }
 
 func (f *fakeSecrets) Get(name string) ([]byte, error) {
@@ -93,8 +95,11 @@ func (f *fakeSecrets) Get(name string) ([]byte, error) {
 		return nil, f.err
 	}
 	value, ok := f.values[name]
-	if !ok {
+	switch {
+	case !ok:
 		return nil, keystore.ErrNotFound
+	case f.disowned:
+		return nil, keystore.ErrOtherBuild
 	}
 	return value, nil
 }
@@ -119,6 +124,7 @@ func (f *fakeSecrets) Delete(name string) error {
 		return keystore.ErrNotFound
 	}
 	delete(f.values, name)
+	f.disowned = false
 	return nil
 }
 
@@ -128,10 +134,16 @@ func (f *fakeSecrets) snapshot() map[string][]byte {
 	return maps.Clone(f.values)
 }
 
+func (f *fakeSecrets) disown() {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.disowned = true
+}
+
 func (f *fakeSecrets) lockUp(everything, writes error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
-	f.err, f.setErr = everything, writes
+	f.err, f.setErr, f.disowned = everything, writes, false
 }
 
 type fakeTray struct {

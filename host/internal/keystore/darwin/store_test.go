@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
@@ -84,6 +86,50 @@ func TestDeleteRemovesOnlyThatSecret(t *testing.T) {
 	if err := store.Delete("first"); err != nil {
 		t.Errorf("deleting twice: %v", err)
 	}
+}
+
+const otherBuildService = "DIDIDESK_KEYSTORE_OTHER_BUILD"
+
+func TestSaveAsAnotherBuild(t *testing.T) {
+	service := os.Getenv(otherBuildService)
+	if service == "" {
+		t.Skip("only runs inside a copy of this test")
+	}
+	store, err := New(service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set(t, store, "host-key", []byte("theirs"))
+}
+
+func TestASecretOfAnotherBuildCanOnlyBeDeleted(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := t.TempDir()
+	run := func(command *exec.Cmd) {
+		t.Helper()
+		command.Dir = folder
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, output)
+		}
+	}
+	store := newThrowawayStore(t, "host-key")
+	t.Setenv(otherBuildService, store.service)
+	t.Setenv("PROGRAM", self)
+	run(exec.CommandContext(t.Context(), "sh", "-c",
+		`cp "$PROGRAM" other && codesign --force --sign - --identifier dev.dididesk.test.other other`))
+	run(exec.CommandContext(t.Context(), "./other", "-test.run", "^TestSaveAsAnotherBuild$"))
+
+	if _, err := store.Get("host-key"); !errors.Is(err, keystore.ErrOtherBuild) {
+		t.Errorf("reading: %v", err)
+	}
+	if err := store.Delete("host-key"); err != nil {
+		t.Fatal(err)
+	}
+	set(t, store, "host-key", []byte("ours"))
+	expect(t, store, "host-key", []byte("ours"))
 }
 
 func TestServicesDoNotSeeEachOther(t *testing.T) {

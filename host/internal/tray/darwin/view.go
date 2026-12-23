@@ -30,26 +30,16 @@ func (v menuView) show() { C.trayViewShowStatusItem(v.ref) }
 
 func (v menuView) render(items []item, image icon) {
 	C.trayViewClear(v.ref)
-	v.fill(v.root(), items)
-	v.setIcon(image)
-}
-
-func (v menuView) fill(target unsafe.Pointer, items []item) {
 	for _, entry := range items {
 		if entry.separator {
-			C.trayMenuAddSeparator(target)
+			C.trayMenuAddSeparator(v.root())
 			continue
 		}
 		withCString(entry.title, func(title *C.char) {
-			if entry.submenu != nil {
-				v.fill(C.trayMenuAddSubmenu(target, title), entry.submenu)
-				return
-			}
-			withCString(entry.payload, func(payload *C.char) {
-				C.trayMenuAddItem(v.ref, target, title, C.int(entry.command), payload, C.bool(entry.checked))
-			})
+			C.trayMenuAddItem(v.ref, title, C.int(entry.command))
 		})
 	}
+	v.setIcon(image)
 }
 
 func (v menuView) setIcon(image icon) (found bool) {
@@ -81,14 +71,6 @@ func titlesOf(target unsafe.Pointer) []string {
 	return titles
 }
 
-func submenuOf(target unsafe.Pointer, index int) unsafe.Pointer {
-	return C.trayMenuSubmenu(target, C.int(index))
-}
-
-func checkedIn(target unsafe.Pointer, index int) bool {
-	return bool(C.trayMenuItemChecked(target, C.int(index)))
-}
-
 func chooseIn(target unsafe.Pointer, index int) { C.trayMenuChooseItem(target, C.int(index)) }
 
 func copyText(pasteboard, text string) {
@@ -107,6 +89,8 @@ func openURL(url string) {
 }
 
 type access struct{ screenRecording, accessibility bool }
+
+func (a access) everything() bool { return a.screenRecording && a.accessibility }
 
 func systemAccess() access {
 	return access{

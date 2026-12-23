@@ -19,6 +19,7 @@ import (
 const (
 	commandQueueSize = 16
 	storeRetryDelay  = 10 * time.Second
+	stopPatience     = 3 * time.Second
 )
 
 type Host struct {
@@ -27,6 +28,7 @@ type Host struct {
 	equipment     equipment
 	board         *board
 	commands      chan func(context.Context) error
+	startingOver  chan struct{}
 	accessChanged chan struct{}
 	tuneNetwork   func(*webrtc.SettingEngine)
 
@@ -50,6 +52,7 @@ func NewHost(options Options, system platform.Platform) *Host {
 		options: options, system: system, equipment: chooseEquipment(options, system),
 		name: options.Name, retryDelay: storeRetryDelay,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
+		startingOver: make(chan struct{}, 1),
 	}
 }
 
@@ -66,8 +69,9 @@ func (h *Host) Run(ctx context.Context) error {
 	}
 	h.board = &board{show: screen.Update}
 	h.board.change(func(v *view) { v.machineName = h.name })
-	finished := make(chan error, 1)
+	finished, idle := make(chan error, 1), make(chan struct{})
 	go func() {
+		defer close(idle)
 		err := h.work(ctx)
 		if err != nil {
 			h.options.Log.Error("the host stopped", "error", err)
@@ -78,7 +82,15 @@ func (h *Host) Run(ctx context.Context) error {
 		}
 		finished <- err
 	}()
-	err = screen.Run(ctx, h.actions(quit))
+	actions := h.actions(quit)
+	actions.Stop = func() {
+		quit()
+		select {
+		case <-idle:
+		case <-time.After(stopPatience):
+		}
+	}
+	err = screen.Run(ctx, actions)
 	quit()
 	return errors.Join(err, <-finished, release())
 }
@@ -113,6 +125,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 	}
 	return tray.Actions{
 		SetServer:           h.setServer,
+		StartOver:           h.askToStartOver,
 		Pair:                func() { command(h.pairAgain) },
 		Disconnect:          func() { command(always(h.disconnect)) },
 		DismissRecoveryCode: func() { command(always(h.dismissRecoveryCode)) },
@@ -155,6 +168,8 @@ func (h *Host) work(ctx context.Context) error {
 			return nil
 		case command := <-h.commands:
 			err = h.obey(ctx, command)
+		case <-h.startingOver:
+			err = h.replaceOtherBuild(ctx)
 		case result := <-paired:
 			err = h.finishPairing(result)
 		case reason := <-ended:
@@ -193,7 +208,7 @@ func (h *Host) start(ctx context.Context) error {
 			return ErrOtherServer
 		}
 	}
-	h.board.change(func(v *view) { v.started = true })
+	h.board.change(func(v *view) { v.started, v.canStartOver = true, false })
 	h.started = true
 	h.board.report(topicStartup, nil)
 	return h.resume(ctx, machine, pending != "")

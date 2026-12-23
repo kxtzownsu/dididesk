@@ -20,13 +20,8 @@ func (s recordingSurface) render(items []item, _ icon) { s.rendered <- titles(it
 
 func (recordingSurface) release() {}
 
-func newHiddenTray() (*Tray, chan []string) {
-	target, rendered, _ := newHiddenTrayWith(&recordingWindows{})
-	return target, rendered
-}
-
-func newHiddenTrayWith(shown *recordingWindows) (*Tray, chan []string, *recordingWindows) {
-	rendered := make(chan []string, 16)
+func newHiddenTray() (*Tray, chan []string, *recordingWindows) {
+	rendered, shown := make(chan []string, 16), &recordingWindows{}
 	target := newTray(
 		func(cgo.Handle) surface { return recordingSurface{rendered} },
 		func(cgo.Handle) windows { return shown },
@@ -35,10 +30,17 @@ func newHiddenTrayWith(shown *recordingWindows) (*Tray, chan []string, *recordin
 }
 
 func TestASlowServerCheckLeavesTheMenuResponsive(t *testing.T) {
-	calls := make(chan string, 32)
-	target, rendered, shown := newHiddenTrayWith(&recordingWindows{live: calls})
-	shown.onAsk = func() { target.submitServer("  desk.example.com \n") }
+	target, rendered, shown := newHiddenTray()
 	target.Update(tray.State{NeedsServer: true})
+	submit := make(chan string, 1)
+	target.access = func() access {
+		select {
+		case address := <-submit:
+			target.submitServer(address)
+		default:
+		}
+		return allGranted
+	}
 
 	asked, answer := make(chan string, 1), make(chan error)
 	actions := tray.Actions{SetServer: func(address string) error {
@@ -49,11 +51,12 @@ func TestASlowServerCheckLeavesTheMenuResponsive(t *testing.T) {
 	returned := make(chan error, 1)
 	mainThreadWork <- func() { returned <- target.Run(ctx, actions) }
 
+	receive(t, rendered)
+	submit <- "  desk.example.com \n"
+	target.Update(tray.State{Status: tray.StatusOffline, NeedsServer: true})
 	if address := receive(t, asked); address != "desk.example.com" {
 		t.Errorf("asked for %q", address)
 	}
-	receive(t, rendered)
-	target.Update(tray.State{Status: tray.StatusOffline, NeedsServer: true})
 	if menu := receive(t, rendered); !slices.Contains(menu, "Dididesk: Offline") {
 		t.Errorf("menu %q", menu)
 	}
@@ -64,19 +67,15 @@ func TestASlowServerCheckLeavesTheMenuResponsive(t *testing.T) {
 	if err := receive(t, returned); err != nil {
 		t.Error(err)
 	}
-	want := []string{"ask server ", "pending", "failed That isn't an address.", "release"}
-	var got []string
-	for len(calls) > 0 {
-		got = append(got, <-calls)
+	if texts := textsOf(shown.home); !slices.Contains(texts, "That isn't an address.") {
+		t.Errorf("page %q", texts)
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("window calls %q, want %q", got, want)
-	}
+	shown.expect(t, "release")
 }
 
 func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
 	for range 2 {
-		target, rendered := newHiddenTray()
+		target, rendered, _ := newHiddenTray()
 		target.Update(tray.State{Status: tray.StatusOffline})
 		ctx, cancel := context.WithCancel(t.Context())
 		returned := make(chan error, 1)
@@ -90,7 +89,7 @@ func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
 			t.Errorf("second render %q", second)
 		}
 		target.Update(tray.State{Status: tray.StatusConnected})
-		if third := receive(t, rendered); !slices.Contains(third, "Dididesk: Connected") {
+		if third := receive(t, rendered); !slices.Contains(third, "Someone is connected") {
 			t.Errorf("third render %q", third)
 		}
 
@@ -103,7 +102,7 @@ func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
 }
 
 func TestRunReturnsWhenAlreadyCancelled(t *testing.T) {
-	target, _ := newHiddenTray()
+	target, _, _ := newHiddenTray()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	returned := make(chan error, 1)
@@ -114,7 +113,7 @@ func TestRunReturnsWhenAlreadyCancelled(t *testing.T) {
 }
 
 func TestRunRefusesToStartOffTheMainThread(t *testing.T) {
-	target, rendered := newHiddenTray()
+	target, rendered, _ := newHiddenTray()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := target.Run(ctx, tray.Actions{}); err == nil {

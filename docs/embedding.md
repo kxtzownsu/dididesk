@@ -147,9 +147,9 @@ async function deleteAsProject(config: Config, userId: string, path: string): Pr
 
 A computer that has lost its connection to the Dididesk server can't be told to disconnect, so a direct connection to it could carry on until someone ends it there.
 
-To take a computer away for good, delete it with `DELETE /api/machines/:id` and the same kind of token, as the example's Remove button does. That ends sessions, makes earlier grants useless and tells the host to forget your key. A computer that's offline at the time keeps your key until someone removes it from the host's menu, though the server refuses it in the meantime.
+To take a computer away for good, delete it with `DELETE /api/machines/:id` and the same kind of token, as the example's Remove button does. That ends sessions, makes earlier grants useless and tells the host to forget your key. A computer that's offline at the time keeps your key until someone removes it in the host's settings, though the server refuses it in the meantime.
 
-If the private key leaks, remove the project in the dashboard, which drops all its computers. Then empty `DIDIDESK_PROJECT_KEY`, run `bun run key` for a new one, register it and have people pair again. Anyone whose computer was offline should remove the old access from the host's menu.
+If the private key leaks, remove the project in the dashboard, which drops all its computers. Then empty `DIDIDESK_PROJECT_KEY`, run `bun run key` for a new one, register it and have people pair again. Anyone whose computer was offline should remove the old access in the host's settings.
 
 ## Reconnects
 

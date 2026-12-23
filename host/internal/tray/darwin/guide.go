@@ -3,7 +3,6 @@
 package darwin
 
 import (
-	"net/url"
 	"unicode"
 	"unicode/utf8"
 
@@ -11,136 +10,84 @@ import (
 )
 
 type windows interface {
-	askServer(address string)
-	serverPending()
-	serverFailed(message string)
-	closeServer()
-	showCode(code, address string, takeFocus bool)
-	updateCode(code, address string)
-	closeCode() bool
-	showRecovery(code string, takeFocus bool)
-	closeRecovery() bool
+	fill(home, settings page)
+	showHome(takeFocus bool)
+	showSettings()
 	release()
 }
 
 type guide struct {
-	windows        windows
-	askedForServer bool
-	submitting     bool
+	windows windows
+	form    serverForm
 
-	owesCode    bool
-	staleCode   string
-	restoreCode bool
-
-	shownRecovery   string
-	restoreRecovery bool
+	staleCode     string
+	launched      bool
+	introduced    bool
+	shownRecovery string
 }
 
-func newGuide(shown windows) *guide { return &guide{windows: shown, owesCode: true} }
+func newGuide(shown windows) *guide { return &guide{windows: shown} }
 
-func (g *guide) ask(address string) {
-	g.askedForServer = true
-	stillChecking := g.submitting
-	g.windows.askServer(address)
-	if stillChecking {
-		g.windows.serverPending()
+func (g *guide) launch(byLoginItem bool) {
+	g.launched = true
+	if !byLoginItem {
+		g.introduced = true
+		g.windows.showHome(true)
 	}
 }
+
+func (g *guide) editServer() {
+	g.form.editing = true
+	g.windows.showHome(true)
+}
+
+func (g *guide) keepServer() { g.form.editing, g.form.failure = false, "" }
 
 func (g *guide) submit(state tray.State) bool {
-	if g.submitting {
+	if g.form.checking {
 		return false
 	}
-	g.submitting, g.staleCode = true, state.PairingCode
-	g.windows.serverPending()
+	g.form.checking, g.form.failure, g.staleCode = true, "", state.PairingCode
 	return true
 }
 
 func (g *guide) answered(err error) {
-	g.submitting = false
+	g.form.checking = false
 	if err != nil {
+		g.staleCode, g.form.failure = "", sentence(err)
+		return
+	}
+	g.keepServer()
+}
+
+func (g *guide) review(state tray.State, granted access) {
+	if !state.CanChangeServer && !state.NeedsServer {
+		g.keepServer()
+	}
+	if state.PairingCode != g.staleCode {
 		g.staleCode = ""
-		g.windows.serverFailed(sentence(err))
+	} else {
+		state.PairingCode = ""
+	}
+	g.windows.fill(homePage(state, granted, g.form), settingsPage(state))
+	g.introduceSetup(state)
+	g.introduceRecoveryCode(state)
+}
+
+func (g *guide) introduceSetup(state tray.State) {
+	needed := state.NeedsServer || state.CanStartOver || state.PairingCode != ""
+	if g.launched && !g.introduced && needed {
+		g.introduced = true
+		g.windows.showHome(true)
+	}
+}
+
+func (g *guide) introduceRecoveryCode(state tray.State) {
+	if state.Status == tray.StatusConnected || state.RecoveryCode == "" || state.RecoveryCode == g.shownRecovery {
 		return
 	}
-	g.owesCode = true
-	g.windows.closeServer()
-}
-
-func (g *guide) review(state tray.State) {
-	g.reviewServer(state)
-	g.reviewPairing(state)
-	g.reviewRecovery(state)
-}
-
-func (g *guide) reviewServer(state tray.State) {
-	switch {
-	case state.NeedsServer:
-		if !g.askedForServer {
-			g.ask(state.Server)
-		}
-	case !state.CanChangeServer && !g.submitting:
-		g.windows.closeServer()
-	}
-}
-
-func (g *guide) reviewPairing(state tray.State) {
-	if state.NeedsServer || state.Status != tray.StatusUnpaired {
-		g.windows.closeCode()
-		g.restoreCode = false
-		return
-	}
-	if state.PairingCode == "" {
-		if g.windows.closeCode() {
-			g.restoreCode = true
-		}
-		return
-	}
-	address := pairingPage(state.Server)
-	switch {
-	case g.owesCode && state.PairingCode != g.staleCode:
-		g.owesCode, g.restoreCode = false, false
-		g.windows.showCode(state.PairingCode, address, true)
-	case g.restoreCode:
-		g.restoreCode = false
-		g.windows.showCode(state.PairingCode, address, false)
-	default:
-		g.windows.updateCode(state.PairingCode, address)
-	}
-}
-
-func (g *guide) reviewRecovery(state tray.State) {
-	switch {
-	case state.Status == tray.StatusConnected:
-		if g.windows.closeRecovery() {
-			g.restoreRecovery = true
-		}
-	case state.RecoveryCode == "":
-		g.windows.closeRecovery()
-		g.restoreRecovery = false
-	case state.RecoveryCode != g.shownRecovery:
-		g.shownRecovery, g.restoreRecovery = state.RecoveryCode, false
-		g.windows.showRecovery(state.RecoveryCode, true)
-	case g.restoreRecovery:
-		g.restoreRecovery = false
-		g.windows.showRecovery(state.RecoveryCode, false)
-	}
-}
-
-func pairingPage(server string) string {
-	page, err := url.JoinPath(server, "pair")
-	if err != nil {
-		return server
-	}
-	return page
-}
-
-func hostName(server string) string {
-	address, err := url.Parse(server)
-	if err != nil || address.Hostname() == "" {
-		return printable(server)
-	}
-	return printable(address.Hostname())
+	g.shownRecovery = state.RecoveryCode
+	g.windows.showHome(true)
 }
 
 func sentence(err error) string {

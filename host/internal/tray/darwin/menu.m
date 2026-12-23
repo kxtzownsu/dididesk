@@ -29,8 +29,7 @@ static __weak ODMenuView *latestView;
 }
 
 - (void)choose:(NSMenuItem *)item {
-  NSString *payload = item.representedObject;
-  trayItemChosen(self.handle, (int)item.tag, (char *)payload.UTF8String);
+  trayItemChosen(self.handle, (int)item.tag, "");
 }
 
 - (void)applyIcon {
@@ -89,29 +88,17 @@ void trayViewClear(void *view) {
   }
 }
 
-void trayMenuAddItem(void *view, void *menu, const char *title, int command, const char *payload,
-                     bool checked) {
+void trayMenuAddItem(void *view, const char *title, int command) {
   @autoreleasepool {
+    ODMenuView *target = viewFrom(view);
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@(title) action:NULL keyEquivalent:@""];
     item.tag = command;
-    item.representedObject = @(payload);
     item.enabled = command != 0;
-    item.state = checked ? NSControlStateValueOn : NSControlStateValueOff;
     if (command != 0) {
-      item.target = viewFrom(view);
+      item.target = target;
       item.action = @selector(choose:);
     }
-    [menuFrom(menu) addItem:item];
-  }
-}
-
-void *trayMenuAddSubmenu(void *menu, const char *title) {
-  @autoreleasepool {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@(title) action:NULL keyEquivalent:@""];
-    item.submenu = [[NSMenu alloc] initWithTitle:@(title)];
-    item.submenu.autoenablesItems = NO;
-    [menuFrom(menu) addItem:item];
-    return (__bridge void *)item.submenu;
+    [target.menu addItem:item];
   }
 }
 
@@ -161,18 +148,6 @@ int trayMenuItemCount(void *menu) {
 char *trayMenuItemTitle(void *menu, int index) {
   @autoreleasepool {
     return strdup([menuFrom(menu) itemAtIndex:index].title.UTF8String);
-  }
-}
-
-bool trayMenuItemChecked(void *menu, int index) {
-  @autoreleasepool {
-    return [menuFrom(menu) itemAtIndex:index].state == NSControlStateValueOn;
-  }
-}
-
-void *trayMenuSubmenu(void *menu, int index) {
-  @autoreleasepool {
-    return (__bridge void *)[menuFrom(menu) itemAtIndex:index].submenu;
   }
 }
 
@@ -255,7 +230,6 @@ bool trayOnMainThread(void) {
 void trayRunLoop(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     [NSApp run];
   }
 }

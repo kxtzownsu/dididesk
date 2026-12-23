@@ -25,118 +25,117 @@ func pretendRunning(t *testing.T, target *Tray) {
 	t.Cleanup(func() { target.setRunning(false) })
 }
 
-func onPanels(t *testing.T, target *Tray, use func(panels)) {
+func onWindows(t *testing.T, target *Tray, use func(appWindows)) {
 	t.Helper()
 	onMain(func() {
-		built := newPanels(target.handle)
+		built := newAppWindows(target.handle)
 		defer built.release()
 		use(built)
 	})
 }
 
-func TestTheServerWindowKeepsWhatWasTypedWhenRefused(t *testing.T) {
-	asked := make(chan string, 2)
-	target := New()
-	target.guide, target.answers = newGuide(&recordingWindows{}), make(chan error, 1)
-	target.effects.actions.SetServer = func(address string) error {
-		asked <- address
-		return errors.New("unused")
-	}
-	pretendRunning(t, target)
-	var empty, pending, refused string
-	onPanels(t, target, func(built panels) {
-		built.fillServer("")
-		empty = describePanel(built.server)
-		typeInto(built.server, "desk.exmaple")
-		clickIn(built.server, "Connect")
-		built.serverPending()
-		pending = describePanel(built.server)
-		built.serverFailed("That server didn't answer.")
-		refused = describePanel(built.server)
-	})
+func newRecordedTray() (*Tray, *recorder) {
+	r, target := newRecorder(), New()
+	target.effects = r.effects()
+	return target, r
+}
 
-	describes(t, empty, "label Connect to your Dididesk server", "field ",
-		"button Not Now [escape]", "button Connect [return]")
-	if !strings.Contains(empty, "https://desk.example.com") {
-		t.Errorf("no example:\n%s", empty)
-	}
-	describes(t, pending, "field desk.exmaple", "label Connecting…", "button Connect [return] disabled")
+func TestTheServerFormKeepsWhatWasTypedWhileChecking(t *testing.T) {
+	target, r := newRecordedTray()
+	state := tray.State{NeedsServer: true, CanChangeServer: true}
+	var empty, checking, refused string
+	onWindows(t, target, func(built appWindows) {
+		built.home.fill(homePage(state, allGranted, serverForm{}))
+		empty = built.home.describe()
+		built.home.typeText("desk.exmaple")
+		built.home.click("Connect")
+		built.home.fill(homePage(state, allGranted, serverForm{checking: true}))
+		checking = built.home.describe()
+		built.home.fill(homePage(state, allGranted, serverForm{failure: "That server didn't answer."}))
+		refused = built.home.describe()
+	})
+	describes(t, empty, "label Connect to your server", "field ", "button Connect [return]")
+	describes(t, checking, "field desk.exmaple", "label Connecting…", "button Connect [return] disabled")
 	describes(t, refused, "field desk.exmaple", "label That server didn't answer.", "button Connect [return]")
-	if address := receive(t, asked); address != "desk.exmaple" {
-		t.Errorf("sent %q", address)
-	}
+	r.expect(t, "submit desk.exmaple")
 }
 
 func TestChangingTheServerStartsFromTheCurrentAddress(t *testing.T) {
+	state := tray.State{Server: server, CanChangeServer: true}
 	var got string
-	onPanels(t, New(), func(built panels) {
-		built.fillServer("https://desk.example.com")
-		got = describePanel(built.server)
+	onWindows(t, New(), func(built appWindows) {
+		built.home.fill(homePage(state, allGranted, serverForm{editing: true}))
+		built.home.typeText("abandoned")
+		built.home.fill(homePage(state, allGranted, serverForm{}))
+		built.home.fill(homePage(state, allGranted, serverForm{editing: true}))
+		got = built.home.describe()
 	})
-	describes(t, got, "field https://desk.example.com")
+	describes(t, got, "field "+server)
 }
 
-func TestTheCodeWindowShowsWhereToEnterTheCodeAndCopiesIt(t *testing.T) {
-	r := newRecorder()
-	target := New()
-	target.effects = r.effects()
+func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
+	target, r := newRecordedTray()
 	var first, copied, renewed string
-	onPanels(t, target, func(built panels) {
-		built.fillCode("ABCDE-FGHJK-MNPQR-STVWX", page)
-		first = describePanel(built.code)
-		clickIn(built.code, "Copy Code")
-		copied = describePanel(built.code)
-		built.fillCode("22222-22222-22222-22222", page)
-		renewed = describePanel(built.code)
+	onWindows(t, target, func(built appWindows) {
+		built.home.fill(home(unpaired("ABCDE-FGHJK-MNPQR-STVWX")))
+		first = built.home.describe()
+		built.home.click("Copy Code")
+		built.home.fill(home(unpaired("ABCDE-FGHJK-MNPQR-STVWX")))
+		copied = built.home.describe()
+		built.home.fill(home(unpaired("22222-22222-22222-22222")))
+		renewed = built.home.describe()
 	})
-
-	describes(t, first, "label Pair this Mac", "label "+page, "label ABCDE-FGHJK-MNPQR-STVWX",
-		"button Copy Code [return]", "button Done [escape]")
-	describes(t, copied, "button Copied [return]")
-	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code [return]")
+	describes(t, first, "label ABCDE-FGHJK-MNPQR-STVWX", "button Copy Code", "button Open Page [return]")
+	describes(t, copied, "button Copied")
+	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code")
 	r.expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX")
 }
 
-func TestTheRecoveryWindowExplainsCopiesAndRecordsThatItWasSaved(t *testing.T) {
+func TestTheRecoveryCodeIsShownCopiedAndSaved(t *testing.T) {
 	const code = "01234-56789-ABCDE-FGHJK-MNPQR-S"
-	r := newRecorder()
-	target := New()
-	target.effects = r.effects()
+	target, r := newRecordedTray()
 	var got string
-	onPanels(t, target, func(built panels) {
-		built.fillRecovery(code)
-		got = describePanel(built.recovery)
-		clickIn(built.recovery, "Copy Code")
-		clickIn(built.recovery, "I've Saved It")
+	onWindows(t, target, func(built appWindows) {
+		built.home.fill(home(paired(tray.StatusReady, code)))
+		got = built.home.describe()
+		built.home.click("Copy Code")
+		built.home.click("I've Saved It")
 	})
-
-	describes(t, got, "label Save your recovery code", "label "+code,
-		"button I've Saved It []", "button Copy Code [return]")
-	for _, words := range []string{"another browser later, without anyone at this Mac", "shown only once", "Don't share it"} {
-		if !strings.Contains(got, words) {
-			t.Errorf("window does not say %q:\n%s", words, got)
-		}
-	}
+	describes(t, got, "label Save your recovery code", "label "+code)
 	r.expect(t, "copy "+code, "saved")
 }
 
-func TestAnUnshownCodeWindowIsNotFilledByUpdates(t *testing.T) {
-	var got string
-	var closed bool
-	onPanels(t, New(), func(built panels) {
-		built.updateCode("SECRET", page)
-		got = describePanel(built.code)
-		closed = built.closeCode() || built.closeRecovery()
-	})
-	if strings.Contains(got, "SECRET") || closed {
-		t.Errorf("closed=%v window %s", closed, got)
+func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
+	target, r := newRecordedTray()
+	state := tray.State{
+		Status: tray.StatusReady, Server: server, CanStartAtLogin: true, StartAtLogin: true, CanRenewRecoveryCode: true,
+		Access: []tray.Access{{ID: "one", Name: "Chrome", Fingerprint: "AB12"}},
 	}
+	target.Update(state)
+	var got string
+	onWindows(t, target, func(built appWindows) {
+		built.settings.fill(settingsPage(state))
+		got = built.settings.describe()
+		built.settings.click("Start at login")
+	})
+	describes(t, got, "switch Start at login on", "label Chrome", "button Remove…", "button New Code…")
+	r.expect(t, "start at login false")
+
+	onWindows(t, target, func(built appWindows) {
+		built.settings.fill(settingsPage(state))
+		built.settings.click("Remove…")
+		built.settings.click("New Code…")
+	})
+	r.expectAnyOrder(t, "remove one", "renew")
 }
 
-func TestTextFieldsGetTheEditingShortcuts(t *testing.T) {
+func TestTheAppHasTheUsualMenus(t *testing.T) {
 	var got string
-	onPanels(t, New(), func(panels) { got = editShortcuts() })
-	describes(t, got, "x cut:", "c copy:", "v paste:", "a selectAll:", "z undo:", "w performClose:")
+	onMain(func() { got = describeMenus() })
+	describes(t, got,
+		"Dididesk > Settings… [,] openSettings", "Dididesk > Hide Dididesk [h] hide:", "Dididesk > Quit Dididesk [q] terminate:",
+		"Edit > Cut [x] cut:", "Edit > Copy [c] copy:", "Edit > Paste [v] paste:", "Edit > Select All [a] selectAll:",
+		"Edit > Undo [z] undo:", "Window > Close [w] performClose:", "Window > Dididesk [0] openHome")
 }
 
 func TestAnswersReachTheWindow(t *testing.T) {
@@ -145,11 +144,11 @@ func TestAnswersReachTheWindow(t *testing.T) {
 	target.guide, target.answers = newGuide(shown), make(chan error, 1)
 	target.surface = recordingSurface{make(chan []string, 1)}
 	target.access = func() access { return allGranted }
-	pretendRunning(t, target)
 	target.Update(tray.State{NeedsServer: true, CanChangeServer: true})
+	pretendRunning(t, target)
 	target.answers <- errors.New("no")
 	target.render()
-	if got := shown.take(); len(got) == 0 || got[0] != "failed No." {
-		t.Errorf("calls %q", got)
+	if got := textsOf(shown.home); !strings.Contains(strings.Join(got, "\n"), "No.") {
+		t.Errorf("page %q", got)
 	}
 }

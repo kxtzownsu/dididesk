@@ -24,6 +24,7 @@ func (r *recorder) effects() effects {
 	record := func(name string) func() { return func() { r.events <- name } }
 	return effects{
 		actions: tray.Actions{
+			StartOver:           record("start over"),
 			Pair:                record("pair"),
 			Disconnect:          record("disconnect"),
 			DismissRecoveryCode: record("saved"),
@@ -41,7 +42,11 @@ func (r *recorder) effects() effects {
 		},
 		requestScreenRecording: record("ask for screen recording"),
 		requestAccessibility:   record("ask for accessibility"),
-		askServer:              func(address string) { r.events <- "ask server " + address },
+		editServer:             record("edit server"),
+		keepServer:             record("keep server"),
+		submitServer:           func(address string) { r.events <- "submit " + address },
+		showHome:               record("show home"),
+		showSettings:           record("show settings"),
 	}
 }
 
@@ -61,6 +66,18 @@ func (r *recorder) expect(t *testing.T, want ...string) {
 	}
 }
 
+func (r *recorder) expectAnyOrder(t *testing.T, want ...string) {
+	t.Helper()
+	var got []string
+	for range want {
+		got = append(got, receive(t, r.events))
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("effects %q, want %q", got, want)
+	}
+}
+
 func TestAClickAsksForThePermissionThenOpensItsPane(t *testing.T) {
 	const base = "open x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?"
 	r := newRecorder()
@@ -68,6 +85,22 @@ func TestAClickAsksForThePermissionThenOpensItsPane(t *testing.T) {
 	r.expect(t, "ask for screen recording", base+"Privacy_ScreenCapture")
 	r.effects().perform(commandAllowAccessibility, "", tray.State{})
 	r.expect(t, "ask for accessibility", base+"Privacy_Accessibility")
+}
+
+func TestWindowButtonsReachTheirEffects(t *testing.T) {
+	r := newRecorder()
+	for _, press := range []struct {
+		command command
+		payload string
+	}{
+		{commandAskServer, ""}, {commandCancelServer, ""}, {commandSubmitServer, "desk.example.com"},
+		{commandOpenPage, "https://desk.example.com/pair"}, {commandShowHome, ""}, {commandShowSettings, ""},
+		{commandCopy, "CODE"},
+	} {
+		r.effects().perform(press.command, press.payload, tray.State{})
+	}
+	r.expect(t, "edit server", "keep server", "submit desk.example.com", "open https://desk.example.com/pair",
+		"show home", "show settings", "copy CODE")
 }
 
 func TestRemovingAccessNeedsConfirmation(t *testing.T) {
@@ -97,6 +130,17 @@ func TestRemovingAccessNeedsConfirmation(t *testing.T) {
 	}
 }
 
+func TestStartingOverNeedsConfirmation(t *testing.T) {
+	r := newRecorder()
+	r.answer = false
+	r.effects().perform(commandStartOver, "", tray.State{})
+	r.expect(t)
+
+	r.answer = true
+	r.effects().perform(commandStartOver, "", tray.State{})
+	r.expect(t, "start over")
+}
+
 func TestANewRecoveryCodeNeedsConfirmation(t *testing.T) {
 	r := newRecorder()
 	r.answer = false
@@ -116,7 +160,7 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	quiet.actions = tray.Actions{}
 	state := tray.State{Access: []tray.Access{{ID: "1"}}}
 	for _, chosen := range []command{
-		commandPair, commandDisconnect, commandDismissRecoveryCode, commandRenewRecoveryCode,
+		commandPair, commandStartOver, commandDisconnect, commandDismissRecoveryCode, commandRenewRecoveryCode,
 		commandRemoveAccess, commandDismissNotice, commandSetStartAtLogin, commandQuit, commandNone,
 	} {
 		quiet.perform(chosen, "1", state)

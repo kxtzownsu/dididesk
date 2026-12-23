@@ -65,9 +65,21 @@ OSStatus keychainUpdate(const char *service, const char *account, const void *va
   return status;
 }
 
+static OSStatus deleteFromOtherBuild(const char *service, const char *account) {
+  SecKeychainItemRef item = NULL;
+  OSStatus status = SecKeychainFindGenericPassword(
+      NULL, (UInt32)strlen(service), service, (UInt32)strlen(account), account, NULL, NULL, &item);
+  if (status != errSecSuccess) {
+    return status;
+  }
+  status = SecKeychainItemDelete(item);
+  CFRelease(item);
+  return status;
+}
+
 OSStatus keychainDelete(const char *service, const char *account) {
   CFMutableDictionaryRef query = newItemQuery(service, account);
   OSStatus status = SecItemDelete(query);
   CFRelease(query);
-  return status;
+  return status == errSecInvalidOwnerEdit ? deleteFromOtherBuild(service, account) : status;
 }

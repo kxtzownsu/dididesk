@@ -3,6 +3,7 @@
 package darwin
 
 /*
+#include "app.h"
 #include "menu.h"
 */
 import "C"
@@ -29,6 +30,7 @@ type surface interface {
 type Tray struct {
 	newSurface func(cgo.Handle) surface
 	newWindows func(cgo.Handle) windows
+	prepare    func(cgo.Handle)
 	access     func() access
 	handle     cgo.Handle
 
@@ -45,14 +47,19 @@ type Tray struct {
 var _ tray.Tray = (*Tray)(nil)
 
 func New() *Tray {
-	return newTray(
+	created := newTray(
 		func(handle cgo.Handle) surface { return newMenuView(handle) },
-		func(handle cgo.Handle) windows { return newPanels(handle) },
+		func(handle cgo.Handle) windows { return newAppWindows(handle) },
 	)
+	created.prepare = becomeApp
+	return created
 }
 
 func newTray(newSurface func(cgo.Handle) surface, newWindows func(cgo.Handle) windows) *Tray {
-	created := &Tray{newSurface: newSurface, newWindows: newWindows, access: systemAccess, effects: systemEffects()}
+	created := &Tray{
+		newSurface: newSurface, newWindows: newWindows, prepare: func(cgo.Handle) {},
+		access: systemAccess, effects: systemEffects(),
+	}
 	created.handle = cgo.NewHandle(created)
 	return created
 }
@@ -66,10 +73,14 @@ func (t *Tray) Run(ctx context.Context, actions tray.Actions) error {
 	}
 	defer t.setRunning(false)
 
+	t.prepare(t.handle)
 	shown := t.newWindows(t.handle)
 	defer shown.release()
 	t.guide, t.answers = newGuide(shown), make(chan error, 1)
-	t.effects.actions, t.effects.askServer = actions, t.guide.ask
+	t.effects.actions = actions
+	t.effects.editServer, t.effects.keepServer = t.guide.editServer, t.guide.keepServer
+	t.effects.submitServer = t.submitServer
+	t.effects.showHome, t.effects.showSettings = func() { shown.showHome(true) }, shown.showSettings
 	t.surface = t.newSurface(t.handle)
 	defer t.surface.release()
 	t.surface.show()
@@ -117,7 +128,7 @@ func (t *Tray) render() {
 	}
 	granted := t.access()
 	t.surface.render(menu(state, granted), iconFor(state, granted))
-	t.guide.review(state)
+	t.guide.review(state, granted)
 }
 
 func (t *Tray) submitServer(address string) {
@@ -137,26 +148,25 @@ func trayRender(handle C.uintptr_t) {
 	cgo.Handle(handle).Value().(*Tray).render()
 }
 
-//export trayServerSubmitted
-func trayServerSubmitted(handle C.uintptr_t, address *C.char) {
-	cgo.Handle(handle).Value().(*Tray).submitServer(C.GoString(address))
-}
-
-//export trayCodeCopied
-func trayCodeCopied(handle C.uintptr_t, code *C.char) {
-	cgo.Handle(handle).Value().(*Tray).effects.copy(C.GoString(code))
-}
-
-//export trayRecoverySaved
-func trayRecoverySaved(handle C.uintptr_t) {
-	target := cgo.Handle(handle).Value().(*Tray)
-	state, _ := target.current()
-	target.effects.perform(commandDismissRecoveryCode, "", state)
-}
-
 //export trayItemChosen
 func trayItemChosen(handle C.uintptr_t, chosen C.int, payload *C.char) {
 	target := cgo.Handle(handle).Value().(*Tray)
 	state, _ := target.current()
 	target.effects.perform(command(chosen), C.GoString(payload), state)
+	renderOnMainThread(target.handle)
+}
+
+//export trayLaunched
+func trayLaunched(handle C.uintptr_t, byLoginItem C.bool) {
+	target := cgo.Handle(handle).Value().(*Tray)
+	target.guide.launch(bool(byLoginItem))
+	target.render()
+}
+
+//export trayTerminating
+func trayTerminating(handle C.uintptr_t) {
+	target := cgo.Handle(handle).Value().(*Tray)
+	if stop := target.effects.actions.Stop; stop != nil {
+		stop()
+	}
 }

@@ -22,7 +22,11 @@ type effects struct {
 	copy                   func(text string)
 	openURL                func(url string)
 	confirm                func(confirmation) bool
-	askServer              func(address string)
+	editServer             func()
+	keepServer             func()
+	submitServer           func(address string)
+	showHome               func()
+	showSettings           func()
 	requestScreenRecording func()
 	requestAccessibility   func()
 }
@@ -41,6 +45,8 @@ func (e effects) perform(chosen command, payload string, state tray.State) {
 	switch chosen {
 	case commandPair:
 		start(e.actions.Pair)
+	case commandStartOver:
+		e.startOver()
 	case commandDisconnect:
 		start(e.actions.Disconnect)
 	case commandDismissRecoveryCode:
@@ -62,9 +68,29 @@ func (e effects) perform(chosen command, payload string, state tray.State) {
 	case commandCopy:
 		e.copy(payload)
 	case commandAskServer:
-		e.askServer(state.Server)
+		e.editServer()
+	case commandCancelServer:
+		e.keepServer()
+	case commandSubmitServer:
+		e.submitServer(payload)
+	case commandOpenPage:
+		e.openURL(payload)
+	case commandShowHome:
+		e.showHome()
+	case commandShowSettings:
+		e.showSettings()
 	case commandQuit:
 		start(e.actions.Quit)
+	}
+}
+
+func (e effects) startOver() {
+	if e.confirm(confirmation{
+		question: "Start over on this Mac?",
+		detail:   "The old pairing is erased. You enter your server and a new pairing code again.",
+		action:   "Start Over",
+	}) {
+		start(e.actions.StartOver)
 	}
 }
 

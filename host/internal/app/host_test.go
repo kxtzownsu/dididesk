@@ -241,6 +241,63 @@ func TestHostStartsOnceTheKeychainUnlocks(t *testing.T) {
 	}
 }
 
+func TestAPairingOfAnotherBuildIsReplacedOnlyWhenAsked(t *testing.T) {
+	rig := newRig(t)
+	rig.pairBefore(t, protocol.IssuerDevice)
+	before := rig.system.secrets.snapshot()
+	rig.system.secrets.disown()
+	rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the way out", func(state tray.State) bool { return state.CanStartOver })
+	if state.Problem == "" || state.NeedsServer || state.PairingCode != "" {
+		t.Fatalf("shows %+v", state)
+	}
+	menu.actions.Pair()
+	time.Sleep(50 * time.Millisecond)
+	rig.expectUntouched(t, before)
+
+	menu.actions.StartOver()
+	state = menu.await(t, "a new code", hasCode)
+	if state.CanStartOver || state.Problem != "" {
+		t.Fatalf("shows %+v", state)
+	}
+}
+
+func TestStartingOverKeepsAPairingThatCanBeRead(t *testing.T) {
+	rig := newRig(t)
+	rig.retryDelay = time.Hour
+	rig.pairBefore(t, protocol.IssuerDevice)
+	before := rig.system.secrets.snapshot()
+	rig.system.secrets.disown()
+	rig.start(t)
+	menu := rig.system.tray
+	menu.await(t, "the way out", func(state tray.State) bool { return state.CanStartOver })
+	rig.system.secrets.lockUp(nil, nil)
+	menu.actions.StartOver()
+	menu.await(t, "the host to be ready", isReady)
+	menu.actions.StartOver()
+	time.Sleep(50 * time.Millisecond)
+	rig.expectUntouched(t, before)
+}
+
+func TestStoppingWaitsForTheLastSave(t *testing.T) {
+	rig := newRig(t)
+	rig.retryDelay = time.Hour
+	rig.pairBefore(t, protocol.IssuerDevice)
+	stop := rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the host to be ready", isReady)
+	rig.system.secrets.lockUp(nil, errLocked)
+	menu.actions.RemoveAccess(state.Access[0].ID)
+	menu.await(t, "the warning", func(state tray.State) bool { return state.Problem != "" })
+	rig.system.secrets.lockUp(nil, nil)
+	menu.actions.Stop()
+	if saved, err := rig.vault().Load(); err != nil || len(saved.Access.Issuers()) != 0 {
+		t.Fatalf("the removal was lost: %v", err)
+	}
+	must(t, stop())
+}
+
 func TestAnUnsavedRemovalStaysVisibleUntilItIsSaved(t *testing.T) {
 	rig := newRig(t)
 	machine := rig.pairBefore(t, protocol.IssuerDevice)

@@ -33,6 +33,7 @@ type State struct {
 	Server          string
 	NeedsServer     bool
 	CanChangeServer bool
+	CanStartOver    bool
 
 	Access               []Access
 	CanRenewRecoveryCode bool
@@ -43,6 +44,7 @@ type State struct {
 
 type Actions struct {
 	SetServer           func(address string) error
+	StartOver           func()
 	Pair                func()
 	Disconnect          func()
 	DismissRecoveryCode func()
@@ -51,6 +53,7 @@ type Actions struct {
 	DismissNotice       func()
 	SetStartAtLogin     func(enabled bool)
 	Quit                func()
+	Stop                func()
 }
 
 type Tray interface {

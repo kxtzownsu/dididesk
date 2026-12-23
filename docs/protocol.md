@@ -77,7 +77,7 @@ The host can replace the recovery code at any time. The old code stops working, 
 
 The host drops an issuer in three cases, ends that issuer's sessions with `access-removed` and forgets its key:
 
-- Someone removes it in the host's own menu.
+- Someone removes it in the host's own settings.
 - `server.revoked` names it, because its device was removed on the server.
 - It's missing from `issuers` in `server.ready`, which lists every key the server would admit for this machine. This covers removals that happened while the host was offline.
 
