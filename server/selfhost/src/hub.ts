@@ -8,6 +8,7 @@ import {
   SignalingRoom,
 } from "@opendesk/server";
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
+import { createAlarms } from "./alarms.ts";
 import { describeError } from "./errors.ts";
 
 export type SocketData = { peer: Peer; connection?: Connection };
@@ -50,6 +51,7 @@ class Connection implements RoomConnection {
 
 export type MemoryHub = SignalingHub & {
   websocket: WebSocketHandler<SocketData>;
+  resumeLeases(machineIds: readonly string[]): void;
   close(): Promise<void>;
 };
 
@@ -62,12 +64,13 @@ export function createMemoryHub(
   const pending = new Set<Promise<void>>();
   let closing = false;
 
-  function track(work: Promise<void>, connection: Connection): void {
-    const { machineId } = connection.peer;
+  const alarms = createAlarms(services.clock, wake);
+
+  function track(work: Promise<void>, machineId: string, connection?: Connection): void {
     const settled = work.catch((error: unknown) => {
       const message = "signaling failed";
       log({ level: "error", message, machineId, error: describeError(error) });
-      connection.close(FAILED.code, FAILED.reason);
+      connection?.close(FAILED.code, FAILED.reason);
     });
     pending.add(settled);
     void settled.finally(() => pending.delete(settled));
@@ -78,17 +81,25 @@ export function createMemoryHub(
     const occupancy = occupied.get(peer.machineId);
     if (!occupancy?.connections.delete(connection)) return;
     if (occupancy.connections.size === 0) occupied.delete(peer.machineId);
-    track(occupancy.room.leave(peer), connection);
+    track(occupancy.room.leave(peer), peer.machineId, connection);
+  }
+
+  function createOccupancy(): Occupancy {
+    const connections = new Set<Connection>();
+    const openConnections = () => [...connections].filter((connection) => connection.open);
+    const room = new SignalingRoom(services, openConnections, alarms.wakeAt);
+    return { connections, room };
   }
 
   function occupy(machineId: string): Occupancy {
-    const existing = occupied.get(machineId);
-    if (existing) return existing;
-    const connections = new Set<Connection>();
-    const openConnections = () => [...connections].filter((connection) => connection.open);
-    const occupancy = { connections, room: new SignalingRoom(services, openConnections) };
+    const occupancy = occupied.get(machineId) ?? createOccupancy();
     occupied.set(machineId, occupancy);
     return occupancy;
+  }
+
+  function wake(machineId: string): void {
+    const { room } = occupied.get(machineId) ?? createOccupancy();
+    track(room.wake(machineId), machineId);
   }
 
   return {
@@ -99,13 +110,13 @@ export function createMemoryHub(
         socket.data.connection = connection;
         const occupancy = occupy(socket.data.peer.machineId);
         occupancy.connections.add(connection);
-        track(occupancy.room.join(connection), connection);
+        track(occupancy.room.join(connection), socket.data.peer.machineId, connection);
       },
       message(socket, data) {
         const { connection, peer } = socket.data;
         const occupancy = occupied.get(peer.machineId);
         if (!connection || !occupancy?.connections.has(connection)) return;
-        track(occupancy.room.receive(connection, data), connection);
+        track(occupancy.room.receive(connection, data), peer.machineId, connection);
       },
       close(socket) {
         if (socket.data.connection) detach(socket.data.connection);
@@ -125,20 +136,27 @@ export function createMemoryHub(
       const online = machineIds.filter((id) => occupied.get(id)?.room.hostOnline());
       return Promise.resolve(new Set(online));
     },
+    async endSessions(machineId) {
+      await occupied.get(machineId)?.room.endSessions();
+    },
     async disconnectMachine(machineId) {
       await occupied.get(machineId)?.room.disconnectAll();
     },
     async disconnectIssuer(machineId, issuer) {
       await occupied.get(machineId)?.room.disconnectIssuer(issuer);
     },
+    resumeLeases(machineIds) {
+      for (const machineId of machineIds) wake(machineId);
+    },
     async close() {
       closing = true;
+      alarms.stop();
       for (const { connections } of [...occupied.values()]) {
         for (const connection of [...connections]) {
           connection.close(GOING_AWAY.code, GOING_AWAY.reason);
         }
       }
-      await Promise.all(pending);
+      while (pending.size > 0) await Promise.all(pending);
     },
   };
 }

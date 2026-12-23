@@ -18,11 +18,9 @@ for name in AUTH_SECRET COTURN_SECRET; do
 done
 
 cat <<NEXT
-Edit $(pwd)/.env, then create your account while sign-up is open:
+Edit $(pwd)/.env, then run:
 
-  SIGNUP=true docker compose up -d --build
+  docker compose up -d --build
 
-Sign up in the browser, then close sign-up again:
-
-  docker compose up -d
+Create your account at https://<your domain> straight away. Sign-up closes after the first one.
 NEXT

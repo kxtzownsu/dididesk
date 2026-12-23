@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { randomChallenge, randomId } from "@opendesk/grants";
 import { signalingProtocols } from "@opendesk/protocol";
 import { pairMachine } from "./support/paired-machine.ts";
 import { DASHBOARD_FIXTURE, temporaryFolder } from "./support/selfhost-server.ts";
@@ -89,6 +90,54 @@ describe("server process", () => {
     expect(machine?.lastSeenAt).toBeNumber();
     second.child.kill("SIGINT");
     expect(await second.child.exited).toBe(0);
+  }, 30_000);
+
+  test("gives up a live relay session before it exits", async () => {
+    const settings = await environment({
+      COTURN_URLS: "turn:turn.desk.example:3478",
+      COTURN_SECRET: "shared",
+    });
+    const running = await start(settings);
+    const owner = await pairMachine(running.url);
+    const open = (role: string, token: string) => {
+      const socket = new WebSocket(
+        `${running.url.replace("http", "ws")}/api/signal/${owner.machineId}?role=${role}`,
+        signalingProtocols(token),
+      );
+      const next = () =>
+        new Promise<string>((resolve) => {
+          socket.addEventListener("message", (event) => resolve(String(event.data)), {
+            once: true,
+          });
+        });
+      return { socket, next };
+    };
+    const host = open("host", await owner.hostToken());
+    await host.next();
+    const grant = await owner.grant();
+    const viewer = open("viewer", grant);
+    await viewer.next();
+    viewer.socket.send(
+      JSON.stringify({
+        type: "session.request",
+        sessionId: randomId(),
+        attempt: 1,
+        route: "coturn",
+        grant,
+        challenge: randomChallenge(),
+        video: { codecs: ["h264-high"], maxWidth: 1280, maxHeight: 720, maxFps: 30 },
+      }),
+    );
+    expect(await viewer.next()).toContain("session.ice");
+
+    running.child.kill("SIGTERM");
+    expect(await running.child.exited).toBe(0);
+    expect(await new Response(running.child.stderr).text()).toBe("");
+    const database = new Database(settings.OPENDESK_DATABASE, { readonly: true });
+    expect(database.query("SELECT count(*) AS remaining FROM relay_leases").get()).toEqual({
+      remaining: 0,
+    });
+    database.close();
   }, 30_000);
 
   test("keeps the database in write-ahead mode", async () => {
