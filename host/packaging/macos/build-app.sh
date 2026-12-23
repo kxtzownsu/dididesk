@@ -48,7 +48,8 @@ app=$(cd "$output" && pwd)/Dididesk.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/dididesk-host"
-cp "$brand/Dididesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$app/Contents/Resources/"
+cp "$brand/Dididesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$brand"/desk{,Asleep}.png \
+  "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$packaging/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 

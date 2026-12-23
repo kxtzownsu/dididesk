@@ -6,6 +6,7 @@ import { CenteredCard } from "../../components/page.tsx";
 export function NoMachines() {
   return (
     <CenteredCard
+      scene="desk"
       title="No machines yet"
       description="Install Dididesk on your Mac and set its server to this address."
     >

@@ -8,7 +8,7 @@ const DOTS: Record<Exclude<StatusTone, "busy">, string> = {
   ok: "bg-online",
   warn: "bg-warning",
   bad: "bg-destructive",
-  idle: "bg-ring",
+  idle: "bg-muted-foreground",
 };
 
 type StatusProps = { tone: StatusTone; className?: string; children: ReactNode };

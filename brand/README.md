@@ -16,6 +16,8 @@ The mark is a screen with a pointer cut out of it. The pointer's tail runs throu
 | `tray.svg`                             | Source for `trayTemplate.png` and `trayTemplate@2x.png`: the host is running.             |
 | `tray-connected.svg`                   | Source for `trayConnectedTemplate.png` and its `@2x`: a person stands next to the screen. |
 | `social.svg`, `social.png`             | Link preview, 1200 by 630.                                                                |
+| `desk.png`, `deskAsleep.png`           | The picture in the Mac app's window, online and offline. Draw it at 3x without smoothing. |
+| `scene.ts`                             | Draws both desk pictures from the dither scene in `client/ui`.                            |
 | `build.ts`, `render.ts`, `render.html` | Regenerate every PNG and the `.icns`.                                                     |
 
 ## Rebuild
@@ -38,6 +40,5 @@ The build needs macOS and Google Chrome. Set `CHROME_PATH` if Chrome is somewher
 
 - On black, the mark is ink `#f5f3fb`. On white, it is black. Use one flat colour.
 - Violet `#7c5cff` is for the favicon and for a single accent use.
-- The app icon is flat: near-black `#171717` with the pointer in `#fafafa`.
-- Only the social image uses the two-tone version: violet `#5f3bf5` with `#4421c9` dither, and the pointer in ink.
+- Only the app icon and the social image use the two-tone version: violet `#5f3bf5` with `#4421c9` dither, and the pointer in ink.
 - The tray images are black with transparency. Load them as template images so macOS picks the colour. The connected image is 24 pt wide and the other is 16 pt wide.

@@ -1,6 +1,9 @@
 import type { Machine } from "@dididesk/protocol";
-import { Ellipsis, Info, Monitor, Pencil, Trash2, Unplug } from "lucide-react";
+import { DitherCanvas } from "@dididesk/ui";
+import { cn } from "cn";
+import { Ellipsis, Info, Pencil, Trash2, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,20 +11,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { ItemActions, ItemContent, ItemTitle } from "@/components/ui/item";
 import { Status } from "../../components/status.tsx";
 import { presence } from "../../lib/presence.ts";
 import { ConnectAction } from "./connect-action.tsx";
 
 export type MachineTask = "rename" | "details" | "disconnect" | "remove";
 
-type MachineRowProps = {
+type MachineCardProps = {
   machine: Machine;
   authorized: boolean;
   onPick: (task: MachineTask) => void;
 };
 
-function MachineMenu({ machine, onPick }: Omit<MachineRowProps, "authorized">) {
+function MachineMenu({ machine, onPick }: Omit<MachineCardProps, "authorized">) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -54,24 +57,31 @@ function MachineMenu({ machine, onPick }: Omit<MachineRowProps, "authorized">) {
   );
 }
 
-export function MachineRow({ machine, authorized, onPick }: MachineRowProps) {
+export function MachineCard({ machine, authorized, onPick }: MachineCardProps) {
   return (
-    <Item variant="outline" render={<li />} className="flex-nowrap gap-4 rounded-xl bg-card p-4">
-      <ItemMedia className="max-sm:hidden">
-        <Monitor aria-hidden="true" className="size-5 text-muted-foreground" />
-      </ItemMedia>
-      <ItemContent className="min-w-0">
-        <ItemTitle className="block w-full truncate">
-          <h2 className="truncate">{machine.name}</h2>
-        </ItemTitle>
-        <Status tone={machine.online ? "ok" : "idle"} className="text-xs">
-          {presence(machine)}
-        </Status>
-      </ItemContent>
-      <ItemActions>
-        <ConnectAction machine={machine} authorized={authorized} />
-        <MachineMenu machine={machine} onPick={onPick} />
-      </ItemActions>
-    </Item>
+    <li>
+      <Card className="gap-0 py-0">
+        <DitherCanvas
+          scene="desk"
+          seed={machine.id}
+          still={!machine.online}
+          className={cn("h-40 border-b", !machine.online && "opacity-50 grayscale")}
+        />
+        <div className="flex items-center gap-4 p-4">
+          <ItemContent className="min-w-0">
+            <ItemTitle className="block w-full truncate">
+              <h2 className="truncate">{machine.name}</h2>
+            </ItemTitle>
+            <Status tone={machine.online ? "ok" : "idle"} className="text-xs">
+              {presence(machine)}
+            </Status>
+          </ItemContent>
+          <ItemActions>
+            <ConnectAction machine={machine} authorized={authorized} />
+            <MachineMenu machine={machine} onPick={onPick} />
+          </ItemActions>
+        </div>
+      </Card>
+    </li>
   );
 }

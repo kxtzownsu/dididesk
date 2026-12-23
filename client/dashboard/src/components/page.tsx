@@ -1,3 +1,4 @@
+import { DitherCanvas, type DitherScene } from "@dididesk/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -32,13 +33,22 @@ export function Standalone({ children }: { children: ReactNode }) {
 }
 
 type CenteredCardProps = {
+  scene: DitherScene;
+  seed?: string;
   title: string;
   description?: string;
   focusTitle?: boolean;
   children: ReactNode;
 };
 
-export function CenteredCard({ title, description, focusTitle, children }: CenteredCardProps) {
+export function CenteredCard({
+  scene,
+  seed,
+  title,
+  description,
+  focusTitle,
+  children,
+}: CenteredCardProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -46,7 +56,8 @@ export function CenteredCard({ title, description, focusTitle, children }: Cente
   }, [focusTitle, title]);
 
   return (
-    <Card className="w-full max-w-sm [--card-spacing:--spacing(6)]">
+    <Card className="w-full max-w-sm pt-0 [--card-spacing:--spacing(6)]">
+      <DitherCanvas scene={scene} seed={seed} className="h-32 border-b" />
       <CardHeader>
         <CardTitle className="text-lg wrap-anywhere">
           <h1 ref={heading} tabIndex={-1} className="outline-none">
