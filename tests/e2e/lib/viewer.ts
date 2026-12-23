@@ -42,6 +42,11 @@ export async function expectStatus(
   return (await latestState(page)) as SessionState;
 }
 
+export async function expectReconnecting(page: Page, timeout = 20_000): Promise<void> {
+  const statuses = async () => (await viewerLog(page)).states.map(({ status }) => status);
+  await expect.poll(statuses, { timeout }).toContain("reconnecting");
+}
+
 export async function expectMovingPicture(page: Page, timeout = 10_000): Promise<void> {
   const frame = () => page.evaluate(() => window.opendeskProbe.last()?.frame ?? -1);
   await expect.poll(frame, { timeout }).toBeGreaterThanOrEqual(0);

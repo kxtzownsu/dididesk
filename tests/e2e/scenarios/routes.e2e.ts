@@ -1,6 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import type { Route } from "@opendesk/protocol";
-import { expectMovingPicture, expectStatus, latestState, viewerLog } from "../lib/viewer.ts";
+import {
+  expectMovingPicture,
+  expectReconnecting,
+  expectStatus,
+  latestState,
+  viewerLog,
+} from "../lib/viewer.ts";
 import { type Lab, test } from "./lab.ts";
 import { connectAndWatch, pairedSession } from "./session.ts";
 
@@ -75,7 +81,7 @@ test("recovers over the second relay when the first is switched off mid session"
 
   await first.switchOff();
 
-  await expectStatus(viewer.page, "reconnecting", 20_000);
+  await expectReconnecting(viewer.page);
   await expectStatus(viewer.page, "connected", 20_000);
   await expectMovingPicture(viewer.page);
   expect(await latestState(viewer.page)).toMatchObject({ route: "coturn", relayed: true });

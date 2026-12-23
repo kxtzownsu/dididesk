@@ -1,5 +1,10 @@
 import { type BrowserContext, expect, type WebSocketRoute } from "@playwright/test";
-import { expectMovingPicture, expectStatus, latestState } from "../lib/viewer.ts";
+import {
+  expectMovingPicture,
+  expectReconnecting,
+  expectStatus,
+  latestState,
+} from "../lib/viewer.ts";
 import { test } from "./lab.ts";
 import { connectAndWatch, pairedSession } from "./session.ts";
 
@@ -33,7 +38,7 @@ test("returns to a working picture after the signaling socket drops", async ({ l
   expect(await signaling.drop()).toBeGreaterThan(0);
 
   await expect.poll(() => cloudflare.revoked()).toBeGreaterThan(0);
-  await expectStatus(viewer.page, "reconnecting", 20_000);
+  await expectReconnecting(viewer.page);
   await expectStatus(viewer.page, "connected", 30_000);
   await expectMovingPicture(viewer.page);
   expect(await latestState(viewer.page)).toMatchObject({ route: "cloudflare", relayed: true });
