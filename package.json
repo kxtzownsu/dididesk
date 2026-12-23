@@ -17,7 +17,7 @@
     "format": "bun scripts/format.ts",
     "format:check": "bun scripts/check.ts format",
     "lint": "bun scripts/check.ts lint comments",
-    "typecheck": "tsc -p scripts && bun run --filter '*' typecheck",
+    "typecheck": "tsc -p scripts && tsc -p brand && bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
     "fixtures": "bun shared/grants/scripts/generate-fixtures.ts"
   },

@@ -52,6 +52,7 @@ const tasks: Task[] = [
   { id: "lint:actions", command: actionlint },
   { id: "typecheck", command: ["bun", "run", "typecheck"] },
   { id: "test:unit", command: ["bun", "run", "--filter", "!@opendesk/worker", "test"] },
+  { id: "test:brand", command: ["bun", "test", "./brand"] },
   { id: "test:worker", command: ["bun", "run", "--filter", "@opendesk/worker", "test"] },
   { id: "test:go", command: ["go", "test", "./..."], cwd: HOST },
   { id: "build:dashboard", command: ["bun", "run", "--filter", "@opendesk/dashboard", "build"] },

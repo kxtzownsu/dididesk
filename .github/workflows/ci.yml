@@ -33,7 +33,7 @@ jobs:
         run: |
           macos=true
           if [[ $EVENT != workflow_dispatch ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            if git diff --quiet "$BASE" "$GITHUB_SHA" -- host shared tests/e2e .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts .golangci.yml .clang-format; then
+            if git diff --quiet "$BASE" "$GITHUB_SHA" -- host brand shared tests/e2e .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts .golangci.yml .clang-format; then
               macos=false
             fi
           fi
@@ -97,7 +97,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - run: bun scripts/check.ts format:clang lint:go vet:host test:go
+      - run: bun scripts/check.ts format:clang lint:go vet:host test:go test:brand
       - run: bash host/packaging/macos/build-app.sh "$RUNNER_TEMP/app" arm64
 
   e2e:

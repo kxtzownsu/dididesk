@@ -14,6 +14,7 @@ jobs:
     name: Deploy the Worker
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
+    environment: production
     permissions:
       contents: read
     steps:
