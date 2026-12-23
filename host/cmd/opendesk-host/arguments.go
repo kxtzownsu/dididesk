@@ -24,7 +24,7 @@ const (
 
 var commands = []command{commandRun, commandPair, commandStatus, commandReset}
 
-const appHelp = `OpenDesk is used from its menu bar icon and takes no commands or options,
+const appHelp = `OpenDesk is used from its window and menu bar icon and takes no commands or options,
 because another program could use them to borrow its permissions.
 To use the command line, build it yourself: go build ./cmd/opendesk-host
 `

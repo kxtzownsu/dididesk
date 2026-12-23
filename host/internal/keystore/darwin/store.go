@@ -45,6 +45,8 @@ func (s *Store) Get(name string) ([]byte, error) {
 			return nil
 		case C.errSecItemNotFound:
 			return keystore.ErrNotFound
+		case C.errSecAuthFailed:
+			return fmt.Errorf("%w: %w", keystore.ErrOtherBuild, statusError(status))
 		default:
 			return statusError(status)
 		}

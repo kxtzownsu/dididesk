@@ -5,7 +5,11 @@ package darwin
 import (
 	"strings"
 	"unicode"
-	"unicode/utf8"
+)
+
+const (
+	nameLength = 40
+	dateLayout = "2 January 2006"
 )
 
 func printable(text string) string {
@@ -32,24 +36,4 @@ func displayName(name string) string {
 	default:
 		return string(shown)
 	}
-}
-
-func wrap(text string, width int) []string {
-	var lines []string
-	var line string
-	for _, word := range strings.Fields(text) {
-		switch {
-		case line == "":
-			line = word
-		case utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) <= width:
-			line += " " + word
-		default:
-			lines = append(lines, line)
-			line = word
-		}
-	}
-	if line != "" {
-		lines = append(lines, line)
-	}
-	return lines
 }

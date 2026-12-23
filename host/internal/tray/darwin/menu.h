@@ -12,14 +12,10 @@ int trayViewIconWidth(void *view);
 int trayViewIconScales(void *view);
 void trayViewOpenMenu(void *view);
 
-void trayMenuAddItem(void *view, void *menu, const char *title, int command, const char *payload,
-                     bool checked);
-void *trayMenuAddSubmenu(void *menu, const char *title);
+void trayMenuAddItem(void *view, const char *title, int command);
 void trayMenuAddSeparator(void *menu);
 int trayMenuItemCount(void *menu);
 char *trayMenuItemTitle(void *menu, int index);
-bool trayMenuItemChecked(void *menu, int index);
-void *trayMenuSubmenu(void *menu, int index);
 void trayMenuChooseItem(void *menu, int index);
 
 bool trayScreenRecordingGranted(void);

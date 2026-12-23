@@ -2,7 +2,10 @@ package keystore
 
 import "errors"
 
-var ErrNotFound = errors.New("secret not found")
+var (
+	ErrNotFound   = errors.New("secret not found")
+	ErrOtherBuild = errors.New("the secret belongs to another build of this app")
+)
 
 type Store interface {
 	Get(name string) ([]byte, error)

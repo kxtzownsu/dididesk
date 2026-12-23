@@ -99,7 +99,11 @@ describe("pairing", () => {
   });
 
   test.each([
-    [409, "conflict", "Open the OpenDesk menu on the Mac, remove that access, then pair again."],
+    [
+      409,
+      "conflict",
+      "Open the OpenDesk settings on the Mac, remove that access, then pair again.",
+    ],
     [410, "expired", "This code has expired"],
   ])("reports a claim refused with %i", async (status, code, message) => {
     await pairingServer(() => refusal(status, code));

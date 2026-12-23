@@ -4,88 +4,82 @@ package darwin
 
 /*
 #include <stdlib.h>
+#include "app.h"
 #include "window.h"
 */
 import "C"
 
 import (
+	"encoding/json"
+	"reflect"
 	"runtime/cgo"
 	"unsafe"
 )
 
-type panels struct{ server, code, recovery unsafe.Pointer }
-
-var _ windows = panels{}
-
-func newPanels(handle cgo.Handle) panels {
-	return panels{
-		server:   C.trayServerPanelCreate(C.uintptr_t(handle)),
-		code:     C.trayCodePanelCreate(C.uintptr_t(handle)),
-		recovery: C.trayRecoveryPanelCreate(C.uintptr_t(handle)),
-	}
+type appWindow struct {
+	ref   unsafe.Pointer
+	shown *page
 }
 
-func (p panels) release() {
-	C.trayPanelRelease(p.server)
-	C.trayPanelRelease(p.code)
-	C.trayPanelRelease(p.recovery)
+type appWindows struct{ home, settings *appWindow }
+
+var _ windows = appWindows{}
+
+func newAppWindows(handle cgo.Handle) appWindows {
+	return appWindows{home: newAppWindow(handle, "OpenDesk", true), settings: newAppWindow(handle, "Settings", false)}
 }
 
-func (p panels) askServer(address string) {
-	p.fillServer(address)
-	C.trayPanelPresent(p.server, true)
-}
-
-func (p panels) fillServer(address string) {
-	withCString(address, func(value *C.char) { C.trayServerPanelFill(p.server, value) })
-}
-
-func (p panels) serverPending() { C.trayServerPanelPending(p.server) }
-
-func (p panels) serverFailed(message string) {
-	withCString(message, func(value *C.char) { C.trayServerPanelFailed(p.server, value) })
-}
-
-func (p panels) closeServer() { C.trayPanelClose(p.server) }
-
-func (p panels) showCode(code, address string, takeFocus bool) {
-	p.fillCode(code, address)
-	C.trayPanelPresent(p.code, C.bool(takeFocus))
-}
-
-func (p panels) updateCode(code, address string) {
-	if bool(C.trayPanelPresented(p.code)) {
-		p.fillCode(code, address)
-	}
-}
-
-func (p panels) fillCode(code, address string) {
-	withCString(code, func(value *C.char) {
-		withCString(address, func(page *C.char) { C.trayCodePanelFill(p.code, value, page) })
+func newAppWindow(handle cgo.Handle, title string, isMain bool) *appWindow {
+	created := &appWindow{}
+	withCString(title, func(name *C.char) {
+		created.ref = C.trayWindowCreate(C.uintptr_t(handle), name, C.bool(isMain))
 	})
+	return created
 }
 
-func (p panels) closeCode() bool { return bool(C.trayPanelClose(p.code)) }
-
-func (p panels) showRecovery(code string, takeFocus bool) {
-	p.fillRecovery(code)
-	C.trayPanelPresent(p.recovery, C.bool(takeFocus))
+func (w appWindows) fill(home, settings page) {
+	w.home.fill(home)
+	w.settings.fill(settings)
 }
 
-func (p panels) fillRecovery(code string) {
-	withCString(code, func(value *C.char) { C.trayRecoveryPanelFill(p.recovery, value) })
+func (w appWindows) showHome(takeFocus bool) { C.trayWindowShow(w.home.ref, C.bool(takeFocus)) }
+
+func (w appWindows) showSettings() { C.trayWindowShow(w.settings.ref, true) }
+
+func (w appWindows) release() {
+	C.trayWindowRelease(w.home.ref)
+	C.trayWindowRelease(w.settings.ref)
 }
 
-func (p panels) closeRecovery() bool { return bool(C.trayPanelClose(p.recovery)) }
-
-func describePanel(panel unsafe.Pointer) string { return takeString(C.trayPanelDescribe(panel)) }
-
-func typeInto(panel unsafe.Pointer, text string) {
-	withCString(text, func(value *C.char) { C.trayPanelType(panel, value) })
+func (w *appWindow) fill(content page) {
+	if w.shown != nil && reflect.DeepEqual(*w.shown, content) {
+		return
+	}
+	encoded, err := json.Marshal(content)
+	if err != nil {
+		return
+	}
+	w.shown = &content
+	withCString(string(encoded), func(value *C.char) { C.trayWindowFill(w.ref, value) })
 }
 
-func clickIn(panel unsafe.Pointer, button string) {
-	withCString(button, func(title *C.char) { C.trayPanelClick(panel, title) })
+func (w *appWindow) describe() string { return takeString(C.trayWindowDescribe(w.ref)) }
+
+func (w *appWindow) typeText(text string) {
+	withCString(text, func(value *C.char) { C.trayWindowType(w.ref, value) })
 }
 
-func editShortcuts() string { return takeString(C.trayEditShortcuts()) }
+func (w *appWindow) click(button string) {
+	withCString(button, func(title *C.char) { C.trayWindowClick(w.ref, title) })
+}
+
+func hasPicture(name string) (found bool) {
+	withCString(name, func(value *C.char) { found = bool(C.trayHasPicture(value)) })
+	return found
+}
+
+func becomeApp(handle cgo.Handle) {
+	C.trayBecomeApp(C.uintptr_t(handle), C.int(commandShowHome), C.int(commandShowSettings))
+}
+
+func describeMenus() string { return takeString(C.trayDescribeMenus()) }

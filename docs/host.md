@@ -30,12 +30,12 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 
 ## Start at login
 
-- `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The menu then leaves the option out.
-- The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the menu changes it.
+- `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The settings window then leaves the option out.
+- The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the settings window changes it.
 
 ## Command line
 
-- The app takes no commands or options besides `--help` and `--version`. Otherwise any program running as the user could start it with its own server and no menu, and borrow its screen and input permissions.
+- The app takes no commands or options besides `--help` and `--version`. Otherwise any program running as the user could start it with its own server and no window, and borrow its screen and input permissions.
 - The host treats itself as the app when its real path is inside an `.app` bundle, or when its own code signature is the app's. A copy or a link of the app's binary is refused in the same way.
 - A binary from `go build ./cmd/opendesk-host` has neither, so it keeps the commands for tests and development.
 - On a Mac, settings and logs live in the home folder from the account record, and `HOME` has no effect on them.
@@ -43,14 +43,19 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 ## Key storage
 
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing. The host shows the problem and tries again every 10 seconds.
+- `keystore.ErrOtherBuild` means another build of the app saved the secret. macOS ties a secret to the build that saved it when the app has no Developer ID, so a rebuilt app can delete the old pairing but never read it. The host then sets `CanStartOver`, and `StartOver` erases that pairing only if it still can't be read.
 - A removal that can't be saved still ends that access at once. The host keeps the problem visible and tries to save it again until it works.
 - Everything that decides who gets in lives in the key store and never in a plain file: the host key, trusted issuers, recent removals, the recovery public key and MAC key, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
 
-## Menu
+## Window and menu
+
+- The main window shows what matters now: the status, a code to type in, a new access to review, or a permission that's off. Everything else is in the settings window. The menu bar item only has the status, Disconnect, and ways to open the two windows.
+- Opening the app shows the main window. Started at login, it stays closed unless the computer still has to be set up. Closing the window leaves the host running, and the Dock icon or the menu brings it back.
+- Quitting calls `Stop`, which ends the session and waits up to three seconds for the host to finish.
 
 - `Access` lists everyone who can connect. Removing an entry works while the server is unreachable.
 - `Notice` reports a new pairing or enrollment until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer. The recovery code can't be replaced then either.
-- The recovery code never shows while a viewer is connected.
-- `NeedsServer` opens a window that asks for the server address, because an app started from Finder has no command line. `SetServer` checks the address and returns an error the window can show, without waiting for the network. An address without a scheme gets `https://`, and plain `http` works only for this computer itself.
+- Pairing and recovery codes never show while a viewer is connected.
+- `NeedsServer` makes the main window ask for the server address, because an app started from Finder has no command line. `SetServer` checks the address and returns an error the window shows, without waiting for the network. An address without a scheme gets `https://`, and plain `http` works only for this computer itself.
 - `CanChangeServer` is true only while nobody has access. A paired host never moves to another server.
-- The menu reads the system permissions itself, so `Problem` leaves them out.
+- The window and the menu read the system permissions themselves, so `Problem` leaves them out.

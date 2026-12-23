@@ -47,7 +47,7 @@ The host keeps a list of **issuers**, the public keys allowed to sign grants for
 - **New browsers use a recovery code**, shown once on a computer paired from the dashboard. It never goes to the server. Computers paired by a project have none.
 - **The people at the computer can see.** The host names who has access with a key fingerprint, announces new ones, and shows when someone is connected.
 
-Removing access reaches the host as well as the server. It drops an issuer when someone removes it in its menu, when the server says the device was removed, or when the server's list of admitted keys no longer includes it, and it forgets everything when the server says the computer itself was removed. The host only ever uses that list to remove keys. A dishonest server can therefore lock people out, which it could do anyway by going offline, but it can't let anyone in that way. A server that also serves the dashboard can change the page instead, which is the first limit below.
+Removing access reaches the host as well as the server. It drops an issuer when someone removes it in its settings, when the server says the device was removed, or when the server's list of admitted keys no longer includes it, and it forgets everything when the server says the computer itself was removed. The host only ever uses that list to remove keys. A dishonest server can therefore lock people out, which it could do anyway by going offline, but it can't let anyone in that way. A server that also serves the dashboard can change the page instead, which is the first limit below.
 
 Access can stay while sessions end. A site whose user stops paying refuses to sign new grants and asks the server to disconnect the computer, which reaches the host because a direct connection doesn't depend on the viewer staying connected to the server.
 
@@ -60,7 +60,7 @@ Access can stay while sessions end. A site whose user stops paying refuses to si
 - **A grant is checked when a session starts.** Letting it expire doesn't end a running session. Something has to end it or remove the access.
 - **Ending sessions doesn't cancel grants.** A grant that was signed earlier and hasn't expired can start a new session, which only a page altered to reuse it would do.
 - **Ending sessions needs the computer to be listening.** One that has lost its connection to the server can't be told, so a direct connection to it could carry on.
-- **A computer that's offline when it's deleted keeps the old key** until someone removes it in its menu. The server refuses it in the meantime.
+- **A computer that's offline when it's deleted keeps the old key** until someone removes it in its settings. The server refuses it in the meantime.
 - **coturn credentials can't be revoked.** They expire ten minutes after they're issued, and until then they can open relay connections even if the session is over. Cloudflare's are revoked when the viewer disconnects. Either kind gives relay bandwidth and no access to any computer.
 - **Relay use is charged to the owner.** It counts against the account that owns the computer or project, not the grant's `sub`, so one user of an embedding site can use up the allowance for all of them.
 - **Whoever claims a pairing code first gets access.** Anyone who sees the code within its five minutes could be that person. The claim then fails for you, and the host shows who got in so you can remove them.

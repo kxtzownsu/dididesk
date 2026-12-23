@@ -28,7 +28,7 @@ export function Devices({ userId }: { userId: string }) {
     <Panel aria-label="Authorized browsers">
       <PanelHeader
         title="Authorized browsers"
-        description="Browsers that can ask your machines for a connection. A Mac shows the same fingerprint in its OpenDesk menu."
+        description="Browsers that can ask your machines for a connection. A Mac shows the same fingerprint in its OpenDesk settings."
         icon={<Globe size={16} />}
       />
       {error ? <ErrorNotice message={error} /> : null}

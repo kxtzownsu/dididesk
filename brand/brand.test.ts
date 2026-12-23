@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { mark } from "./mark.ts";
+import { deskPictures } from "./scene.ts";
 
 const inBrand = (name: string) => join(import.meta.dir, name);
 
@@ -26,8 +27,16 @@ test.each([
   ["trayConnectedTemplate@2x.png", 48, 32],
   ["apple-touch-icon.png", 180, 180],
   ["social.png", 1200, 630],
+  ["desk.png", 160, 68],
+  ["deskAsleep.png", 160, 68],
 ])("%s is %i by %i", async (name, width, height) => {
   expect(await pngSize(inBrand(name))).toEqual([width, height]);
+});
+
+test("the window pictures match the scene", async () => {
+  const { awake, asleep } = deskPictures();
+  expect(await Bun.file(inBrand("desk.png")).bytes()).toEqual(new Uint8Array(awake));
+  expect(await Bun.file(inBrand("deskAsleep.png")).bytes()).toEqual(new Uint8Array(asleep));
 });
 
 describe.if(process.platform === "darwin")("OpenDesk.icns", () => {

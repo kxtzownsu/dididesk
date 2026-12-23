@@ -21,11 +21,35 @@ func (h *Host) startUp(ctx context.Context) error {
 		h.started = true
 		h.board.change(func(v *view) { v.started = true })
 	}
-	h.board.report(topicStartup, err)
-	if errors.Is(err, pairing.ErrKeystore) {
+	h.board.change(func(v *view) {
+		v.problems[topicStartup], v.canStartOver = err, errors.Is(err, pairing.ErrOtherBuild)
+	})
+	if errors.Is(err, pairing.ErrKeystore) || errors.Is(err, pairing.ErrOtherBuild) {
 		h.retryLater()
 	}
 	return err
+}
+
+func (h *Host) askToStartOver() {
+	select {
+	case h.startingOver <- struct{}{}:
+	default:
+	}
+}
+
+func (h *Host) replaceOtherBuild(ctx context.Context) error {
+	if h.started {
+		return nil
+	}
+	if err := h.startUp(ctx); !errors.Is(err, pairing.ErrOtherBuild) {
+		return err
+	}
+	if err := h.vault.Forget(); err != nil {
+		h.board.report(topicStartup, err)
+		return err
+	}
+	h.options.Log.Warn("removed the pairing of another build")
+	return h.startUp(ctx)
 }
 
 func (h *Host) obey(ctx context.Context, command func(context.Context) error) error {
