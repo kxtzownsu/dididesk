@@ -28,7 +28,7 @@ describe("readSiteConfig", () => {
       domain: "desk.dev",
       origin: "https://desk.dev",
       githubUrl: "https://github.com/lucideproxy/opendesk",
-      dashboardUrl: "https://app.desk.dev",
+      dashboardUrl: "https://desk.dev/machines",
     });
   });
 

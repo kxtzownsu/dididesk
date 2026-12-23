@@ -70,8 +70,8 @@
   text-decoration: none;
 }
 
-@media (max-width: 359px) {
-  .site-header li:not(:last-child) {
+@media (max-width: 479px) {
+  .site-header li:nth-last-child(n + 3) {
     display: none;
   }
 }

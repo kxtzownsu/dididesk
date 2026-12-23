@@ -55,7 +55,7 @@ await build({
     rolldownOptions: { input: Object.keys(PAGES).map((file) => resolve(root, file)) },
   },
 });
-await cp(resolve(serverOutput, "assets"), resolve(output, "assets"), {
+await cp(resolve(serverOutput, "site"), resolve(output, "site"), {
   recursive: true,
   filter: (path) => !/\.(css|woff2)$/.test(path),
 });

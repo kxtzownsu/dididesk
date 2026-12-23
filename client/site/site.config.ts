@@ -30,7 +30,7 @@ function readDomain(environment: Environment, production: boolean): string {
 
 function readDashboardUrl(environment: Environment, domain: string): string {
   const url = environment.OPENDESK_DASHBOARD_URL;
-  if (!url) return `https://app.${domain}`;
+  if (!url) return `https://${domain}/machines`;
   if (!URL.canParse(url) || new URL(url).protocol !== "https:") {
     throw new Error(`OPENDESK_DASHBOARD_URL must be an https URL, but it is "${url}"`);
   }
