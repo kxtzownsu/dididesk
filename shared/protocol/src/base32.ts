@@ -12,7 +12,7 @@ export function normalizeCode(input: string): string {
 }
 
 function isBase32(text: string): boolean {
-  return [...text].every((character) => ALPHABET.includes(character));
+  return Array.from(text).every((character) => ALPHABET.includes(character));
 }
 
 export function groupCode(code: string): string {
@@ -42,7 +42,7 @@ export function encodeRecoveryCode(bytes: Uint8Array): string {
   let value = bytes.reduce((sum, byte) => (sum << 8n) | BigInt(byte), 0n);
   let code = "";
   for (let index = 0; index < RECOVERY_CODE_LENGTH; index += 1) {
-    code = `${ALPHABET[Number(value & 31n)]}${code}`;
+    code = ALPHABET.charAt(Number(value & 31n)) + code;
     value >>= 5n;
   }
   return code;
@@ -51,7 +51,7 @@ export function encodeRecoveryCode(bytes: Uint8Array): string {
 export function decodeRecoveryCode(input: string): Uint8Array<ArrayBuffer> | null {
   const code = normalizeCode(input);
   if (code.length !== RECOVERY_CODE_LENGTH || !isBase32(code)) return null;
-  let value = [...code].reduce((sum, c) => (sum << 5n) | BigInt(ALPHABET.indexOf(c)), 0n);
+  let value = Array.from(code).reduce((sum, c) => (sum << 5n) | BigInt(ALPHABET.indexOf(c)), 0n);
   if (value >> 128n !== 0n) return null;
   const bytes = new Uint8Array(RECOVERY_BYTES);
   for (let index = RECOVERY_BYTES - 1; index >= 0; index -= 1) {

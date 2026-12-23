@@ -7,11 +7,15 @@ const PKCS8_PREFIX = Uint8Array.from([
 
 export type SigningKey = { publicKey: string; privateKey: CryptoKey };
 
+function asKeyPair(generated: CryptoKey | CryptoKeyPair): CryptoKeyPair {
+  if ("privateKey" in generated) return generated;
+  throw new Error("runtime did not generate a key pair");
+}
+
 export async function generateSigningKey(options?: { extractable?: boolean }): Promise<SigningKey> {
-  const pair = (await crypto.subtle.generateKey(ALGORITHM, options?.extractable ?? false, [
-    "sign",
-    "verify",
-  ])) as CryptoKeyPair;
+  const pair = asKeyPair(
+    await crypto.subtle.generateKey(ALGORITHM, options?.extractable ?? false, ["sign", "verify"]),
+  );
   const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   return { publicKey: toBase64Url(raw), privateKey: pair.privateKey };
 }

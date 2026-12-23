@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import { decodeRecoveryCode, parsePairingCode } from "@opendesk/protocol";
+import type {
+  buildDescriptionFixtures,
+  buildPairingFixtures,
+  buildRecoveryFixtures,
+} from "../scripts/fixtures/proofs.ts";
 import { readFixture } from "../scripts/generate-fixtures.ts";
 import {
   deriveRecoveryKeys,
@@ -10,9 +15,17 @@ import {
   verifyHostProof,
 } from "../src/index.ts";
 
-const pairing = JSON.parse(await readFixture("pairing.json"));
-const recovery = JSON.parse(await readFixture("recovery.json"));
-const descriptions = JSON.parse(await readFixture("descriptions.json"));
+type Fixture<Build extends () => unknown> = Awaited<ReturnType<Build>>;
+
+const pairing = JSON.parse(await readFixture("pairing.json")) as Fixture<
+  typeof buildPairingFixtures
+>;
+const recovery = JSON.parse(await readFixture("recovery.json")) as Fixture<
+  typeof buildRecoveryFixtures
+>;
+const descriptions = JSON.parse(await readFixture("descriptions.json")) as Fixture<
+  typeof buildDescriptionFixtures
+>;
 
 test("typed pairing codes verify both proofs", async () => {
   for (const typed of [pairing.printed, ...pairing.typed]) {

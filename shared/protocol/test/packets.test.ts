@@ -31,7 +31,7 @@ test("sequence comparison wraps around", () => {
 
 test("timing codes detect a flipped bit", () => {
   for (const { bits, ...code } of timing) {
-    const values = [...bits].map((bit) => bit === "1");
+    const values = Array.from(bits, (bit) => bit === "1");
     expect(encodeTimingBits(code)).toEqual(values);
     expect(decodeTimingBits(values)).toEqual(code);
     expect(decodeTimingBits(values.with(5, !values[5]))).toBeNull();

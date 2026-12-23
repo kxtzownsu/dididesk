@@ -30,7 +30,7 @@ function rawGrant(key: SigningKey, typ: string, lifetime: number, perm: string[]
 
 function tamper(token: string): string {
   const [header = "", payload = "", signature = ""] = token.split(".");
-  const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+  const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as object;
   const changed = btoa(JSON.stringify({ ...claims, sub: "user-2" }))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
@@ -50,7 +50,7 @@ export async function buildTokenFixtures() {
   const issuerKey = ids.device.publicKey;
   const audience = ids.MACHINE_ID;
   const grantCase = { kind: "grant", issuerKey, audience };
-  const [header, payload] = grant.split(".");
+  const [header = "", payload = ""] = grant.split(".");
   const unsigned = btoa('{"alg":"none","typ":"opendesk-grant+jwt"}').replace(/=+$/, "");
   return {
     now: ids.NOW_SECONDS,
