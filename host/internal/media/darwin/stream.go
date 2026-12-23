@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 type feed interface {

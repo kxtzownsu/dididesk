@@ -50,7 +50,7 @@ export function machine(name: string): Machine {
 }
 
 export async function createSite(
-  didiDeskOrigin = "http://dididesk.invalid",
+  didiDeskOrigin = "http://opendesk.invalid",
   assets: WebAssets = NO_ASSETS,
 ) {
   const projectKey = await loadProjectKey(toBase64Url(crypto.getRandomValues(new Uint8Array(32))));

@@ -8,8 +8,8 @@ export type SiteConfig = {
 
 type Environment = Record<string, string | undefined>;
 
-const GITHUB_URL = "https://github.com/lucideproxy/dididesk";
-const PLACEHOLDER_DOMAIN = "dididesk.example";
+const GITHUB_URL = "https://github.com/lucideproxy/opendesk";
+const PLACEHOLDER_DOMAIN = "opendesk.example";
 const DOMAIN = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 
 function readDomain(environment: Environment, production: boolean): string {

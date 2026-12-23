@@ -13,7 +13,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 var (

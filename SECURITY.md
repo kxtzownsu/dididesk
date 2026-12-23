@@ -4,7 +4,7 @@ Dididesk gives a browser control of a computer, so please report anything that c
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: open the [Security tab](https://github.com/lucideproxy/dididesk/security) and choose **Report a vulnerability**. Please don't open a public issue, pull request or discussion for it.
+Report it privately through GitHub: open the [Security tab](https://github.com/lucideproxy/opendesk/security) and choose **Report a vulnerability**. Please don't open a public issue, pull request or discussion for it.
 
 Say what an attacker needs to start with, what they get, and how to reproduce it, along with the commit you tested. Use your own computers and server while testing, and don't include real keys, pairing codes or recovery codes.
 

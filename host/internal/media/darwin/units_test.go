@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 func TestReplaceLengthsWithStartCodes(t *testing.T) {

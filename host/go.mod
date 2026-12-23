@@ -1,4 +1,4 @@
-module github.com/lucideproxy/dididesk/host
+module github.com/lucideproxy/opendesk/host
 
 go 1.27
 

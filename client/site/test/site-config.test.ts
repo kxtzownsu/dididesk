@@ -12,7 +12,7 @@ describe("readSiteConfig", () => {
   });
 
   test("falls back to a reserved domain during development", () => {
-    expect(readSiteConfig({}, false).origin).toBe("https://dididesk.example");
+    expect(readSiteConfig({}, false).origin).toBe("https://opendesk.example");
   });
 
   test.each(["https://desk.dev", "desk.dev/", "Desk.dev", "localhost", "desk..dev", "a b.dev"])(
@@ -27,7 +27,7 @@ describe("readSiteConfig", () => {
       name: "Dididesk",
       domain: "desk.dev",
       origin: "https://desk.dev",
-      githubUrl: "https://github.com/lucideproxy/dididesk",
+      githubUrl: "https://github.com/lucideproxy/opendesk",
       dashboardUrl: "https://app.desk.dev",
     });
   });

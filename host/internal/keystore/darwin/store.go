@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/lucideproxy/dididesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
 )
 
 const Service = "dev.dididesk.host"

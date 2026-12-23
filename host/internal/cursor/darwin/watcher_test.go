@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/lucideproxy/dididesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
 )
 
 const settle = 200 * time.Millisecond

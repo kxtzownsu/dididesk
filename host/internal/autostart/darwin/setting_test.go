@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
 )
 
 type fakeService struct {

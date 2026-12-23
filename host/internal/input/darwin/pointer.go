@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/lucideproxy/dididesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
 const (

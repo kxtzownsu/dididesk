@@ -1,12 +1,12 @@
 package platform
 
 import (
-	"github.com/lucideproxy/dididesk/host/internal/autostart"
-	"github.com/lucideproxy/dididesk/host/internal/cursor"
-	"github.com/lucideproxy/dididesk/host/internal/input"
-	"github.com/lucideproxy/dididesk/host/internal/keystore"
-	"github.com/lucideproxy/dididesk/host/internal/media"
-	"github.com/lucideproxy/dididesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 type Platform interface {

@@ -15,7 +15,7 @@ export default defineConfig({
             miniflare: {
               assets: { directory: dashboard, binding: "ASSETS" },
               bindings: {
-                PUBLIC_ORIGIN: "https://dididesk.example",
+                PUBLIC_ORIGIN: "https://opendesk.example",
                 AUTH_SECRET: "runtime-auth-secret-0123456789abcdef",
                 TURN_KEY_ID: "",
                 TURN_KEY_API_TOKEN: "",

@@ -17,7 +17,7 @@ Dididesk is under active development and isn't ready for real use yet.
 All three uses need the repository, [Bun](https://bun.sh) 1.4.4, and a computer running the host app.
 
 ```sh
-git clone https://github.com/lucideproxy/dididesk
+git clone https://github.com/lucideproxy/opendesk dididesk
 cd dididesk
 bun install
 ```

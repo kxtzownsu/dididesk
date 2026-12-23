@@ -48,7 +48,7 @@ test("a signaling upgrade cannot smuggle its own peer into a room", async () => 
   const machineId = randomId();
   const peer = { role: "host", id: randomId(), machineId, pingedAt: Date.now() };
   const response = await exports.default.fetch(
-    `https://dididesk.example/api/signal/${machineId}?role=host`,
+    `https://opendesk.example/api/signal/${machineId}?role=host`,
     { headers: { upgrade: "websocket", "x-dididesk-peer": JSON.stringify(peer) } },
   );
   expect(response.status).toBe(401);

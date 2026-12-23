@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
 )
 
 func newThrowawayStore(t *testing.T, names ...string) *Store {

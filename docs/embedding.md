@@ -4,7 +4,7 @@ Your app keeps its own accounts and its own idea of who has paid. Dididesk only 
 
 ## Run the example
 
-You need [Bun](https://bun.sh), an Dididesk server ([self-hosted](self-hosting.md) or on [Cloudflare](../README.md#hosted-on-cloudflare)) and a computer running the [host app](../README.md#the-host-app).
+You need [Bun](https://bun.sh), a Dididesk server ([self-hosted](self-hosting.md) or on [Cloudflare](../README.md#hosted-on-cloudflare)) and a computer running the [host app](../README.md#the-host-app).
 
 ```sh
 bun install

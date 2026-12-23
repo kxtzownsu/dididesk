@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 var errAlreadyStarted = errors.New("video source is already started")

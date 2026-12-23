@@ -15,7 +15,7 @@ You run one server with Docker Compose. It serves the dashboard, the API and sig
 3. **Get the code and create your settings.**
 
    ```sh
-   git clone https://github.com/lucideproxy/dididesk
+   git clone https://github.com/lucideproxy/opendesk dididesk
    cd dididesk/deploy
    ./setup.sh
    ```

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lucideproxy/dididesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 type recorder struct {

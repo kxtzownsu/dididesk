@@ -1,8 +1,8 @@
 package platform
 
 import (
-	"github.com/lucideproxy/dididesk/host/internal/media"
-	mediadarwin "github.com/lucideproxy/dididesk/host/internal/media/darwin"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	mediadarwin "github.com/lucideproxy/opendesk/host/internal/media/darwin"
 )
 
 func (native) ScreenSource() (media.Source, error) { return mediadarwin.NewScreenSource(), nil }

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 type encoderSettings struct {

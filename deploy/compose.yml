@@ -2,7 +2,7 @@ name: dididesk
 
 services:
   server:
-    image: ghcr.io/lucideproxy/dididesk:latest
+    image: ghcr.io/lucideproxy/opendesk:latest
     build:
       context: ..
       dockerfile: deploy/Dockerfile

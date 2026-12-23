@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
 func TestWithoutPermissionThereIsNoInjector(t *testing.T) {

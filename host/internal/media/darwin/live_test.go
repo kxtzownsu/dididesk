@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lucideproxy/dididesk/host/internal/media/darwin/decoder"
+	"github.com/lucideproxy/opendesk/host/internal/media/darwin/decoder"
 )
 
 func TestLiveScreenCapture(t *testing.T) {

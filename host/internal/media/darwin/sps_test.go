@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 const (

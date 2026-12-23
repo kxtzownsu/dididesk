@@ -2,7 +2,7 @@
 
 package darwin
 
-import "github.com/lucideproxy/dididesk/host/internal/tray"
+import "github.com/lucideproxy/opendesk/host/internal/tray"
 
 type icon struct {
 	asset       string

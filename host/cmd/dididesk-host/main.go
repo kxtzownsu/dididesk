@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/lucideproxy/dididesk/host/internal/platform"
+	"github.com/lucideproxy/opendesk/host/internal/platform"
 )
 
 func main() {

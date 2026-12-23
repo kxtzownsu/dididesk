@@ -13,7 +13,7 @@ export type ContractRunner = {
 };
 export type Section = (runner: ContractRunner, server: () => ContractServer) => void;
 
-export const PUBLIC_ORIGIN = "https://dididesk.example";
+export const PUBLIC_ORIGIN = "https://opendesk.example";
 export const COTURN_URLS = ["turn:turn.example:3478?transport=udp", "turns:turn.example:5349"];
 export const COTURN_SECRET = "contract-coturn-secret";
 

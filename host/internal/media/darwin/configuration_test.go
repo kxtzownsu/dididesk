@@ -5,7 +5,7 @@ package darwin
 import (
 	"testing"
 
-	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 func TestStreamConfigurationFollowsTheConfig(t *testing.T) {
