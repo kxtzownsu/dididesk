@@ -1,0 +1,108 @@
+.scene-panel.ui-panel {
+  align-self: stretch;
+  min-height: 420px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.signin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 14px;
+}
+
+.signin-scene.ui-panel {
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 14px;
+}
+
+.signin-caption {
+  position: relative;
+  max-width: 420px;
+  padding: 18px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-inset);
+  background: var(--bg);
+}
+
+.signin-caption p {
+  font-size: clamp(30px, 3.4vw, 44px);
+}
+
+.signin-side {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+}
+
+.signin-side .brand {
+  padding: 0 4px;
+}
+
+.signin-side h1 {
+  font-size: 22px;
+}
+
+.signin-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.boot {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 16px;
+}
+
+.boot .notice {
+  width: min(420px, 100%);
+}
+
+.dead-end.ui-panel {
+  width: min(520px, 100%);
+  overflow: hidden;
+  padding: 0;
+}
+
+.dead-end .panel-body {
+  justify-items: start;
+  padding: 22px;
+}
+
+.dead-end h1 {
+  font-size: 20px;
+}
+
+.scene.ui-dither {
+  height: 200px;
+}
+
+.scene-fill.ui-dither {
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .scene-panel.ui-panel {
+    min-height: 180px;
+  }
+
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 30vh) auto;
+    align-content: start;
+  }
+
+  .signin-caption p {
+    font-size: 24px;
+  }
+}
