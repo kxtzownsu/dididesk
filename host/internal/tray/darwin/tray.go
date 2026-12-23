@@ -45,7 +45,7 @@ func New() *Tray {
 }
 
 func newTray(newSurface func(cgo.Handle) surface) *Tray {
-	created := &Tray{newSurface: newSurface, access: systemAccess}
+	created := &Tray{newSurface: newSurface, access: systemAccess, effects: systemEffects()}
 	created.handle = cgo.NewHandle(created)
 	return created
 }
@@ -59,11 +59,7 @@ func (t *Tray) Run(ctx context.Context, actions tray.Actions) error {
 	}
 	defer t.setRunning(false)
 
-	t.effects = effects{
-		actions: actions,
-		copy:    func(text string) { copyText(generalPasteboard, text) },
-		openURL: openURL,
-	}
+	t.effects.actions = actions
 	t.surface = t.newSurface(t.handle)
 	defer t.surface.release()
 	t.surface.show()
@@ -93,11 +89,14 @@ func (t *Tray) setRunning(running bool) (changed bool) {
 	return changed
 }
 
-func (t *Tray) render() {
+func (t *Tray) current() (tray.State, bool) {
 	t.mu.Lock()
-	state, running := t.state, t.running
-	t.mu.Unlock()
-	if running {
+	defer t.mu.Unlock()
+	return t.state, t.running
+}
+
+func (t *Tray) render() {
+	if state, running := t.current(); running {
 		granted := t.access()
 		t.surface.render(menu(state, granted), iconFor(state, granted))
 	}
@@ -110,5 +109,7 @@ func trayRender(handle C.uintptr_t) {
 
 //export trayItemChosen
 func trayItemChosen(handle C.uintptr_t, chosen C.int, payload *C.char) {
-	cgo.Handle(handle).Value().(*Tray).effects.perform(command(chosen), C.GoString(payload))
+	target := cgo.Handle(handle).Value().(*Tray)
+	state, _ := target.current()
+	target.effects.perform(command(chosen), C.GoString(payload), state)
 }

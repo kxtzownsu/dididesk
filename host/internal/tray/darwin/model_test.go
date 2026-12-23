@@ -3,10 +3,12 @@
 package darwin
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coinbaselarper/opendesk/host/internal/tray"
 )
@@ -21,12 +23,31 @@ func find(items []item, title string) (item, bool) {
 	return items[index], true
 }
 
+func flatten(items []item) []item {
+	var all []item
+	for _, entry := range items {
+		all = append(all, entry)
+		all = append(all, flatten(entry.submenu)...)
+	}
+	return all
+}
+
 func titles(items []item) []string {
 	var all []string
 	for _, entry := range items {
 		all = append(all, entry.title)
 	}
 	return all
+}
+
+func sentences(items []item) string {
+	var lines []string
+	for _, entry := range items {
+		if entry.command == commandNone && !entry.separator {
+			lines = append(lines, entry.title)
+		}
+	}
+	return strings.Join(lines, " ")
 }
 
 func TestReadyMenuIsStatusNameAndQuit(t *testing.T) {
@@ -37,7 +58,7 @@ func TestReadyMenuIsStatusNameAndQuit(t *testing.T) {
 		{separator: true},
 		{title: "Quit OpenDesk", command: commandQuit},
 	}
-	if !slices.Equal(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("menu %+v", got)
 	}
 }
@@ -75,30 +96,120 @@ func TestRecoveryCodeCanBeCopiedAndDismissed(t *testing.T) {
 	}
 }
 
-func TestConnectedMenuNamesTheViewerAndOffersDisconnect(t *testing.T) {
-	for viewer, line := range map[string]string{"Sam": "Sam is connected", "": "Someone is connected"} {
-		items := menu(tray.State{Status: tray.StatusConnected, ViewerName: viewer}, allGranted)
-		if _, found := find(items, line); !found {
-			t.Errorf("menu %v", titles(items))
+func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
+	const pairing, recovery = "PAIRING-CODE", "RECOVERY-CODE"
+	const hidden = "Codes are hidden while someone is connected."
+	for _, state := range []tray.State{
+		{PairingCode: pairing},
+		{RecoveryCode: recovery},
+		{PairingCode: pairing, RecoveryCode: recovery, CanRenewRecoveryCode: true},
+	} {
+		state.Status = tray.StatusConnected
+		items := menu(state, allGranted)
+		for _, entry := range flatten(items) {
+			text := entry.title + " " + entry.payload
+			if strings.Contains(text, pairing) || strings.Contains(text, recovery) {
+				t.Errorf("a connected viewer can read %+v", entry)
+			}
+			if entry.command == commandCopy || entry.command == commandDismissRecoveryCode {
+				t.Errorf("a connected viewer is offered %q", entry.title)
+			}
 		}
-		if entry, _ := find(items, "Disconnect"); entry.command != commandDisconnect {
+		if _, found := find(items, hidden); !found {
 			t.Errorf("menu %v", titles(items))
 		}
 	}
-	items := menu(tray.State{Status: tray.StatusReady, ViewerName: "Sam"}, allGranted)
-	if _, found := find(items, "Disconnect"); found {
-		t.Error("disconnect offered while nobody is connected")
+	if _, found := find(menu(tray.State{Status: tray.StatusConnected}, allGranted), hidden); found {
+		t.Error("mentions codes when there are none")
 	}
 }
 
-func sentences(items []item) string {
-	var lines []string
-	for _, entry := range items {
-		if entry.command == commandNone && !entry.separator {
-			lines = append(lines, entry.title)
+func TestNoticeLeadsTheMenuAndCanBeDismissed(t *testing.T) {
+	notice := "A new device was enrolled with your recovery code: Someone’s Laptop, fingerprint AB12 CD34."
+	items := menu(tray.State{Status: tray.StatusReady, Notice: notice}, allGranted)
+	end := slices.IndexFunc(items, func(entry item) bool { return entry.command == commandDismissNotice })
+	if end < 1 || sentences(items[:end]) != notice {
+		t.Errorf("menu %v", titles(items))
+	}
+	if _, found := find(menu(tray.State{Status: tray.StatusReady}, allGranted), "Dismiss Notice"); found {
+		t.Error("offers to dismiss nothing")
+	}
+}
+
+func TestNoticeMarksTheMenuBarInEveryStatus(t *testing.T) {
+	for _, status := range []tray.Status{
+		tray.StatusUnpaired, tray.StatusOffline, tray.StatusReady, tray.StatusConnected,
+	} {
+		quiet := iconFor(tray.State{Status: status}, allGranted)
+		loud := iconFor(tray.State{Status: status, Notice: "New pairing"}, allGranted)
+		if quiet.title != "" || loud.title != "New access" || loud.dimmed {
+			t.Errorf("status %d: %+v then %+v", status, quiet, loud)
+		}
+		if loud.asset != quiet.asset {
+			t.Errorf("status %d: the notice hides the connection state", status)
 		}
 	}
-	return strings.Join(lines, " ")
+}
+
+func TestEveryoneWithAccessCanBeRemoved(t *testing.T) {
+	added := time.Date(2026, time.December, 22, 12, 0, 0, 0, time.Local)
+	items := menu(tray.State{Status: tray.StatusReady, Access: []tray.Access{
+		{ID: "first", Name: "Sam’s Laptop", Fingerprint: "AB12 CD34", AddedAt: added},
+		{ID: "second", Name: "lucide", Fingerprint: "EF56 7890"},
+	}}, allGranted)
+	entry, found := find(items, "Who Has Access")
+	if !found {
+		t.Fatalf("menu %v", titles(items))
+	}
+	want := []item{
+		{title: "Sam’s Laptop"},
+		{title: "Fingerprint: AB12 CD34"},
+		{title: "Added 22 December 2026"},
+		{title: "Remove Access…", command: commandRemoveAccess, payload: "first"},
+		{separator: true},
+		{title: "lucide"},
+		{title: "Fingerprint: EF56 7890"},
+		{title: "Remove Access…", command: commandRemoveAccess, payload: "second"},
+	}
+	if !reflect.DeepEqual(entry.submenu, want) {
+		t.Errorf("submenu %+v", entry.submenu)
+	}
+	if _, found := find(menu(tray.State{}, allGranted), "Who Has Access"); found {
+		t.Error("an empty list is shown")
+	}
+}
+
+func TestNamesChosenByOthersCannotReshapeTheMenu(t *testing.T) {
+	for name, want := range map[string]string{
+		"line\none\r\ttwo":       "line one two",
+		"abc\u202edcba\u2066":    "abcdcba",
+		"  \u200f ":              "Unnamed",
+		strings.Repeat("x", 100): strings.Repeat("x", nameLength-1) + "…",
+		"Zoë 👩\u200d💻":           "Zoë 👩\u200d💻",
+	} {
+		if got := displayName(name); got != want {
+			t.Errorf("%q shown as %q, want %q", name, got, want)
+		}
+	}
+	items := menu(tray.State{
+		Status: tray.StatusConnected, ViewerName: "a\u202eb", Notice: "new \u202edevice",
+		Access: []tray.Access{{ID: "1", Name: "c\nd", Fingerprint: "e\u202ef"}},
+	}, allGranted)
+	for _, entry := range flatten(items) {
+		if strings.ContainsAny(entry.title, "\n\u202e") {
+			t.Errorf("unfiltered title %q", entry.title)
+		}
+	}
+}
+
+func TestANewRecoveryCodeIsOfferedOnlyWhenPossible(t *testing.T) {
+	if _, found := find(menu(tray.State{Status: tray.StatusReady}, allGranted), "New Recovery Code…"); found {
+		t.Error("offered although it cannot be renewed")
+	}
+	items := menu(tray.State{Status: tray.StatusReady, CanRenewRecoveryCode: true}, allGranted)
+	if entry, _ := find(items, "New Recovery Code…"); entry.command != commandRenewRecoveryCode {
+		t.Errorf("menu %v", titles(items))
+	}
 }
 
 func TestProblemTextIsWrapped(t *testing.T) {
@@ -108,56 +219,41 @@ func TestProblemTextIsWrapped(t *testing.T) {
 		if len(entry.title) > lineWidth {
 			t.Errorf("line too long: %q", entry.title)
 		}
-		if entry.command == commandOpenURL {
-			t.Errorf("unrelated settings offered: %+v", entry)
-		}
 	}
 	if !strings.Contains(sentences(items), problem) {
 		t.Errorf("menu %v", titles(items))
 	}
 }
 
-func TestEachMissingPermissionIsNamedAndOpensItsPane(t *testing.T) {
-	recording := struct{ consequence, button, pane string }{
-		"Screen Recording is off, so viewers can't see this screen.",
-		"Open Screen Recording Settings…", screenRecordingSettings,
-	}
-	control := struct{ consequence, button, pane string }{
-		"Accessibility is off, so viewers can't use the mouse or keyboard.",
-		"Open Accessibility Settings…", accessibilitySettings,
-	}
-	for name, test := range map[string]struct {
-		granted                   access
-		showRecording, showAccess bool
+func TestEachMissingPermissionIsNamedWithWhatStopsWorking(t *testing.T) {
+	sections := []struct {
+		missing             func(access) bool
+		consequence, button string
+		command             command
 	}{
-		"both granted":    {allGranted, false, false},
-		"no recording":    {access{accessibility: true}, true, false},
-		"no control":      {access{screenRecording: true}, false, true},
-		"neither granted": {access{}, true, true},
-	} {
-		items := menu(tray.State{Status: tray.StatusReady}, test.granted)
-		for _, section := range []struct {
-			shown                     bool
-			consequence, button, pane string
-		}{
-			{test.showRecording, recording.consequence, recording.button, recording.pane},
-			{test.showAccess, control.consequence, control.button, control.pane},
-		} {
+		{
+			func(a access) bool { return !a.screenRecording },
+			"Screen Recording is off, so viewers can't see this screen.",
+			"Open Screen Recording Settings…", commandAllowScreenRecording,
+		},
+		{
+			func(a access) bool { return !a.accessibility },
+			"Accessibility is off, so viewers can't use the mouse or keyboard.",
+			"Open Accessibility Settings…", commandAllowAccessibility,
+		},
+	}
+	for _, granted := range []access{allGranted, {accessibility: true}, {screenRecording: true}, {}} {
+		items := menu(tray.State{Status: tray.StatusReady}, granted)
+		for _, section := range sections {
+			missing := section.missing(granted)
 			entry, found := find(items, section.button)
-			if found != section.shown || strings.Contains(sentences(items), section.consequence) != section.shown {
-				t.Errorf("%s: menu %v", name, titles(items))
+			if found != missing || strings.Contains(sentences(items), section.consequence) != missing {
+				t.Errorf("%+v: menu %v", granted, titles(items))
 			}
-			if found && (entry.command != commandOpenURL || entry.payload != section.pane) {
-				t.Errorf("%s: %+v", name, entry)
+			if found && entry.command != section.command {
+				t.Errorf("%+v: %+v", granted, entry)
 			}
 		}
-	}
-}
-
-func TestSettingsPanesAreThePrivacyAnchors(t *testing.T) {
-	const base = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?"
-	if screenRecordingSettings != base+"Privacy_ScreenCapture" || accessibilitySettings != base+"Privacy_Accessibility" {
-		t.Errorf("%s, %s", screenRecordingSettings, accessibilitySettings)
 	}
 }
 
@@ -175,7 +271,7 @@ func TestStartAtLoginAppearsOnlyWhenPossible(t *testing.T) {
 			payload: strconv.FormatBool(!enabled),
 			checked: enabled,
 		}
-		if entry != want {
+		if !reflect.DeepEqual(entry, want) {
 			t.Errorf("item %+v, want %+v", entry, want)
 		}
 	}
@@ -195,5 +291,25 @@ func TestIconChangesWhileSomeoneIsConnected(t *testing.T) {
 	}
 	if ready.dimmed || !iconFor(tray.State{Status: tray.StatusOffline}, allGranted).dimmed {
 		t.Error("only an idle host that cannot be reached is dimmed")
+	}
+}
+
+func TestAViewerCannotDismissTheNoticeOrRenewTheRecoveryCode(t *testing.T) {
+	items := menu(tray.State{
+		Status:               tray.StatusConnected,
+		Notice:               "New access",
+		CanRenewRecoveryCode: true,
+		Access:               []tray.Access{{ID: "one", Name: "Browser"}},
+	}, allGranted)
+	if items[0].title != "New access" {
+		t.Errorf("the menu starts with %q", items[0].title)
+	}
+	for _, title := range []string{"Dismiss Notice", "New Recovery Code…"} {
+		if _, found := find(items, title); found {
+			t.Errorf("%q is offered while someone is connected", title)
+		}
+	}
+	if _, found := find(items, "Who Has Access"); !found {
+		t.Error("access can't be removed while someone is connected")
 	}
 }

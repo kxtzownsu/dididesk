@@ -9,9 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/coinbaselarper/opendesk/host/internal/tray"
 )
@@ -27,74 +27,81 @@ func receive[T any](t *testing.T, channel <-chan T) T {
 	}
 }
 
-func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
-	chosen := make(chan string, 16)
-	record := func(name string) func() { return func() { chosen <- name } }
-
-	target := New()
-	target.effects = effects{
-		actions: tray.Actions{
-			SetStartAtLogin:     func(enabled bool) { chosen <- "start at login " + strconv.FormatBool(enabled) },
-			Pair:                record("pair"),
-			Disconnect:          record("disconnect"),
-			DismissRecoveryCode: record("dismiss"),
-			Quit:                record("quit"),
-		},
-		copy:    func(text string) { chosen <- "copy " + text },
-		openURL: func(url string) { chosen <- "open " + url },
+func chooseEverything(t *testing.T, target unsafe.Pointer, items []item, r *recorder) []string {
+	t.Helper()
+	var shown []string
+	onMain(func() { shown = titlesOf(target) })
+	if len(shown) != len(items) {
+		t.Fatalf("shown %q for %d items", shown, len(items))
 	}
-	items := menu(tray.State{
-		Status: tray.StatusConnected, MachineName: "Mac “Ünïcode” \xff",
-		PairingCode: "PAIR", RecoveryCode: "RECOVER", CanStartAtLogin: true,
-	}, access{})
-	items = append(items, menu(tray.State{
-		Status: tray.StatusUnpaired, CanStartAtLogin: true, StartAtLogin: true,
-	}, allGranted)...)
+	var got []string
+	for index, entry := range items {
+		switch {
+		case entry.separator:
+		case entry.submenu != nil:
+			var nested unsafe.Pointer
+			onMain(func() { nested = submenuOf(target, index) })
+			got = append(got, chooseEverything(t, nested, entry.submenu, r)...)
+		default:
+			onMain(func() { chooseIn(target, index) })
+			switch entry.command {
+			case commandNone:
+			case commandAllowScreenRecording, commandAllowAccessibility:
+				got = append(got, receive(t, r.events), receive(t, r.events))
+			default:
+				got = append(got, receive(t, r.events))
+			}
+		}
+	}
+	return got
+}
+
+func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
+	r := newRecorder()
+	target := New()
+	target.effects = r.effects()
+	state := tray.State{
+		Status: tray.StatusUnpaired, MachineName: "Mac “Ünïcode” \xff",
+		PairingCode: "PAIR", RecoveryCode: "RECOVER", Notice: "New device",
+		Access:               []tray.Access{{ID: "one", Name: "One"}, {ID: "two", Name: "Two"}},
+		CanRenewRecoveryCode: true, CanStartAtLogin: true,
+	}
+	target.Update(state)
+	items := menu(state, access{})
 
 	var view menuView
+	var root unsafe.Pointer
 	var shown []string
 	onMain(func() {
 		view = newMenuView(target.handle)
 		view.render(items, icon{symbol: "display"})
-		shown = view.titles()
+		root = view.root()
+		shown = titlesOf(root)
 	})
 	defer onMain(func() { view.release() })
-
-	if len(shown) != len(items) || shown[1] != "Mac “Ünïcode” \uFFFD" {
-		t.Fatalf("shown %q", shown)
+	if !slices.Contains(shown, "Mac “Ünïcode” \uFFFD") {
+		t.Errorf("shown %q", shown)
 	}
 
-	var got []string
-	for index, entry := range items {
-		if entry.separator {
-			continue
-		}
-		onMain(func() { view.choose(index) })
-		if entry.command != commandNone {
-			got = append(got, receive(t, chosen))
-		}
-	}
+	got := chooseEverything(t, root, items, r)
 	want := []string{
-		"disconnect",
-		"open " + screenRecordingSettings,
-		"open " + accessibilitySettings,
+		"dismiss notice",
+		"ask for screen recording", "open " + screenRecordingSettings,
+		"ask for accessibility", "open " + accessibilitySettings,
 		"copy PAIR",
-		"copy RECOVER",
-		"dismiss",
-		"start at login true",
-		"quit",
 		"pair",
-		"start at login false",
+		"copy RECOVER",
+		"saved",
+		"remove one",
+		"remove two",
+		"renew",
+		"start at login true",
 		"quit",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("effects %q", got)
 	}
-	select {
-	case extra := <-chosen:
-		t.Errorf("a label ran an effect: %s", extra)
-	case <-time.After(50 * time.Millisecond):
-	}
+	r.expect(t)
 }
 
 func TestRenderingReplacesTheMenu(t *testing.T) {
@@ -104,9 +111,9 @@ func TestRenderingReplacesTheMenu(t *testing.T) {
 		view := newMenuView(target.handle)
 		defer view.release()
 		view.render(menu(tray.State{Status: tray.StatusConnected}, allGranted), icon{symbol: "display"})
-		first = view.titles()
+		first = titlesOf(view.root())
 		view.render(menu(tray.State{Status: tray.StatusReady}, allGranted), icon{symbol: "display"})
-		second = view.titles()
+		second = titlesOf(view.root())
 	})
 	if !slices.Contains(first, "Disconnect") || slices.Contains(second, "Disconnect") || len(second) >= len(first) {
 		t.Errorf("first %q, second %q", first, second)
@@ -121,9 +128,9 @@ func TestStartAtLoginShowsAsACheckmark(t *testing.T) {
 		for _, enabled := range []bool{true, false} {
 			state := tray.State{CanStartAtLogin: true, StartAtLogin: enabled}
 			view.render(menu(state, allGranted), icon{symbol: "display"})
-			index := slices.Index(view.titles(), "Start at Login")
-			if index < 0 || view.checked(index) != enabled {
-				t.Errorf("enabled=%v: item %d in %q", enabled, index, view.titles())
+			index := slices.Index(titlesOf(view.root()), "Start at Login")
+			if index < 0 || checkedIn(view.root(), index) != enabled {
+				t.Errorf("enabled=%v: item %d in %q", enabled, index, titlesOf(view.root()))
 			}
 		}
 	})
@@ -140,13 +147,23 @@ func TestOpeningTheMenuReadsPermissionsAgain(t *testing.T) {
 		defer view.release()
 		target.surface = view
 		view.open()
-		before = view.titles()
+		before = titlesOf(view.root())
 		granted = allGranted
 		view.open()
-		after = view.titles()
+		after = titlesOf(view.root())
 	})
 	if !slices.Contains(before, "Open Accessibility Settings…") || slices.Contains(after, "Open Accessibility Settings…") {
 		t.Errorf("before %q, after %q", before, after)
+	}
+}
+
+func TestReturnDoesNotConfirmADestructiveChange(t *testing.T) {
+	var got string
+	onMain(func() {
+		got = describeConfirmation(confirmation{question: "Remove?", detail: "Gone.", action: "Remove Access"})
+	})
+	if want := "Remove?\nGone.\nRemove Access []\nCancel [escape]"; got != want {
+		t.Errorf("confirmation %q, want %q", got, want)
 	}
 }
 
@@ -157,7 +174,7 @@ func TestEveryIconSymbolExists(t *testing.T) {
 		defer view.release()
 		for _, state := range []tray.State{
 			{Status: tray.StatusUnpaired}, {Status: tray.StatusOffline}, {Status: tray.StatusReady},
-			{Status: tray.StatusConnected}, {Problem: "x"},
+			{Status: tray.StatusConnected}, {Problem: "x"}, {Notice: "x"},
 		} {
 			if image := iconFor(state, allGranted); !view.setIcon(image) {
 				t.Errorf("no system symbol named %q", image.symbol)
@@ -214,14 +231,14 @@ func TestAnAppBundleShowsTheBrandImages(t *testing.T) {
 	}
 }
 
-func TestCopyPutsTheTextOnThePasteboard(t *testing.T) {
+func TestACopiedCodeIsMarkedConcealed(t *testing.T) {
 	pasteboard := "dev.opendesk.test." + rand.Text()
 	var got string
 	onMain(func() {
 		copyText(pasteboard, "ABCDE-FGHJK")
 		got = takePasteboardText(pasteboard)
 	})
-	if got != "ABCDE-FGHJK" {
+	if got != "concealed:ABCDE-FGHJK" {
 		t.Errorf("pasteboard holds %q", got)
 	}
 }

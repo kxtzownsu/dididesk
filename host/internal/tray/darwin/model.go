@@ -4,8 +4,6 @@ package darwin
 
 import (
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/coinbaselarper/opendesk/host/internal/tray"
 )
@@ -17,17 +15,20 @@ const (
 	commandPair
 	commandDisconnect
 	commandDismissRecoveryCode
-	commandQuit
-	commandCopy
-	commandOpenURL
+	commandRenewRecoveryCode
+	commandRemoveAccess
+	commandDismissNotice
+	commandAllowScreenRecording
+	commandAllowAccessibility
 	commandSetStartAtLogin
+	commandCopy
+	commandQuit
 )
 
 const (
-	privacySettings         = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-	screenRecordingSettings = privacySettings + "?Privacy_ScreenCapture"
-	accessibilitySettings   = privacySettings + "?Privacy_Accessibility"
-	lineWidth               = 60
+	lineWidth  = 60
+	nameLength = 40
+	dateLayout = "2 January 2006"
 )
 
 type item struct {
@@ -36,36 +37,20 @@ type item struct {
 	payload   string
 	checked   bool
 	separator bool
-}
-
-type icon struct {
-	asset       string
-	symbol      string
-	description string
-	dimmed      bool
+	submenu   []item
 }
 
 func label(title string) item { return item{title: title} }
 
 func paragraph(text string) []item {
 	var items []item
-	for _, line := range wrap(text, lineWidth) {
+	for _, line := range wrap(printable(text), lineWidth) {
 		items = append(items, label(line))
 	}
 	return items
 }
 
-func menu(state tray.State, granted access) []item {
-	sections := [][]item{
-		statusSection(state),
-		viewerSection(state),
-		screenRecordingSection(granted.screenRecording),
-		accessibilitySection(granted.accessibility),
-		paragraph(state.Problem),
-		pairingSection(state),
-		recoverySection(state.RecoveryCode),
-		applicationSection(state),
-	}
+func join(sections ...[]item) []item {
 	var items []item
 	for _, section := range sections {
 		if len(section) == 0 {
@@ -77,6 +62,35 @@ func menu(state tray.State, granted access) []item {
 		items = append(items, section...)
 	}
 	return items
+}
+
+func menu(state tray.State, granted access) []item {
+	var hiddenCodes []item
+	if state.Status == tray.StatusConnected && (state.PairingCode != "" || state.RecoveryCode != "") {
+		hiddenCodes = paragraph("Codes are hidden while someone is connected.")
+		state.PairingCode, state.RecoveryCode = "", ""
+	}
+	return join(
+		noticeSection(state),
+		statusSection(state),
+		viewerSection(state),
+		screenRecordingSection(granted.screenRecording),
+		accessibilitySection(granted.accessibility),
+		paragraph(state.Problem),
+		hiddenCodes,
+		pairingSection(state),
+		recoverySection(state.RecoveryCode),
+		accessSection(state),
+		applicationSection(state),
+	)
+}
+
+func noticeSection(state tray.State) []item {
+	items := paragraph(state.Notice)
+	if items == nil || state.Status == tray.StatusConnected {
+		return items
+	}
+	return append(items, item{title: "Dismiss Notice", command: commandDismissNotice})
 }
 
 func statusText(status tray.Status) string {
@@ -97,7 +111,7 @@ func statusText(status tray.Status) string {
 func statusSection(state tray.State) []item {
 	items := []item{label("OpenDesk: " + statusText(state.Status))}
 	if state.MachineName != "" {
-		items = append(items, label(state.MachineName))
+		items = append(items, label(displayName(state.MachineName)))
 	}
 	return items
 }
@@ -106,9 +120,9 @@ func viewerSection(state tray.State) []item {
 	if state.Status != tray.StatusConnected {
 		return nil
 	}
-	viewer := state.ViewerName
-	if viewer == "" {
-		viewer = "Someone"
+	viewer := "Someone"
+	if state.ViewerName != "" {
+		viewer = displayName(state.ViewerName)
 	}
 	return []item{
 		label(viewer + " is connected"),
@@ -121,11 +135,7 @@ func screenRecordingSection(granted bool) []item {
 		return nil
 	}
 	items := paragraph("Screen Recording is off, so viewers can't see this screen.")
-	items = append(items, item{
-		title:   "Open Screen Recording Settings…",
-		command: commandOpenURL,
-		payload: screenRecordingSettings,
-	})
+	items = append(items, item{title: "Open Screen Recording Settings…", command: commandAllowScreenRecording})
 	return append(items, paragraph("After turning it on, quit and reopen OpenDesk.")...)
 }
 
@@ -134,25 +144,7 @@ func accessibilitySection(granted bool) []item {
 		return nil
 	}
 	items := paragraph("Accessibility is off, so viewers can't use the mouse or keyboard.")
-	items = append(items, item{
-		title:   "Open Accessibility Settings…",
-		command: commandOpenURL,
-		payload: accessibilitySettings,
-	})
-	return append(items, paragraph("If OpenDesk isn't listed there, add it with the + button.")...)
-}
-
-func applicationSection(state tray.State) []item {
-	var items []item
-	if state.CanStartAtLogin {
-		items = append(items, item{
-			title:   "Start at Login",
-			command: commandSetStartAtLogin,
-			payload: strconv.FormatBool(!state.StartAtLogin),
-			checked: state.StartAtLogin,
-		})
-	}
-	return append(items, item{title: "Quit OpenDesk", command: commandQuit})
+	return append(items, item{title: "Open Accessibility Settings…", command: commandAllowAccessibility})
 }
 
 func pairingSection(state tray.State) []item {
@@ -183,42 +175,38 @@ func recoverySection(code string) []item {
 	}
 }
 
-func wrap(text string, width int) []string {
-	var lines []string
-	var line string
-	for _, word := range strings.Fields(text) {
-		switch {
-		case line == "":
-			line = word
-		case utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) <= width:
-			line += " " + word
-		default:
-			lines = append(lines, line)
-			line = word
-		}
+func accessSection(state tray.State) []item {
+	var items []item
+	var entries [][]item
+	for _, entry := range state.Access {
+		entries = append(entries, accessEntry(entry))
 	}
-	if line != "" {
-		lines = append(lines, line)
+	if entries != nil {
+		items = append(items, item{title: "Who Has Access", submenu: join(entries...)})
 	}
-	return lines
+	if state.CanRenewRecoveryCode && state.Status != tray.StatusConnected {
+		items = append(items, item{title: "New Recovery Code…", command: commandRenewRecoveryCode})
+	}
+	return items
 }
 
-func iconFor(state tray.State, granted access) icon {
-	switch {
-	case state.Status == tray.StatusConnected:
-		return icon{
-			asset:       "trayConnectedTemplate",
-			symbol:      "eye.circle.fill",
-			description: "OpenDesk, someone is connected",
-		}
-	case state.Problem != "" || !granted.screenRecording || !granted.accessibility:
-		return icon{symbol: "exclamationmark.triangle", description: "OpenDesk needs attention"}
-	default:
-		return icon{
-			asset:       "trayTemplate",
-			symbol:      "display",
-			description: "OpenDesk, " + statusText(state.Status),
-			dimmed:      state.Status != tray.StatusReady,
-		}
+func accessEntry(entry tray.Access) []item {
+	items := []item{label(displayName(entry.Name)), label("Fingerprint: " + printable(entry.Fingerprint))}
+	if !entry.AddedAt.IsZero() {
+		items = append(items, label("Added "+entry.AddedAt.Local().Format(dateLayout)))
 	}
+	return append(items, item{title: "Remove Access…", command: commandRemoveAccess, payload: entry.ID})
+}
+
+func applicationSection(state tray.State) []item {
+	var items []item
+	if state.CanStartAtLogin {
+		items = append(items, item{
+			title:   "Start at Login",
+			command: commandSetStartAtLogin,
+			payload: strconv.FormatBool(!state.StartAtLogin),
+			checked: state.StartAtLogin,
+		})
+	}
+	return append(items, item{title: "Quit OpenDesk", command: commandQuit})
 }

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/coinbaselarper/opendesk/host/internal/autostart"
 )
 
 type fakeService struct {
@@ -40,7 +42,7 @@ func TestEnabledReflectsTheStatus(t *testing.T) {
 		{statusEnabled, true, nil},
 		{statusNotRegistered, false, nil},
 		{statusNotFound, false, nil},
-		{statusRequiresApproval, false, ErrRequiresApproval},
+		{statusRequiresApproval, false, autostart.ErrRequiresApproval},
 	} {
 		setting := &Setting{service: &fakeService{current: test.status}}
 		enabled, err := setting.Enabled()
@@ -65,13 +67,13 @@ func TestSetEnabled(t *testing.T) {
 			true, []string{"register"}, nil},
 		{"already on", fakeService{current: statusEnabled}, true, nil, nil},
 		{"waiting for approval", fakeService{current: statusRequiresApproval},
-			true, nil, ErrRequiresApproval},
+			true, nil, autostart.ErrRequiresApproval},
 		{"denied while registering",
 			fakeService{current: statusNotRegistered, afterRegister: statusRequiresApproval, registerError: refused},
-			true, []string{"register"}, ErrRequiresApproval},
+			true, []string{"register"}, autostart.ErrRequiresApproval},
 		{"registered but not approved",
 			fakeService{current: statusNotRegistered, afterRegister: statusRequiresApproval},
-			true, []string{"register"}, ErrRequiresApproval},
+			true, []string{"register"}, autostart.ErrRequiresApproval},
 		{"register fails",
 			fakeService{current: statusNotRegistered, afterRegister: statusNotRegistered, registerError: refused},
 			true, []string{"register"}, refused},

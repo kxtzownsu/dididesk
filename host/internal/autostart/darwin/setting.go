@@ -9,9 +9,6 @@ import (
 	"github.com/coinbaselarper/opendesk/host/internal/autostart"
 )
 
-var ErrRequiresApproval = errors.New(
-	"start at login needs your approval in System Settings, under General > Login Items")
-
 type service interface {
 	status() status
 	register() error
@@ -34,7 +31,7 @@ func (s *Setting) Enabled() (bool, error) {
 	case statusEnabled:
 		return true, nil
 	case statusRequiresApproval:
-		return false, ErrRequiresApproval
+		return false, autostart.ErrRequiresApproval
 	default:
 		return false, nil
 	}
@@ -52,11 +49,11 @@ func (s *Setting) enable() error {
 	case statusEnabled:
 		return nil
 	case statusRequiresApproval:
-		return ErrRequiresApproval
+		return autostart.ErrRequiresApproval
 	}
 	err := s.service.register()
 	if s.service.status() == statusRequiresApproval {
-		return ErrRequiresApproval
+		return autostart.ErrRequiresApproval
 	}
 	if err != nil {
 		return fmt.Errorf("turn on start at login: %w", err)

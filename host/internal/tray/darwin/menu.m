@@ -6,6 +6,7 @@
 @property(nonatomic, readonly) NSMenu *menu;
 @property(nonatomic) NSStatusItem *statusItem;
 @property(nonatomic) NSImage *image;
+@property(nonatomic, copy) NSString *title;
 @property(nonatomic) BOOL dimmed;
 @property(nonatomic, readonly) uintptr_t handle;
 @end
@@ -35,7 +36,9 @@ static __weak ODMenuView *latestView;
 - (void)applyIcon {
   NSStatusBarButton *button = self.statusItem.button;
   button.image = self.image;
-  button.title = self.image ? @"" : @"OpenDesk";
+  NSString *fallback = self.image ? @"" : @"OpenDesk";
+  button.title = self.title.length ? self.title : fallback;
+  button.imagePosition = button.title.length ? NSImageLeading : NSImageOnly;
   button.appearsDisabled = self.dimmed;
 }
 @end
@@ -72,37 +75,54 @@ void trayViewShowStatusItem(void *view) {
   }
 }
 
+static NSMenu *menuFrom(void *menu) {
+  return (__bridge NSMenu *)menu;
+}
+
+void *trayViewMenu(void *view) {
+  return (__bridge void *)viewFrom(view).menu;
+}
+
 void trayViewClear(void *view) {
   @autoreleasepool {
     [viewFrom(view).menu removeAllItems];
   }
 }
 
-void trayViewAddItem(void *view, const char *title, int command, const char *payload,
+void trayMenuAddItem(void *view, void *menu, const char *title, int command, const char *payload,
                      bool checked) {
   @autoreleasepool {
-    ODMenuView *target = viewFrom(view);
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@(title) action:NULL keyEquivalent:@""];
     item.tag = command;
     item.representedObject = @(payload);
     item.enabled = command != 0;
     item.state = checked ? NSControlStateValueOn : NSControlStateValueOff;
     if (command != 0) {
-      item.target = target;
+      item.target = viewFrom(view);
       item.action = @selector(choose:);
     }
-    [target.menu addItem:item];
+    [menuFrom(menu) addItem:item];
   }
 }
 
-void trayViewAddSeparator(void *view) {
+void *trayMenuAddSubmenu(void *menu, const char *title) {
   @autoreleasepool {
-    [viewFrom(view).menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@(title) action:NULL keyEquivalent:@""];
+    item.submenu = [[NSMenu alloc] initWithTitle:@(title)];
+    item.submenu.autoenablesItems = NO;
+    [menuFrom(menu) addItem:item];
+    return (__bridge void *)item.submenu;
   }
 }
 
-bool trayViewSetIcon(void *view, const char *asset, const char *symbol, const char *description,
-                     bool dimmed) {
+void trayMenuAddSeparator(void *menu) {
+  @autoreleasepool {
+    [menuFrom(menu) addItem:NSMenuItem.separatorItem];
+  }
+}
+
+bool trayViewSetIcon(void *view, const char *asset, const char *symbol, const char *title,
+                     const char *description, bool dimmed) {
   @autoreleasepool {
     ODMenuView *target = viewFrom(view);
     NSImage *image = asset[0] ? [NSBundle.mainBundle imageForResource:@(asset)] : nil;
@@ -112,6 +132,7 @@ bool trayViewSetIcon(void *view, const char *asset, const char *symbol, const ch
     }
     image.template = YES;
     target.image = image;
+    target.title = @(title);
     target.dimmed = dimmed;
     [target applyIcon];
     return image != nil;
@@ -133,25 +154,31 @@ int trayViewIconScales(void *view) {
   return (int)viewFrom(view).image.representations.count;
 }
 
-int trayViewItemCount(void *view) {
-  return (int)viewFrom(view).menu.numberOfItems;
+int trayMenuItemCount(void *menu) {
+  return (int)menuFrom(menu).numberOfItems;
 }
 
-char *trayViewItemTitle(void *view, int index) {
+char *trayMenuItemTitle(void *menu, int index) {
   @autoreleasepool {
-    return strdup([viewFrom(view).menu itemAtIndex:index].title.UTF8String);
+    return strdup([menuFrom(menu) itemAtIndex:index].title.UTF8String);
   }
 }
 
-bool trayViewItemChecked(void *view, int index) {
+bool trayMenuItemChecked(void *menu, int index) {
   @autoreleasepool {
-    return [viewFrom(view).menu itemAtIndex:index].state == NSControlStateValueOn;
+    return [menuFrom(menu) itemAtIndex:index].state == NSControlStateValueOn;
   }
 }
 
-void trayViewChooseItem(void *view, int index) {
+void *trayMenuSubmenu(void *menu, int index) {
   @autoreleasepool {
-    [viewFrom(view).menu performActionForItemAtIndex:index];
+    return (__bridge void *)[menuFrom(menu) itemAtIndex:index].submenu;
+  }
+}
+
+void trayMenuChooseItem(void *menu, int index) {
+  @autoreleasepool {
+    [menuFrom(menu) performActionForItemAtIndex:index];
   }
 }
 
@@ -161,6 +188,64 @@ bool trayScreenRecordingGranted(void) {
 
 bool trayAccessibilityGranted(void) {
   return AXIsProcessTrusted();
+}
+
+void trayRequestScreenRecording(void) {
+  CGRequestScreenCaptureAccess();
+}
+
+void trayRequestAccessibility(void) {
+  @autoreleasepool {
+    NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt : @YES};
+    AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+  }
+}
+
+static NSAlert *newConfirmation(const char *question, const char *detail, const char *action) {
+  NSAlert *alert = [[NSAlert alloc] init];
+  alert.messageText = @(question);
+  alert.informativeText = @(detail);
+  NSButton *proceed = [alert addButtonWithTitle:@(action)];
+  proceed.hasDestructiveAction = YES;
+  proceed.keyEquivalent = @"";
+  [alert addButtonWithTitle:@"Cancel"].keyEquivalent = @"\033";
+  return alert;
+}
+
+static void activateApplication(void) {
+  if (@available(macOS 14.0, *)) {
+    [NSApp activate];
+  } else {
+    [NSApp activateIgnoringOtherApps:YES];
+  }
+}
+
+bool trayConfirm(const char *question, const char *detail, const char *action) {
+  @autoreleasepool {
+    if (NSApp.modalWindow) {
+      return false;
+    }
+    NSAlert *alert = newConfirmation(question, detail, action);
+    activateApplication();
+    return [alert runModal] == NSAlertFirstButtonReturn;
+  }
+}
+
+char *trayDescribeConfirmation(const char *question, const char *detail, const char *action) {
+  @autoreleasepool {
+    [NSApplication sharedApplication];
+    NSAlert *alert = newConfirmation(question, detail, action);
+    [alert layout];
+    NSMutableArray<NSString *> *lines =
+        [NSMutableArray arrayWithObjects:alert.messageText, alert.informativeText, nil];
+    for (NSButton *button in alert.buttons) {
+      NSString *key = [button.keyEquivalent isEqual:@"\r"]     ? @"return"
+                      : [button.keyEquivalent isEqual:@"\033"] ? @"escape"
+                                                               : button.keyEquivalent;
+      [lines addObject:[NSString stringWithFormat:@"%@ [%@]", button.title, key]];
+    }
+    return strdup([lines componentsJoinedByString:@"\n"].UTF8String);
+  }
 }
 
 bool trayOnMainThread(void) {
@@ -175,24 +260,34 @@ void trayRunLoop(void) {
   }
 }
 
+static void wakeEventLoop(void) {
+  [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                      location:NSZeroPoint
+                                 modifierFlags:0
+                                     timestamp:0
+                                  windowNumber:0
+                                       context:nil
+                                       subtype:0
+                                         data1:0
+                                         data2:0]
+           atStart:YES];
+}
+
 void trayStopRunLoop(void) {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (!NSApp.running) {
       trayStopRunLoop();
       return;
     }
+    if (NSApp.modalWindow) {
+      [NSApp stopModalWithCode:NSModalResponseAbort];
+      wakeEventLoop();
+      trayStopRunLoop();
+      return;
+    }
     [latestView.menu cancelTracking];
     [NSApp stop:nil];
-    [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined
-                                        location:NSZeroPoint
-                                   modifierFlags:0
-                                       timestamp:0
-                                    windowNumber:0
-                                         context:nil
-                                         subtype:0
-                                           data1:0
-                                           data2:0]
-             atStart:YES];
+    wakeEventLoop();
   });
 }
 
@@ -209,10 +304,9 @@ static NSPasteboard *pasteboardNamed(const char *name) {
 void trayCopyText(const char *pasteboard, const char *text) {
   @autoreleasepool {
     NSPasteboard *board = pasteboardNamed(pasteboard);
-    NSPasteboardType concealed = @"org.nspasteboard.ConcealedType";
-    [board declareTypes:@[ NSPasteboardTypeString, concealed ] owner:nil];
+    [board prepareForNewContentsWithOptions:NSPasteboardContentsCurrentHostOnly];
     [board setString:@(text) forType:NSPasteboardTypeString];
-    [board setString:@"" forType:concealed];
+    [board setString:@"" forType:@"org.nspasteboard.ConcealedType"];
   }
 }
 
@@ -220,7 +314,9 @@ char *trayTakeText(const char *pasteboard) {
   @autoreleasepool {
     NSPasteboard *board = pasteboardNamed(pasteboard);
     NSString *text = [board stringForType:NSPasteboardTypeString];
-    char *copy = strdup(text ? text.UTF8String : "");
+    BOOL concealed = [board.types containsObject:@"org.nspasteboard.ConcealedType"];
+    NSString *taken = [NSString stringWithFormat:@"%@%@", concealed ? @"concealed:" : @"", text];
+    char *copy = strdup(taken.UTF8String);
     [board releaseGlobally];
     return copy;
   }
