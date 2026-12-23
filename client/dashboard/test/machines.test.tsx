@@ -63,9 +63,7 @@ function renderSignedIn(screen: ReactNode): Promise<void> {
 }
 
 function renderMachines(selectedId: string | null = null): Promise<void> {
-  return renderSignedIn(
-    <Machines userId="user-1" selectedId={selectedId} routes={["cloudflare", "direct"]} />,
-  );
+  return renderSignedIn(<Machines userId="user-1" selectedId={selectedId} />);
 }
 
 beforeEach(() => {

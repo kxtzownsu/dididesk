@@ -61,7 +61,7 @@ function SignedIn({ config, user, onSignedOut }: SignedInProps) {
       <AppShell name={config.name} email={user.email} pathname={pathname} onSignOut={leave}>
         {signOut.error ? <ErrorNotice message={signOut.error} /> : null}
         {page.name === "machines" ? (
-          <Machines userId={user.id} selectedId={page.machineId} routes={config.routes} />
+          <Machines userId={user.id} selectedId={page.machineId} />
         ) : null}
         {page.name === "pair" ? <PairScreen userId={user.id} /> : null}
         {page.name === "authorize" ? (

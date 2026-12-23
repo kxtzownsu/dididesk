@@ -100,18 +100,6 @@
   position: relative;
 }
 
-.route-order {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.route-order li::marker {
-  color: var(--accent-200);
-  font-family: var(--font-pixel);
-}
-
 .empty.ui-panel {
   overflow: hidden;
   padding: 0;

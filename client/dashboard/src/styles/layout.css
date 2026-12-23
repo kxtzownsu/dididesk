@@ -52,6 +52,10 @@
   padding: 24px clamp(14px, 2.6vw, 32px) 40px;
 }
 
+.page-single {
+  max-width: 1024px;
+}
+
 .page-header {
   display: flex;
   flex-wrap: wrap;
@@ -81,10 +85,6 @@
   align-items: start;
 }
 
-.columns-rail {
-  grid-template-columns: minmax(0, 1fr) 300px;
-}
-
 .columns-halves {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -93,21 +93,6 @@
   display: grid;
   gap: 14px;
   min-width: 0;
-}
-
-.rail {
-  display: grid;
-  gap: 14px;
-}
-
-@media (max-width: 1180px) {
-  .columns-rail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rail {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
 }
 
 @media (max-width: 900px) {
