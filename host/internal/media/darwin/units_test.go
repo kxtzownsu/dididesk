@@ -1,0 +1,68 @@
+//go:build darwin
+
+package darwin
+
+import (
+	"bytes"
+	"errors"
+	"testing"
+
+	"github.com/coinbaselarper/opendesk/host/internal/media"
+)
+
+func TestReplaceLengthsWithStartCodes(t *testing.T) {
+	units := []byte{0, 0, 0, 2, 0x65, 9, 0, 0, 0, 1, 0x41}
+	if err := replaceLengthsWithStartCodes(units); err != nil {
+		t.Fatal(err)
+	}
+	if want := []byte{0, 0, 0, 1, 0x65, 9, 0, 0, 0, 1, 0x41}; !bytes.Equal(units, want) {
+		t.Fatalf("got %v", units)
+	}
+	for _, malformed := range [][]byte{{0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 5, 1}, {255, 255, 255, 255, 1}} {
+		if err := replaceLengthsWithStartCodes(malformed); !errors.Is(err, errMalformedUnits) {
+			t.Fatalf("%v returned %v", malformed, err)
+		}
+	}
+}
+
+func TestFit(t *testing.T) {
+	cases := map[string]struct{ native, limit, want media.Size }{
+		"no limit":        {media.Size{Width: 1512, Height: 982}, media.Size{}, media.Size{Width: 1512, Height: 982}},
+		"never enlarges":  {media.Size{Width: 1280, Height: 720}, media.Size{Width: 1920, Height: 1080}, media.Size{Width: 1280, Height: 720}},
+		"height binds":    {media.Size{Width: 3024, Height: 1964}, media.Size{Width: 1920, Height: 1080}, media.Size{Width: 1662, Height: 1080}},
+		"portrait":        {media.Size{Width: 1080, Height: 1920}, media.Size{Width: 1920, Height: 1080}, media.Size{Width: 606, Height: 1080}},
+		"odd size":        {media.Size{Width: 1367, Height: 769}, media.Size{}, media.Size{Width: 1366, Height: 768}},
+		"4K fits":         {media.Size{Width: 3840, Height: 2160}, media.Size{}, media.Size{Width: 3840, Height: 2160}},
+		"encoder ceiling": {media.Size{Width: 5120, Height: 2880}, media.Size{}, media.Size{Width: 3860, Height: 2172}},
+	}
+	for name, test := range cases {
+		if got := fit(test.native, test.limit); got != test.want {
+			t.Errorf("%s: got %v, want %v", name, got, test.want)
+		}
+	}
+}
+
+func TestEncoderAcceptsTheLargestPictures(t *testing.T) {
+	for _, native := range []media.Size{{Width: 5120, Height: 2880}, {Width: 3840, Height: 2400}, {Width: 8192, Height: 4096}, {Width: 2160, Height: 5120}} {
+		size := fit(native, media.Size{})
+		encoder, err := newEncoder(encoderSettings{size: size, fps: 60, kbps: 20000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pool, err := newSurfacePool(size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blank, err := pool.take()
+		if err != nil {
+			t.Fatal(err)
+		}
+		unit, err := encoder.encode(blank, true)
+		if err != nil || unit.dropped() || !unit.keyframe {
+			t.Errorf("%v: dropped %v, error %v", size, unit.dropped(), err)
+		}
+		blank.release()
+		pool.release()
+		encoder.close()
+	}
+}
