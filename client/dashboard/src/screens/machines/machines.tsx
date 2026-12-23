@@ -1,5 +1,4 @@
 import type { Machine } from "@dididesk/protocol";
-import type { Route } from "@dididesk/react";
 import { Button, buttonClass } from "@dididesk/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -12,12 +11,10 @@ import { DisconnectDialog, RemoveDialog, RenameDialog } from "./machine-dialogs.
 import { MachineHero } from "./machine-hero.tsx";
 import { MachineList } from "./machine-list.tsx";
 import { NoMachines } from "./no-machines.tsx";
-import { SideRail } from "./side-rail.tsx";
 
 type MachinesProps = {
   userId: string;
   selectedId: string | null;
-  routes: readonly Route[];
 };
 
 type Editing = { action: "disconnect" | "rename" | "remove"; machine: Machine } | null;
@@ -35,13 +32,13 @@ function onlineSummary(machines: Machine[]): string {
   return `${String(online)} of ${String(machines.length)} online`;
 }
 
-export function Machines({ userId, selectedId, routes }: MachinesProps) {
+export function Machines({ userId, selectedId }: MachinesProps) {
   const { data, error, reload } = useMachines();
   const [editing, setEditing] = useState<Editing>(null);
   const selected = data ? selectMachine(data.machines, selectedId) : undefined;
 
   return (
-    <main className="page">
+    <main className="page page-single">
       <PageHeader
         title="Machines"
         summary={data?.machines.length ? onlineSummary(data.machines) : null}
@@ -66,24 +63,21 @@ export function Machines({ userId, selectedId, routes }: MachinesProps) {
       ) : null}
       {!data && !error ? <Loading label="Loading your machines" /> : null}
       {data ? (
-        <div className="columns columns-rail">
-          <div className="column">
-            {selected ? (
-              <>
-                <MachineHero
-                  machine={selected}
-                  authorized={data.authorized.has(selected.id)}
-                  onDisconnect={() => setEditing({ action: "disconnect", machine: selected })}
-                  onRename={() => setEditing({ action: "rename", machine: selected })}
-                  onRemove={() => setEditing({ action: "remove", machine: selected })}
-                />
-                <MachineList {...data} selectedId={selected.id} />
-              </>
-            ) : (
-              <NoMachines />
-            )}
-          </div>
-          <SideRail data={data} routes={routes} />
+        <div className="column">
+          {selected ? (
+            <>
+              <MachineHero
+                machine={selected}
+                authorized={data.authorized.has(selected.id)}
+                onDisconnect={() => setEditing({ action: "disconnect", machine: selected })}
+                onRename={() => setEditing({ action: "rename", machine: selected })}
+                onRemove={() => setEditing({ action: "remove", machine: selected })}
+              />
+              <MachineList {...data} selectedId={selected.id} />
+            </>
+          ) : (
+            <NoMachines />
+          )}
         </div>
       ) : null}
       {editing?.action === "disconnect" ? (
