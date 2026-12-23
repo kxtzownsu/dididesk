@@ -303,3 +303,45 @@ func TestAnOldPairingCannotOverwriteANewOne(t *testing.T) {
 		t.Fatalf("a removed pairing came back: %v", err)
 	}
 }
+
+func TestPendingServerLastsUntilSomeoneHasAccess(t *testing.T) {
+	const next = "https://next.example.com"
+	vault, _ := newVault(t)
+	expect := func(want string) {
+		t.Helper()
+		if got, err := vault.PendingServer(); err != nil || got != want {
+			t.Fatalf("remembers %q, %v", got, err)
+		}
+	}
+	remember := func() {
+		t.Helper()
+		if err := vault.SetPendingServer(next); err != nil {
+			t.Fatal(err)
+		}
+		expect(next)
+	}
+	owner := trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}
+	remember()
+	if _, err := vault.Load(); !errors.Is(err, ErrUnpaired) {
+		t.Fatalf("a pending server counts as paired: %v", err)
+	}
+	machine, _ := pairVault(t, vault, owner)
+	expect("")
+
+	if err := machine.Access.Remove([]string{owner.Key}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	remember()
+	if _, err := machine.RenewRecoveryCode(); err != nil {
+		t.Fatal(err)
+	}
+	expect(next)
+	owner.EnrolledAt = time.Now().Add(time.Minute).Unix()
+	if err := machine.Access.Enroll(owner); err != nil {
+		t.Fatal(err)
+	}
+	expect("")
+	if kept := load(t, vault); kept.Server != testServer || kept.ID != machine.ID {
+		t.Fatalf("moved to %s", kept.Server)
+	}
+}

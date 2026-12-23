@@ -27,6 +27,7 @@ bool trayAccessibilityGranted(void);
 void trayRequestScreenRecording(void);
 void trayRequestAccessibility(void);
 
+void trayActivate(void);
 bool trayConfirm(const char *question, const char *detail, const char *action);
 char *trayDescribeConfirmation(const char *question, const char *detail, const char *action);
 

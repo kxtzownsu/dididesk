@@ -212,7 +212,7 @@ static NSAlert *newConfirmation(const char *question, const char *detail, const 
   return alert;
 }
 
-static void activateApplication(void) {
+void trayActivate(void) {
   if (@available(macOS 14.0, *)) {
     [NSApp activate];
   } else {
@@ -226,7 +226,7 @@ bool trayConfirm(const char *question, const char *detail, const char *action) {
       return false;
     }
     NSAlert *alert = newConfirmation(question, detail, action);
-    activateApplication();
+    trayActivate();
     return [alert runModal] == NSAlertFirstButtonReturn;
   }
 }

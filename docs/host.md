@@ -43,4 +43,6 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Access` lists everyone who can connect. Removing an entry works while the server is unreachable.
 - `Notice` reports a new pairing or enrollment until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer. The recovery code can't be replaced then either.
 - The recovery code never shows while a viewer is connected.
+- `NeedsServer` opens a window that asks for the server address, because an app started from Finder has no command line. `SetServer` checks the address and returns an error the window can show, without waiting for the network. An address without a scheme gets `https://`, and plain `http` works only for this computer itself.
+- `CanChangeServer` is true only while nobody has access. A paired host never moves to another server.
 - The menu reads the system permissions itself, so `Problem` leaves them out.

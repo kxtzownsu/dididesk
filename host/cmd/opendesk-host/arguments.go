@@ -21,11 +21,7 @@ const (
 	commandReset  command = "reset"
 )
 
-var (
-	defaultServer string
-
-	commands = []command{commandRun, commandPair, commandStatus, commandReset}
-)
+var commands = []command{commandRun, commandPair, commandStatus, commandReset}
 
 const help = `usage: opendesk-host [run|pair|status|reset] [flags]
 
@@ -79,7 +75,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 		_, _ = io.WriteString(output, help)
 		flags.PrintDefaults()
 	}
-	server := flags.String("server", defaultServer, "server address, needed for the first pairing")
+	server := flags.String("server", "", "server address, https unless it is this computer; needed for the first pairing without a menu")
 	folder := flags.String("config-dir", "", "folder for settings, one host can run per folder")
 	source := flags.String("source", string(app.SourceScreen), "what to show: screen or pattern")
 	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")

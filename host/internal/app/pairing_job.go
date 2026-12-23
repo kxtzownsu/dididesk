@@ -22,8 +22,12 @@ type pairingJob struct {
 
 func (h *Host) startPairing(ctx context.Context) error {
 	if h.server == "" {
-		h.board.report(topicPairing, ErrNoServer)
 		return ErrNoServer
+	}
+	err := h.vault.SetPendingServer(h.server)
+	h.board.report(topicPairing, err)
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	job := &pairingJob{cancel: cancel, done: make(chan pairingResult, 1)}
