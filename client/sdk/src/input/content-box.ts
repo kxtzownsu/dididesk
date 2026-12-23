@@ -16,6 +16,20 @@ function pictureSize(frame: Size, picture: Size, fit: string): Size {
   return { width: picture.width * scale, height: picture.height * scale };
 }
 
+function alongAxis(position: string, room: number): number {
+  let offset = 0;
+  for (const [, sign, amount, unit] of position.matchAll(/([+-]?)\s*([\d.]+)(%|px)/g)) {
+    const length = unit === "%" ? (Number(amount) / 100) * room : Number(amount);
+    offset += sign === "-" ? -length : length;
+  }
+  return offset;
+}
+
+function pictureOffset(objectPosition: string, room: Size): Point {
+  const [x = "50%", y = "50%"] = objectPosition.match(/calc\([^)]*\)|\S+/g) ?? [];
+  return { x: alongAxis(x, room.width), y: alongAxis(y, room.height) };
+}
+
 export function contentBox(video: HTMLVideoElement, display: Size | null): Box | null {
   const picture =
     video.videoWidth > 0 ? { width: video.videoWidth, height: video.videoHeight } : display;
@@ -29,12 +43,9 @@ export function contentBox(video: HTMLVideoElement, display: Size | null): Box |
   const frame = { width: outer.width - left - right, height: outer.height - top - bottom };
   if (frame.width <= 0 || frame.height <= 0) return null;
   const { width, height } = pictureSize(frame, picture, style.objectFit);
-  return {
-    x: outer.left + left + (frame.width - width) / 2,
-    y: outer.top + top + (frame.height - height) / 2,
-    width,
-    height,
-  };
+  const room = { width: frame.width - width, height: frame.height - height };
+  const offset = pictureOffset(style.objectPosition, room);
+  return { x: outer.left + left + offset.x, y: outer.top + top + offset.y, width, height };
 }
 
 function toRange(offset: number, length: number): number {

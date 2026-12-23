@@ -2,7 +2,7 @@ import { OpenDeskError } from "../errors.ts";
 
 type TunableReceiver = RTCRtpReceiver & { playoutDelayHint?: number };
 
-const GESTURES = ["pointerdown", "keydown"] as const;
+const GESTURES = ["pointerdown", "pointerup", "keydown"] as const;
 
 function minimizeDelay(receiver: TunableReceiver): void {
   if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = 0;
@@ -48,9 +48,17 @@ export class Playback {
   private playOnGesture(stream: MediaStream): void {
     const gesture = new AbortController();
     const signal = AbortSignal.any([gesture.signal, this.lifetime.signal]);
+    let isTrying = false;
     const retry = () => {
-      gesture.abort();
-      if (this.stream === stream) this.play(stream);
+      if (this.stream !== stream) gesture.abort();
+      if (gesture.signal.aborted || isTrying) return;
+      isTrying = true;
+      this.video.play().then(
+        () => gesture.abort(),
+        () => {
+          isTrying = false;
+        },
+      );
     };
     for (const name of GESTURES) {
       this.video.ownerDocument.addEventListener(name, retry, { signal, capture: true });

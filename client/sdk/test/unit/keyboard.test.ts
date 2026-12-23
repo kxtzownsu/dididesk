@@ -113,6 +113,91 @@ describe("Meta on a Mac", () => {
   });
 });
 
+describe("AltGr", () => {
+  test("on Windows takes back the ControlLeft it brings along", () => {
+    stage.key("keydown", "ControlLeft", { key: "Control" });
+    stage.key("keydown", "AltRight", { key: "AltGraph", isAltGraph: true });
+    const typed = { key: "ą", isAltGraph: true, ctrlKey: false, altKey: false };
+    stage.key("keydown", "KeyA", typed);
+    stage.key("keyup", "KeyA", typed);
+    stage.key("keyup", "ControlLeft", { key: "Control" });
+    stage.key("keyup", "AltRight", { key: "AltGraph" });
+    expect(stage.takeKeys()).toEqual([
+      "ControlLeft down",
+      "ControlLeft up",
+      "AltRight down",
+      "KeyA down",
+      "KeyA up",
+      "AltRight up",
+    ]);
+  });
+
+  test("stays down for browsers that only report it as AltGraph", () => {
+    stage.key("keydown", "AltRight", { key: "AltGraph", altKey: false });
+    stage.key("keydown", "KeyA", { altKey: false, isAltGraph: true });
+    expect(stage.takeKeys()).toEqual(["AltRight down", "KeyA down"]);
+  });
+
+  test("leaves Control alone for a plain Alt", () => {
+    stage.key("keydown", "ControlLeft");
+    stage.key("keydown", "AltRight", { key: "Alt" });
+    stage.key("keydown", "KeyA");
+    expect(stage.takeKeys()).toEqual(["ControlLeft down", "AltRight down", "KeyA down"]);
+  });
+});
+
+describe("a modifier whose keyup was lost", () => {
+  for (const code of ["ShiftLeft", "ControlRight", "AltLeft", "MetaLeft"]) {
+    test(`is released before the next key for ${code}`, () => {
+      stage.key("keydown", code);
+      stage.loseKeyUp(code);
+      stage.key("keydown", "KeyA");
+      expect(stage.takeKeys()).toEqual([`${code} down`, `${code} up`, "KeyA down"]);
+    });
+  }
+
+  test("is released before the next click", () => {
+    stage.key("keydown", "ShiftLeft");
+    stage.loseKeyUp("ShiftLeft");
+    stage.pointer("pointerdown", { clientX: 400, clientY: 300, buttons: 1 });
+    expect(stage.takeKeys()).toEqual(["ShiftLeft down", "ShiftLeft up", "button"]);
+  });
+
+  test("takes the keys pressed with Meta along", () => {
+    stage.key("keydown", "MetaLeft");
+    stage.key("keydown", "KeyC");
+    stage.loseKeyUp("MetaLeft");
+    stage.takeControl();
+    stage.key("keydown", "KeyA");
+    expect(stage.takeKeys()).toEqual(["KeyC up", "MetaLeft up", "KeyA down"]);
+  });
+
+  test("does not affect modifiers that are still down", () => {
+    stage.key("keydown", "ShiftLeft");
+    stage.key("keydown", "ShiftRight");
+    stage.key("keyup", "ShiftRight");
+    stage.key("keydown", "CapsLock");
+    stage.key("keydown", "KeyA");
+    stage.pointer("pointerdown", { clientX: 400, clientY: 300, buttons: 1 });
+    const keys = stage.takeKeys();
+    expect(keys).not.toContain("ShiftLeft up");
+  });
+});
+
+describe("the page around the surface", () => {
+  test("does not see the keys that are forwarded", () => {
+    const seen: string[] = [];
+    for (const type of ["keydown", "keyup"] as const) {
+      document.addEventListener(type, (event) => seen.push(`${event.code} ${type}`));
+    }
+    for (const code of ["Escape", "Unidentified"]) {
+      stage.key("keydown", code);
+      stage.key("keyup", code);
+    }
+    expect(seen).toEqual(["Unidentified keydown", "Unidentified keyup"]);
+  });
+});
+
 describe("release", () => {
   const causes: { name: string; cause: () => void }[] = [
     { name: "blur", cause: () => stage.page.fire("surface", "blur") },
@@ -183,6 +268,24 @@ describe("release", () => {
 describe("keyboard lock", () => {
   test("follows fullscreen on and off", () => {
     const calls = useKeyboard(() => Promise.resolve());
+    setFullscreen(document.body);
+    expect(calls).toEqual(["lock"]);
+    setFullscreen(null);
+    expect(calls).toEqual(["lock", "unlock"]);
+  });
+
+  test("starts in a shadow root only when the surface is in the fullscreen part", () => {
+    const calls = useKeyboard(() => Promise.resolve());
+    const { root, host } = stage.moveToShadow();
+    const toolbar = document.createElement("div");
+    root.append(toolbar);
+    defineValue(root, "fullscreenElement", toolbar);
+    setFullscreen(host);
+    expect(calls).toEqual([]);
+    defineValue(root, "fullscreenElement", stage.page.surface);
+    setFullscreen(host);
+    expect(calls).toEqual(["lock"]);
+    defineValue(root, "fullscreenElement", null);
     setFullscreen(document.body);
     expect(calls).toEqual(["lock"]);
     setFullscreen(null);

@@ -1,4 +1,4 @@
-import { expect, test } from "./harness.ts";
+import { Desk, expect, test } from "./harness.ts";
 
 test("plays the host's video over a verified connection", async ({ desk }) => {
   await desk.start();
@@ -129,6 +129,168 @@ test("reconnects after the host's peer connection drops", async ({ desk }) => {
   const { states, errors } = await desk.read();
   expect(states).toEqual(["connecting", "connected", "reconnecting", "reconnecting", "connected"]);
   expect(errors).toEqual(["connection-lost"]);
+});
+
+test("keeps focus and keys through a reconnect", async ({ desk }) => {
+  const { page } = desk;
+  await desk.start();
+  await desk.plays();
+  await page.evaluate(() => {
+    document.addEventListener("keydown", () => document.body.classList.add("saw-key"));
+  });
+  await page.mouse.click(320, 240);
+  await page.evaluate(() => {
+    const surface = document.getElementById("surface");
+    window.harness.onState("reconnecting", () =>
+      surface?.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyB", bubbles: true, cancelable: true }),
+      ),
+    );
+    window.harness.dropPeer();
+  });
+  await expect.poll(async () => (await desk.read()).answersVerified, { timeout: 15_000 }).toBe(2);
+  await desk.plays();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("surface");
+  await page.keyboard.press("KeyC");
+  const codes = async () =>
+    (await desk.read()).control.flatMap((message) => (message.type === "key" ? message.code : []));
+  await expect.poll(codes).toEqual(["KeyC", "KeyC"]);
+  expect(await page.evaluate(() => document.body.classList.contains("saw-key"))).toBe(false);
+});
+
+test("lets the page take a shortcut before it is sent", async ({ desk }) => {
+  const { page } = desk;
+  await desk.start();
+  await desk.plays();
+  await page.mouse.click(320, 240);
+  await page.locator("#surface").evaluate((surface: HTMLElement) => {
+    surface.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.code !== "KeyM" || !event.ctrlKey || !event.altKey || !event.shiftKey) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        surface.blur();
+      },
+      { capture: true },
+    );
+  });
+  await page.keyboard.press("Control+Alt+Shift+KeyM");
+  const input = async () =>
+    (await desk.read()).control.flatMap((message) => {
+      if (message.type === "key") return message.code;
+      return message.type === "release" ? "release" : [];
+    });
+  await expect.poll(input).toEqual(["ControlLeft", "AltLeft", "ShiftLeft", "release"]);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test("sends Escape without closing the dialog around it", async ({ desk }) => {
+  const { page } = desk;
+  await desk.open();
+  await page.evaluate(() => {
+    const dialog = document.createElement("dialog");
+    const surface = document.getElementById("surface");
+    document.body.append(dialog);
+    if (surface) dialog.append(surface);
+    dialog.showModal();
+  });
+  await desk.connect();
+  await desk.plays();
+  await page.locator("#surface").click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(async () => (await desk.read()).control)
+    .toContainEqual({ type: "key", code: "Escape", down: true });
+  expect(await page.locator("dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(
+    true,
+  );
+});
+
+test("releases a button when the pointer lock ends while it is held", async ({ desk }) => {
+  const { page } = desk;
+  await desk.start();
+  await desk.plays();
+  await page.evaluate(() => document.getElementById("surface")?.requestPointerLock());
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe("surface");
+  await page.mouse.move(300, 200);
+  await page.mouse.down();
+  await page.evaluate(() => document.exitPointerLock());
+  const buttons = async () =>
+    (await desk.read()).control.flatMap((message) =>
+      message.type === "button" ? message.down : [],
+    );
+  await expect.poll(buttons).toEqual([true, false]);
+  await page.mouse.move(800, 600);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  expect(await buttons()).toEqual([true, false]);
+});
+
+test("locks the pointer inside a shadow root", async ({ desk }) => {
+  const { page } = desk;
+  const failures: string[] = [];
+  page.on("pageerror", ({ message }) => failures.push(message));
+  await desk.open();
+  await page.evaluate(() => {
+    const host = document.createElement("section");
+    host.id = "shadow-host";
+    const surface = document.getElementById("surface");
+    const video = document.getElementById("video");
+    Object.assign(surface?.style ?? {}, { width: "640px", height: "480px" });
+    Object.assign(video?.style ?? {}, { width: "100%", height: "100%" });
+    document.body.append(host);
+    if (surface) host.attachShadow({ mode: "open" }).append(surface);
+  });
+  await desk.connect();
+  await desk.plays();
+  await page.mouse.click(320, 240);
+  await page.locator("#surface").evaluate((surface) => surface.requestPointerLock());
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe("shadow-host");
+  await page.mouse.move(350, 250);
+  await page.mouse.move(400, 260);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(async () => (await desk.read()).packets.at(-1)?.kind).toBe("relative");
+  await expect
+    .poll(async () => (await desk.read()).control.filter(({ type }) => type === "button"))
+    .toHaveLength(4);
+  expect(failures).toEqual([]);
+});
+
+test("follows object-position", async ({ desk }) => {
+  const { page } = desk;
+  await desk.open();
+  await page.locator("#video").evaluate((video) => {
+    video.style.objectPosition = "right 0px bottom 20px";
+  });
+  await desk.connect();
+  await desk.plays();
+  await page.mouse.move(320, 280);
+  await expect
+    .poll(async () => (await desk.read()).packets.at(-1))
+    .toMatchObject({ x: 32_768, y: 32_768 });
+});
+
+test("starts blocked playback with a tap", async ({ browser, serverUrl }) => {
+  const context = await browser.newContext({ hasTouch: true, permissions: ["microphone"] });
+  const desk = new Desk(await context.newPage(), serverUrl);
+  await desk.open();
+  await desk.page.locator("#video").evaluate((video: HTMLVideoElement) => {
+    const play = video.play.bind(video);
+    let hasTapped = false;
+    window.addEventListener("pointerup", () => (hasTapped = true), { capture: true });
+    Object.defineProperty(video, "autoplay", { value: false, writable: true });
+    video.play = () =>
+      hasTapped ? play() : Promise.reject(new DOMException("needs a gesture", "NotAllowedError"));
+  });
+  await desk.connect();
+  await desk.reaches("connected");
+  await expect.poll(async () => (await desk.read()).errors).toEqual(["playback-blocked"]);
+  await desk.page.touchscreen.tap(320, 240);
+  await desk.plays();
+  expect((await desk.read()).errors).toEqual(["playback-blocked"]);
+  await context.close();
 });
 
 test("tells the host when the viewer closes", async ({ desk }) => {

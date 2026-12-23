@@ -1,4 +1,5 @@
 import { OpenDeskError } from "../errors.ts";
+import { isInFullscreen } from "../tree-scope.ts";
 
 type LockableKeyboard = { lock: () => Promise<void>; unlock: () => void };
 
@@ -44,6 +45,6 @@ export class KeyboardLock {
   }
 
   private isFullscreen(): boolean {
-    return this.surface.ownerDocument.fullscreenElement?.contains(this.surface) ?? false;
+    return isInFullscreen(this.surface);
   }
 }

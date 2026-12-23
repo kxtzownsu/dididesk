@@ -3,6 +3,7 @@ import { array, is } from "valibot";
 import type { GetGrant } from "../connection/grant-source.ts";
 import { OpenDeskError } from "../errors.ts";
 import type { StreamSettings } from "../media/settings.ts";
+import { requireSecureContext } from "../secure-context.ts";
 import { signalingEndpoint } from "../server-url.ts";
 
 export type ConnectOptions = {
@@ -18,6 +19,7 @@ export type ConnectOptions = {
 };
 
 export function checkOptions({ serverUrl, machineId, hostKey, routes }: ConnectOptions): void {
+  requireSecureContext();
   if (!is(Id, machineId)) throw new OpenDeskError("invalid-options", "machineId is not valid");
   if (!is(PublicKey, hostKey)) throw new OpenDeskError("invalid-options", "hostKey is not valid");
   if (routes && !is(array(Route), routes)) {

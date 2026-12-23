@@ -1,4 +1,5 @@
 import { encodePointer } from "@opendesk/protocol";
+import { holdsPointerLock } from "../tree-scope.ts";
 import { type Box, isInside, type Point, toDisplayPoint } from "./content-box.ts";
 import { FramePacer } from "./frame-pacer.ts";
 import type { InputSink } from "./sink.ts";
@@ -49,6 +50,14 @@ export class PointerTracker {
     this.syncButtons(event.buttons);
   }
 
+  releaseUnlessLocked(): void {
+    if (this.isLocked) return;
+    for (const { mask, button } of BUTTONS) {
+      if ((this.held & mask) !== 0) this.sink.sendControl({ type: "button", button, down: false });
+    }
+    this.held = 0;
+  }
+
   forgetHeld(): void {
     this.held = 0;
     this.pacer.discardPending();
@@ -59,7 +68,7 @@ export class PointerTracker {
   }
 
   private get isLocked(): boolean {
-    return this.surface.contains(this.surface.ownerDocument.pointerLockElement);
+    return holdsPointerLock(this.surface);
   }
 
   private syncButtons(buttons: number): void {

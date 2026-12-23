@@ -1,4 +1,5 @@
 import type { Box } from "../input/content-box.ts";
+import { parentAcrossShadow, scopeOf } from "../tree-scope.ts";
 
 const CLIPPING = /hidden|clip|auto|scroll/;
 
@@ -19,12 +20,12 @@ function frameOf(element: Element): Box {
 }
 
 export function visibleArea(video: HTMLVideoElement, picture: Box): Box {
-  const { body, fullscreenElement } = video.ownerDocument;
+  const { body } = video.ownerDocument;
   let area = intersect(picture, frameOf(video));
   let { position } = getComputedStyle(video);
   let inner: Element = video;
-  while (inner !== fullscreenElement && position !== "fixed") {
-    const outer = inner.parentElement;
+  while (inner !== scopeOf(inner).fullscreenElement && position !== "fixed") {
+    const outer = parentAcrossShadow(inner);
     if (!outer || outer === body) break;
     const style = getComputedStyle(outer);
     if (position !== "absolute" || style.position !== "static") {

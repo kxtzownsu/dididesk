@@ -25,6 +25,7 @@ export async function writePublishedPackage(): Promise<void> {
       ".": entryPoint("index"),
       "./device": entryPoint("device"),
       "./pairing": entryPoint("pairing"),
+      "./server": entryPoint("server"),
     },
   };
   await writeFile(new URL("package.json", dist), `${JSON.stringify(published, null, 2)}\n`);

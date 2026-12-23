@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { verifyDescription } from "@opendesk/grants";
+import { openDevice } from "../../src/device/index.ts";
 import { connect } from "../../src/index.ts";
 import { MACHINE_ID, OFFER_SDP } from "./support/fake-host.ts";
 import { FakePeerConnection } from "./support/fake-peer.ts";
@@ -220,6 +221,63 @@ test("tries the next route as soon as the host gives up on this one", async () =
   };
   expect((await view().reaches("connected")).route).toBe("coturn");
   expect(host.requests).toHaveLength(2);
+});
+
+test("stays on a relay when the server allows a direct connection", async () => {
+  const { host, view } = stage;
+  host.handle = async (request, socket) => {
+    const { sessionId, attempt, route } = request;
+    const servers = { relayOnly: false, iceServers: [] };
+    socket.deliver({ type: "session.ice", sessionId, attempt, route, ...servers });
+    socket.deliver(await host.signedOffer(request));
+  };
+  await view({ routes: ["coturn"] }).reaches("connected");
+  expect(host.peer.configuration.iceTransportPolicy).toBe("relay");
+});
+
+test("gives up on a getGrant that never answers", async () => {
+  const viewer = stage.view({
+    getGrant: () => new Promise(() => undefined),
+    timing: { grantTimeoutMs: 20 },
+  });
+  expect((await viewer.reaches("closed")).reason).toBe("grant-failed");
+  expect(viewer.errors[0]?.message).toContain("did not answer within");
+});
+
+function connectTo(serverUrl: string) {
+  const { host, page } = stage;
+  const { video, surface } = page;
+  const hostKey = host.key.publicKey;
+  return connect({
+    serverUrl,
+    machineId: MACHINE_ID,
+    hostKey,
+    video,
+    input: surface,
+    getGrant: host.getGrant,
+  });
+}
+
+test("explains that a secure page needs a secure server", () => {
+  defineValue(globalThis, "location", { protocol: "https:" });
+  try {
+    expect(() => connectTo("http://desk.example.com")).toThrow(/must start with https/);
+    connectTo("http://localhost:3000").close();
+    connectTo("https://desk.example.com").close();
+  } finally {
+    Reflect.deleteProperty(globalThis, "location");
+  }
+});
+
+test("explains that the page itself must be secure", async () => {
+  const { subtle } = crypto;
+  defineValue(crypto, "subtle", undefined);
+  try {
+    expect(() => connectTo("https://desk.example.com")).toThrow(/over HTTPS or on localhost/);
+    await expect(openDevice("ada")).rejects.toMatchObject({ code: "insecure-context" });
+  } finally {
+    defineValue(crypto, "subtle", subtle);
+  }
 });
 
 test("keeps the cause when getGrant fails", async () => {

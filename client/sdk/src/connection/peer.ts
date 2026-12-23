@@ -4,17 +4,18 @@ import {
   type SigningKey,
   verifyDescription,
 } from "@opendesk/grants";
-import type {
-  Candidate,
-  ControlFromHost,
-  EndCode,
-  FromHost,
-  IceServer,
-  PointerPacket,
-  Route,
-  ServerErrorCode,
-  ToViewer,
-  VideoRequest,
+import {
+  type Candidate,
+  type ControlFromHost,
+  type EndCode,
+  type FromHost,
+  type IceServer,
+  isRelayRoute,
+  type PointerPacket,
+  type Route,
+  type ServerErrorCode,
+  type ToViewer,
+  type VideoRequest,
 } from "@opendesk/protocol";
 import { OpenDeskError, RouteError } from "../errors.ts";
 import { isAddressedTo } from "../signaling/addressing.ts";
@@ -255,7 +256,7 @@ export class Peer {
     if (this.connection) return;
     const connection = new RTCPeerConnection({
       iceServers: iceServers.map(toRtcServer),
-      iceTransportPolicy: relayOnly ? "relay" : "all",
+      iceTransportPolicy: relayOnly || isRelayRoute(this.options.route) ? "relay" : "all",
       bundlePolicy: "max-bundle",
     });
     this.connection = connection;

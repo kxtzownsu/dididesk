@@ -1,4 +1,5 @@
 import { type Box, isInside, type Point } from "../input/content-box.ts";
+import { holdsPointerLock } from "../tree-scope.ts";
 
 export type LocalPointerOptions = {
   surface: HTMLElement;
@@ -21,9 +22,7 @@ export class LocalPointer {
   }
 
   get position(): Point | null {
-    const { surface } = this.options;
-    const { pointerLockElement } = surface.ownerDocument;
-    return surface.contains(pointerLockElement) ? null : this.overPicture;
+    return holdsPointerLock(this.options.surface) ? null : this.overPicture;
   }
 
   private follow(event: PointerEvent): void {

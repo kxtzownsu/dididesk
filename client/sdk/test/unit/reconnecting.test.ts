@@ -129,6 +129,35 @@ test("closes for good when the host stops trusting the grant's issuer", async ()
   expect(host.requests).toHaveLength(1);
 });
 
+const removals = {
+  "the host's message": () => {
+    const { sessionId } = stage.host.lastRequest;
+    stage.host.tell({ type: "session.end", sessionId, attempt: 1, code: "access-removed" });
+  },
+  "the server's close code": () => stage.host.socket.drop(4001),
+};
+const removalOrders = [Object.entries(removals), Object.entries(removals).toReversed()];
+for (const order of removalOrders) {
+  for (const phase of ["connecting", "connected"] as const) {
+    const first = order.map(([name]) => name).join(", then ");
+    test(`reports removed access once while ${phase} by ${first}`, async () => {
+      const { host, view } = stage;
+      if (phase === "connecting") host.handle = () => undefined;
+      const viewer = view();
+      await until(() => host.requests.length === 1, "the request");
+      await viewer.reaches(phase);
+      for (const [, remove] of order) remove();
+      await viewer.reaches("closed");
+      await Bun.sleep(10);
+      expect(viewer.states.filter(({ status }) => status === "closed")).toEqual([
+        { status: "closed", reason: "access-removed" },
+      ]);
+      expect(viewer.errors.map(({ code }) => code)).toEqual(["access-removed"]);
+      expect(FakeSocket.opened).toHaveLength(1);
+    });
+  }
+}
+
 test("honours removed access from an earlier attempt", async () => {
   const { host, view } = stage;
   host.handle = ({ sessionId, attempt }, socket) => {

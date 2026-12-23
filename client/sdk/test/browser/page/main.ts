@@ -65,6 +65,12 @@ class Harness {
     });
   }
 
+  onState(wanted: string, listener: () => void): void {
+    this.session?.on("state", ({ status }) => {
+      if (status === wanted) listener();
+    });
+  }
+
   showCursor({ width, height } = { width: 40, height: 48 }, displayWidth = 640): void {
     const image = createTestCursor(width, height);
     this.host?.tell({ type: "cursor-shape", id: 1, ...CURSOR, image });
