@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/dididesk/host/internal/autostart"
 )
 
 type service interface {
@@ -21,7 +21,7 @@ var _ autostart.Setting = (*Setting)(nil)
 
 func New() (*Setting, error) {
 	if !inAppBundle() {
-		return nil, fmt.Errorf("start at login needs OpenDesk.app: %w", errors.ErrUnsupported)
+		return nil, fmt.Errorf("start at login needs Dididesk.app: %w", errors.ErrUnsupported)
 	}
 	return &Setting{service: mainApp{}}, nil
 }

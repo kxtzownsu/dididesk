@@ -1,4 +1,4 @@
-import { Panel, PanelHeader, Status } from "@opendesk/ui";
+import { Panel, PanelHeader, Status } from "@dididesk/ui";
 import { ArrowLeftRight, KeyRound } from "lucide-react";
 import { Island } from "../components/island.tsx";
 import { Section } from "../components/section.tsx";

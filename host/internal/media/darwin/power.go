@@ -13,7 +13,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/media"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
+	"github.com/lucideproxy/dididesk/host/internal/input"
 )
 
 const (

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Machine } from "@opendesk/protocol";
+import { Machine } from "@dididesk/protocol";
 import * as v from "valibot";
 import { ApiClient, expectBody, expectError } from "../support/client.ts";
 import { PASSWORD, randomEmail, signUp } from "../support/people.ts";

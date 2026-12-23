@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
+	"github.com/lucideproxy/dididesk/host/internal/input"
 )
 
 func TestMoveToCoversTheMainDisplay(t *testing.T) {

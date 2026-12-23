@@ -1,8 +1,8 @@
-name: opendesk
+name: dididesk
 
 services:
   server:
-    image: ghcr.io/lucideproxy/opendesk:latest
+    image: ghcr.io/lucideproxy/dididesk:latest
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -12,7 +12,7 @@ services:
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
       SIGNUP: ${SIGNUP:-false}
-      OPENDESK_TRUSTED_PROXIES: 172.30.57.2
+      DIDIDESK_TRUSTED_PROXIES: 172.30.57.2
       COTURN_URLS: ${TURN_DOMAIN:+turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=udp,turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=tcp,turns:${TURN_DOMAIN}:${TURN_TLS_PORT:-5349}?transport=tcp}
       COTURN_SECRET: ${TURN_DOMAIN:+${COTURN_SECRET}}
     volumes:
@@ -50,7 +50,7 @@ services:
     restart: unless-stopped
     network_mode: host
     user: "0:0"
-    entrypoint: [/bin/sh, /etc/opendesk/entrypoint.sh]
+    entrypoint: [/bin/sh, /etc/dididesk/entrypoint.sh]
     command: []
     environment:
       TURN_DOMAIN: ${TURN_DOMAIN:-}
@@ -63,7 +63,7 @@ services:
       TURN_MAX_PORT: ${TURN_MAX_PORT:-49400}
       TURN_ALLOW_SELF_RELAY: ${TURN_ALLOW_SELF_RELAY:-false}
     volumes:
-      - ./coturn:/etc/opendesk:ro
+      - ./coturn:/etc/dididesk:ro
       - caddy-data:/caddy-data:ro
     read_only: true
     tmpfs:

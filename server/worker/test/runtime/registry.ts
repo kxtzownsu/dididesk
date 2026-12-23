@@ -7,9 +7,9 @@ import {
   type SigningKey,
   signGrant,
   signHostToken,
-} from "@opendesk/grants";
-import { signalingProtocols } from "@opendesk/protocol";
-import { schema } from "@opendesk/server";
+} from "@dididesk/grants";
+import { signalingProtocols } from "@dididesk/protocol";
+import { schema } from "@dididesk/server";
 import { drizzle } from "drizzle-orm/d1";
 
 export const database = drizzle(env.DB, { schema });
@@ -78,7 +78,7 @@ export class RoomSocket {
 }
 
 async function connect(machineId: string, role: string, token: string): Promise<RoomSocket> {
-  const url = `https://opendesk.example/api/signal/${machineId}?role=${role}`;
+  const url = `https://dididesk.example/api/signal/${machineId}?role=${role}`;
   const headers = {
     upgrade: "websocket",
     "sec-websocket-protocol": signalingProtocols(token).join(", "),
@@ -89,7 +89,7 @@ async function connect(machineId: string, role: string, token: string): Promise<
 }
 
 export async function connectHost({ machineId, hostKey }: RegisteredMachine) {
-  const claims = { aud: "https://opendesk.example", mid: machineId };
+  const claims = { aud: "https://dididesk.example", mid: machineId };
   return connect(machineId, "host", await signHostToken(hostKey, claims));
 }
 

@@ -1,4 +1,4 @@
-import { Inset, Panel, PanelHeader } from "@opendesk/ui";
+import { Inset, Panel, PanelHeader } from "@dididesk/ui";
 import { Server } from "lucide-react";
 import type { SiteConfig } from "../../site.config.ts";
 import { Island } from "../components/island.tsx";
@@ -8,7 +8,7 @@ export function SelfHost({ site }: { site: SiteConfig }) {
   const steps = [
     {
       text: "Get the source and create your settings file. The secrets are generated for you.",
-      command: `git clone ${site.githubUrl}\ncd opendesk/deploy\nsh setup.sh`,
+      command: `git clone ${site.githubUrl}\ncd dididesk/deploy\nsh setup.sh`,
     },
     {
       text: "Put your domain and routes in the .env file.",

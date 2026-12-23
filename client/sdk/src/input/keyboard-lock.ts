@@ -1,4 +1,4 @@
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
 type LockableKeyboard = { lock: () => Promise<void>; unlock: () => void };
 
@@ -12,7 +12,7 @@ export class KeyboardLock {
 
   constructor(
     private readonly surface: HTMLElement,
-    private readonly report: (error: OpenDeskError) => void,
+    private readonly report: (error: DidideskError) => void,
   ) {}
 
   sync(): void {
@@ -36,7 +36,7 @@ export class KeyboardLock {
       if (!this.isLocked) return;
       this.isLocked = false;
       this.report(
-        new OpenDeskError("keyboard-lock-failed", "System shortcuts stay with this computer", {
+        new DidideskError("keyboard-lock-failed", "System shortcuts stay with this computer", {
           cause,
         }),
       );

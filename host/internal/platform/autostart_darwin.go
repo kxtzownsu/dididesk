@@ -1,8 +1,8 @@
 package platform
 
 import (
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
-	autostartdarwin "github.com/coinbaselarper/opendesk/host/internal/autostart/darwin"
+	"github.com/lucideproxy/dididesk/host/internal/autostart"
+	autostartdarwin "github.com/lucideproxy/dididesk/host/internal/autostart/darwin"
 )
 
 func (native) Autostart() (autostart.Setting, error) {

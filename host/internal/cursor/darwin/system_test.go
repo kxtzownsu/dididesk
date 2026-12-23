@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/dididesk/host/internal/cursor"
 )
 
 func TestTheRealCursorIsReadable(t *testing.T) {

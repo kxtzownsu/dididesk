@@ -14,7 +14,7 @@ import (
 	"runtime/cgo"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/dididesk/host/internal/tray"
 )
 
 func init() { runtime.LockOSThread() }

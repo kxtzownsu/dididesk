@@ -1,6 +1,6 @@
-# Self-hosting OpenDesk
+# Self-hosting Dididesk
 
-You run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the OpenDesk server itself, only through a relay if the route you pick uses one.
+You run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the Dididesk server itself, only through a relay if the route you pick uses one.
 
 ## What you need
 
@@ -15,8 +15,8 @@ You run one server with Docker Compose. It serves the dashboard, the API and sig
 3. **Get the code and create your settings.**
 
    ```sh
-   git clone https://github.com/lucideproxy/opendesk
-   cd opendesk/deploy
+   git clone https://github.com/lucideproxy/dididesk
+   cd dididesk/deploy
    ./setup.sh
    ```
 
@@ -50,7 +50,7 @@ Without coturn you only need 80 and 443.
 
 ## Choosing routes
 
-`OPENDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and then remembers which one worked for each computer. The server won't start if a route you list is missing its settings.
+`DIDIDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and then remembers which one worked for each computer. The server won't start if a route you list is missing its settings.
 
 **`direct`** connects the two machines to each other. It costs you nothing and has the least delay, but it fails behind strict firewalls and some NATs, and each side learns the other's IP address. It finds public addresses through `stun:stun.cloudflare.com:3478`; with coturn running you can set `STUN_URLS=stun:turn.example.com:3478` to keep Cloudflare out of it.
 
@@ -65,7 +65,7 @@ Putting a relay first works on more networks and hides IP addresses, at the pric
 Set these in `.env`, then run `docker compose up -d`:
 
 ```sh
-OPENDESK_ROUTES=coturn,direct
+DIDIDESK_ROUTES=coturn,direct
 COMPOSE_PROFILES=coturn
 TURN_DOMAIN=turn.example.com
 TURN_EXTERNAL_IP=203.0.113.20
@@ -107,12 +107,12 @@ Once releases are published you can skip the local build and run the released im
 
 ## Backups
 
-Everything lives in the `opendesk_data` volume, plus your `.env`. Losing `AUTH_SECRET` signs everyone out. Stop the server so the database is copied whole:
+Everything lives in the `dididesk_data` volume, plus your `.env`. Losing `AUTH_SECRET` signs everyone out. Stop the server so the database is copied whole:
 
 ```sh
 docker compose stop server
-docker run --rm -v opendesk_data:/data -v "$PWD":/backup alpine:3.24 \
-  tar czf /backup/opendesk-data.tar.gz -C /data .
+docker run --rm -v dididesk_data:/data -v "$PWD":/backup alpine:3.24 \
+  tar czf /backup/dididesk-data.tar.gz -C /data .
 docker compose start server
 ```
 
@@ -120,8 +120,8 @@ To restore, stop the server, set the current database aside and unpack the backu
 
 ```sh
 docker compose stop server
-docker run --rm -v opendesk_data:/data -v "$PWD":/backup alpine:3.24 sh -c \
-  'cd /data && old=replaced-$(date +%s) && mkdir $old && mv opendesk.sqlite* $old && tar xzf /backup/opendesk-data.tar.gz'
+docker run --rm -v dididesk_data:/data -v "$PWD":/backup alpine:3.24 sh -c \
+  'cd /data && old=replaced-$(date +%s) && mkdir $old && mv dididesk.sqlite* $old && tar xzf /backup/dididesk-data.tar.gz'
 docker compose start server
 ```
 
@@ -129,7 +129,7 @@ The old database stays in a `replaced-` folder inside the volume until you delet
 
 ## Troubleshooting
 
-**The server keeps restarting.** `docker compose logs server` ends with a line starting `opendesk:` that names the setting. `coturn, but COTURN_URLS ... is not set` means `TURN_DOMAIN` is empty.
+**The server keeps restarting.** `docker compose logs server` ends with a line starting `dididesk:` that names the setting. `coturn, but COTURN_URLS ... is not set` means `TURN_DOMAIN` is empty.
 
 **coturn says it's waiting for a certificate.** `TURN_DOMAIN` doesn't resolve to this server, or port 80 is closed. `docker compose logs caddy` has the reason.
 

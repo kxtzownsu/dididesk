@@ -1,4 +1,4 @@
-import type { Route } from "@opendesk/protocol";
+import type { Route } from "@dididesk/protocol";
 
 export type RelayLease = { route: Route; startedAt: number; revocation: string | null };
 export type ViewerSession = { id: string; attempt: number; lease: RelayLease | null };

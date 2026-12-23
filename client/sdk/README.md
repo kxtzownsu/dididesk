@@ -1,12 +1,12 @@
-# @opendesk/client
+# @dididesk/client
 
-The OpenDesk viewer for browsers. It has no framework and no global state, and ships three entry points:
+The Dididesk viewer for browsers. It has no framework and no global state, and ships three entry points:
 
 | Import                     | Runs in                 | Use it to                                        |
 | -------------------------- | ----------------------- | ------------------------------------------------ |
-| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it    |
-| `@opendesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery     |
-| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays |
+| `@dididesk/client`         | Browsers                | Show a computer in a `<video>` and control it    |
+| `@dididesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery     |
+| `@dididesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays |
 
 It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge, Safari and Firefox have.
 
@@ -17,7 +17,7 @@ It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge,
 ```
 
 ```ts
-import { connect } from "@opendesk/client";
+import { connect } from "@dididesk/client";
 
 const session = connect({
   serverUrl: "https://desk.example.com",
@@ -47,7 +47,7 @@ session.on("error", (error) => console.log(error.code, error.message));
 session.close();
 ```
 
-`machineId` and `hostKey` come from pairing. Store the host key yourself and never take it from a request that the OpenDesk server could change: it is what proves you reached the right computer. If the check fails, the session closes as `tampered` and does not retry.
+`machineId` and `hostKey` come from pairing. Store the host key yourself and never take it from a request that the Dididesk server could change: it is what proves you reached the right computer. If the check fails, the session closes as `tampered` and does not retry.
 
 `getGrant` gets a public key that is new for each session. It is called for every new connection and again when a grant is about to expire, so sign a fresh one every time.
 
@@ -64,7 +64,7 @@ session.close();
 | `stats`   | Once a second: round trip, frame rate, bitrate, loss, buffering, decode time, size |
 | `display` | The size of the picture the host sends                                             |
 | `notice`  | A problem on the host, such as `input-permission-missing`                          |
-| `error`   | An `OpenDeskError` with a `code`                                                   |
+| `error`   | An `DidideskError` with a `code`                                                   |
 
 `on` returns a function that removes the listener.
 
@@ -77,8 +77,8 @@ session.close();
 ## Keys for one browser
 
 ```ts
-import { connect } from "@opendesk/client";
-import { enrollDevice, openDevice } from "@opendesk/client/device";
+import { connect } from "@dididesk/client";
+import { enrollDevice, openDevice } from "@dididesk/client/device";
 
 const device = await openDevice(userId);
 
@@ -104,7 +104,7 @@ const session = connect({
 });
 ```
 
-`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register `device.publicKey` with your OpenDesk server before you enroll, because the server turns away grants from keys it doesn't know. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
+`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register `device.publicKey` with your Dididesk server before you enroll, because the server turns away grants from keys it doesn't know. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
 
 `enrollDevice` pins the host key only after the host proves that it knows the recovery code. The code itself never leaves the browser.
 
@@ -113,8 +113,8 @@ const session = connect({
 In a browser with a signed-in session, after registering `device.publicKey` with the server:
 
 ```ts
-import { openDevice } from "@opendesk/client/device";
-import { claimPairing } from "@opendesk/client/pairing";
+import { openDevice } from "@dididesk/client/device";
+import { claimPairing } from "@dididesk/client/pairing";
 
 const device = await openDevice(userId);
 const { machineId, hostKey } = await claimPairing({
@@ -128,8 +128,8 @@ await device.pinHostKey(machineId, hostKey);
 On a backend with its own project key, `authorization` is sent as the `Authorization` header:
 
 ```ts
-import { claimPairing } from "@opendesk/client/pairing";
-import { signProjectToken } from "@opendesk/grants";
+import { claimPairing } from "@dididesk/client/pairing";
+import { signProjectToken } from "@dididesk/grants";
 
 const token = await signProjectToken(projectKey, {
   aud: "https://desk.example.com",

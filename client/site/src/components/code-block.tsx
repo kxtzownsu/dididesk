@@ -1,4 +1,4 @@
-import { Inset, Panel, PanelHeader } from "@opendesk/ui";
+import { Inset, Panel, PanelHeader } from "@dididesk/ui";
 import type { ReactNode } from "react";
 import { highlight } from "../embed/highlight.ts";
 import { Island } from "./island.tsx";

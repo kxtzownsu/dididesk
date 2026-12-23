@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ServerConfig } from "@opendesk/protocol";
+import { ServerConfig } from "@dididesk/protocol";
 import { ApiClient, expectBody, expectError } from "../support/client.ts";
 import type { Section } from "../support/server.ts";
 
@@ -42,7 +42,7 @@ export const configurationSection: Section = ({ describe, test }, server) => {
         assert.match(policy, /style-src 'self'(;|$)/);
         assert.match(policy, /img-src 'self' data: blob:(;|$)/);
         assert.match(policy, /frame-ancestors 'none'/);
-        assert.match(policy, /connect-src 'self' wss:\/\/opendesk\.example(;|$)/);
+        assert.match(policy, /connect-src 'self' wss:\/\/dididesk\.example(;|$)/);
         assert.doesNotMatch(policy, /unsafe/);
         assert.match(headers.get("strict-transport-security") ?? "", /max-age=\d{8}/);
         assert.equal(headers.get("x-content-type-options"), "nosniff");

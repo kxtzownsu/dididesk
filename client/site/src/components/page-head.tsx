@@ -1,7 +1,7 @@
 import type { SiteConfig } from "../../site.config.ts";
 import type { PageName } from "../render.tsx";
 
-const TITLE = "OpenDesk: your computer, in a browser tab";
+const TITLE = "Dididesk: your computer, in a browser tab";
 const DESCRIPTION =
   "Open-source remote desktop that runs in the browser. See and control your own Mac from anywhere, host the server yourself, or embed the viewer in your product.";
 

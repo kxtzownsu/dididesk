@@ -1,4 +1,4 @@
-import { randomId } from "@opendesk/grants";
+import { randomId } from "@dididesk/grants";
 import type { IceProvider } from "../../src/ice/provider.ts";
 import type { RateLimiter } from "../../src/limits/limiter.ts";
 import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "../../src/signaling/peers.ts";

@@ -1,4 +1,4 @@
-import type { Route } from "@opendesk/protocol";
+import type { Route } from "@dididesk/protocol";
 
 export const SESSION_ERROR_CODES = [
   "unsupported-browser",
@@ -40,8 +40,8 @@ export type TriedRoute = { route: Route; reason: RouteFailure };
 
 type Details = { cause?: unknown; triedRoutes?: readonly TriedRoute[] };
 
-export class OpenDeskError extends Error {
-  override readonly name = "OpenDeskError";
+export class DidideskError extends Error {
+  override readonly name = "DidideskError";
   readonly triedRoutes: readonly TriedRoute[];
 
   constructor(
@@ -65,11 +65,11 @@ export class RouteError extends Error {
   }
 }
 
-export function toOpenDeskError(error: unknown): OpenDeskError {
-  if (error instanceof OpenDeskError) return error;
-  return new OpenDeskError("internal", "The session failed unexpectedly", { cause: error });
+export function toDidideskError(error: unknown): DidideskError {
+  if (error instanceof DidideskError) return error;
+  return new DidideskError("internal", "The session failed unexpectedly", { cause: error });
 }
 
-export function accessRemoved(): OpenDeskError {
-  return new OpenDeskError("access-removed", "Access to this computer was removed");
+export function accessRemoved(): DidideskError {
+  return new DidideskError("access-removed", "Access to this computer was removed");
 }

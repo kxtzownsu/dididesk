@@ -1,4 +1,4 @@
-import { randomId } from "@opendesk/grants";
+import { randomId } from "@dididesk/grants";
 
 export const SESSION_SECONDS = 8 * 60 * 60;
 

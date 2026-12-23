@@ -1,4 +1,4 @@
-import { Panel, Status } from "@opendesk/ui";
+import { Panel, Status } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 import platformsNarrow from "../art/platforms-narrow.png";
 import platformsWide from "../art/platforms-wide.png";
@@ -21,7 +21,7 @@ export function Platforms({ site }: { site: SiteConfig }) {
     <Section
       id="status"
       title="One door is open so far"
-      lead="OpenDesk is early software. These are the computers you can control with it, from a current desktop browser."
+      lead="Dididesk is early software. These are the computers you can control with it, from a current desktop browser."
     >
       <Panel as="div" className="platforms">
         <picture>

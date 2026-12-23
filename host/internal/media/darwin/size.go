@@ -5,7 +5,7 @@ package darwin
 import (
 	"math"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/media"
 )
 
 const (

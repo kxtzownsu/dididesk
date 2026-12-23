@@ -16,7 +16,7 @@ export function environmentLines(chosen: ReadonlySet<Route>): string[] {
   const routes = ROUTES.filter((route) => chosen.has(route));
   return [
     ...DOMAIN_SETTINGS,
-    `OPENDESK_ROUTES=${routes.join(",")}`,
+    `DIDIDESK_ROUTES=${routes.join(",")}`,
     ...routes.flatMap((route) => ROUTE_SETTINGS[route]),
   ];
 }

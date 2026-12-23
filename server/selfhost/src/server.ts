@@ -4,8 +4,8 @@ import {
   createRoomServices,
   jsonLog,
   systemClock,
-} from "@opendesk/server";
-import { scryptPasswords } from "@opendesk/server/passwords";
+} from "@dididesk/server";
+import { scryptPasswords } from "@dididesk/server/passwords";
 import type { Server } from "bun";
 import { scheduleCleanup } from "./cleanup-schedule.ts";
 import { createClientAddress } from "./client-address.ts";

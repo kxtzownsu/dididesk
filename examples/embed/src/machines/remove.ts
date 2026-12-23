@@ -1,5 +1,5 @@
 import type { Config } from "../config.ts";
-import { unpairMachine } from "./opendesk.ts";
+import { unpairMachine } from "./dididesk.ts";
 import type { MachineStore } from "./store.ts";
 
 export async function removeMachine(

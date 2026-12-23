@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/media/darwin/decoder"
+	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/media/darwin/decoder"
 )
 
 const (

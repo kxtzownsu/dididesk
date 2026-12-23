@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
+	"github.com/lucideproxy/dididesk/host/internal/input"
 )
 
 var errClosed = errors.New("injector is closed")

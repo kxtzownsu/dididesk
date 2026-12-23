@@ -1,4 +1,4 @@
-import { DotMeter, Figure } from "@opendesk/ui";
+import { DotMeter, Figure } from "@dididesk/ui";
 import { useEffect, useRef, useState } from "react";
 
 const TOTAL_FRAMES = 720;

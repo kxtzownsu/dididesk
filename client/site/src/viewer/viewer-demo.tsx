@@ -1,4 +1,4 @@
-import { DitherThumb, Segmented, Status } from "@opendesk/ui";
+import { DitherThumb, Segmented, Status } from "@dididesk/ui";
 import { useState } from "react";
 import { type CursorMode, RemoteScreen } from "./remote-screen.tsx";
 
@@ -17,7 +17,7 @@ const CURSOR_NOTES: Record<CursorMode, string> = {
 export function ViewerDemo() {
   const [cursor, setCursor] = useState<CursorMode>("local");
   return (
-    <section className="browser" aria-label="Demo of the OpenDesk viewer">
+    <section className="browser" aria-label="Demo of the Dididesk viewer">
       <div className="browser-bar" aria-hidden="true">
         <span className="browser-marks" />
         <span className="browser-address">desk.example.com/machines/studio-mac</span>

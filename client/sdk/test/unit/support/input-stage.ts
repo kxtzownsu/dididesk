@@ -3,9 +3,9 @@ import {
   ControlFromViewer as ControlSchema,
   decodePointer,
   type PointerPacket,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import { is } from "valibot";
-import type { OpenDeskError } from "../../../src/errors.ts";
+import type { DidideskError } from "../../../src/errors.ts";
 import { InputCapture } from "../../../src/input/input-capture.ts";
 import { openPage, type Page } from "./page.ts";
 
@@ -17,7 +17,7 @@ export class InputStage {
   readonly page: Page = openPage();
   readonly control: ControlFromViewer[] = [];
   readonly packets: PointerPacket[] = [];
-  readonly errors: OpenDeskError[] = [];
+  readonly errors: DidideskError[] = [];
   private capture: InputCapture | null = null;
 
   start(): void {

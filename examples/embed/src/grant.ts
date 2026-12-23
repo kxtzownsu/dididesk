@@ -1,4 +1,4 @@
-import { type SigningKey, signGrant } from "@opendesk/grants";
+import { type SigningKey, signGrant } from "@dididesk/grants";
 import type { Access } from "./shared/api.ts";
 
 export type ViewerGrant = {

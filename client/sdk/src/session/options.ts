@@ -1,7 +1,7 @@
-import { Id, PublicKey, Route } from "@opendesk/protocol";
+import { Id, PublicKey, Route } from "@dididesk/protocol";
 import { array, is } from "valibot";
 import type { GetGrant } from "../connection/grant-source.ts";
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 import type { StreamSettings } from "../media/settings.ts";
 import { signalingEndpoint } from "../server-url.ts";
 
@@ -18,10 +18,10 @@ export type ConnectOptions = {
 };
 
 export function checkOptions({ serverUrl, machineId, hostKey, routes }: ConnectOptions): void {
-  if (!is(Id, machineId)) throw new OpenDeskError("invalid-options", "machineId is not valid");
-  if (!is(PublicKey, hostKey)) throw new OpenDeskError("invalid-options", "hostKey is not valid");
+  if (!is(Id, machineId)) throw new DidideskError("invalid-options", "machineId is not valid");
+  if (!is(PublicKey, hostKey)) throw new DidideskError("invalid-options", "hostKey is not valid");
   if (routes && !is(array(Route), routes)) {
-    throw new OpenDeskError("invalid-options", "routes contains an unknown route");
+    throw new DidideskError("invalid-options", "routes contains an unknown route");
   }
   signalingEndpoint(serverUrl, machineId);
 }

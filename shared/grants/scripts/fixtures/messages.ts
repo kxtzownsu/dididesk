@@ -1,4 +1,4 @@
-import type { ControlFromHost, ControlFromViewer, SignalingMessage } from "@opendesk/protocol";
+import type { ControlFromHost, ControlFromViewer, SignalingMessage } from "@dididesk/protocol";
 import { signDescription, signGrant } from "../../src/index.ts";
 import * as ids from "./identities.ts";
 

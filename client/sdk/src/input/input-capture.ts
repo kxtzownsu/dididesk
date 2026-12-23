@@ -1,4 +1,4 @@
-import type { OpenDeskError } from "../errors.ts";
+import type { DidideskError } from "../errors.ts";
 import { contentBox, type Size } from "./content-box.ts";
 import { KeyboardLock } from "./keyboard-lock.ts";
 import { KeyboardTracker } from "./keyboard.ts";
@@ -14,7 +14,7 @@ export type InputCaptureOptions = {
   video: HTMLVideoElement;
   sink: InputSink;
   display: () => Size | null;
-  report: (error: OpenDeskError) => void;
+  report: (error: DidideskError) => void;
 };
 
 function prepareSurface(surface: HTMLElement): () => void {

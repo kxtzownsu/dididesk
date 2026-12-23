@@ -1,12 +1,12 @@
-# OpenDesk
+# Dididesk
 
 Open-source remote desktop that runs in the browser. Control your own computers through Cloudflare Workers or your own server, or embed the viewer in your product.
 
-Video and input go over WebRTC, through a relay or straight between the two machines, and never through the OpenDesk server. The computer being controlled decides who gets in, so the server that introduces the two can't let anyone in by itself. Whoever serves the web page is a different matter, [because they can change its code](docs/architecture.md#known-limits).
+Video and input go over WebRTC, through a relay or straight between the two machines, and never through the Dididesk server. The computer being controlled decides who gets in, so the server that introduces the two can't let anyone in by itself. Whoever serves the web page is a different matter, [because they can change its code](docs/architecture.md#known-limits).
 
 ## Status
 
-OpenDesk is under active development and isn't ready for real use yet.
+Dididesk is under active development and isn't ready for real use yet.
 
 - The host app is for macOS. Windows and Linux hosts are planned.
 - It hasn't had an independent security audit.
@@ -17,8 +17,8 @@ OpenDesk is under active development and isn't ready for real use yet.
 All three uses need the repository, [Bun](https://bun.sh) 1.4.4, and a computer running the host app.
 
 ```sh
-git clone https://github.com/lucideproxy/opendesk
-cd opendesk
+git clone https://github.com/lucideproxy/dididesk
+cd dididesk
 bun install
 ```
 
@@ -30,7 +30,7 @@ Building it needs macOS 13 or later, the Go version in [`host/go.mod`](host/go.m
 bash host/packaging/macos/build-app.sh build
 ```
 
-That writes `build/OpenDesk.app`. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
+That writes `build/Dididesk.app`. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
 ### Hosted on Cloudflare
 
@@ -39,13 +39,13 @@ The Worker serves the dashboard, the API and signaling, with D1 for storage and 
 ```sh
 cd server/worker
 bun run wrangler login
-bun run wrangler d1 create opendesk
+bun run wrangler d1 create dididesk
 ```
 
 In [`wrangler.jsonc`](server/worker/wrangler.jsonc), add the printed `database_id` to the D1 binding and set `PUBLIC_ORIGIN` to the address the Worker will have. Then build the dashboard, set the secrets and deploy:
 
 ```sh
-bun run --filter @opendesk/dashboard build
+bun run --filter @dididesk/dashboard build
 bun run wrangler secret put AUTH_SECRET
 bun run wrangler secret put TURN_KEY_ID
 bun run wrangler secret put TURN_KEY_API_TOKEN
@@ -67,7 +67,7 @@ Set `DOMAIN` in the new `.env`, then follow [the self-hosting guide](docs/self-h
 
 ### Embedded in your app
 
-Your app keeps its own login and subscription check. Your backend pairs computers with a project key and signs a short-lived grant for each session, and the page renders `<RemoteDesktop>` from `@opendesk/react`. It needs one of the two servers above.
+Your app keeps its own login and subscription check. Your backend pairs computers with a project key and signs a short-lived grant for each session, and the page renders `<RemoteDesktop>` from `@dididesk/react`. It needs one of the two servers above.
 
 ```sh
 cd examples/embed
@@ -76,15 +76,15 @@ bun run key
 bun run start
 ```
 
-Before the last step, put the printed key in `.env`, point `OPENDESK_URL` at your server and register the public key in its dashboard. [The embedding guide](docs/embedding.md) walks through it, including the single endpoint to add to an existing backend.
+Before the last step, put the printed key in `.env`, point `DIDIDESK_URL` at your server and register the public key in its dashboard. [The embedding guide](docs/embedding.md) walks through it, including the single endpoint to add to an existing backend.
 
 ## Repository layout
 
 | Folder                                 | Contents                                               |
 | -------------------------------------- | ------------------------------------------------------ |
 | [`host/`](host)                        | The Go app on the computer being controlled            |
-| [`client/sdk`](client/sdk)             | `@opendesk/client`, the viewer in plain TypeScript     |
-| [`client/react`](client/react)         | `@opendesk/react`                                      |
+| [`client/sdk`](client/sdk)             | `@dididesk/client`, the viewer in plain TypeScript     |
+| [`client/react`](client/react)         | `@dididesk/react`                                      |
 | [`client/dashboard`](client/dashboard) | The web app for accounts, pairing and viewing          |
 | [`client/site`](client/site)           | The project's website                                  |
 | [`client/ui`](client/ui)               | Components and styles the dashboard and website share  |
@@ -93,7 +93,7 @@ Before the last step, put the printed key in `.env`, point `OPENDESK_URL` at you
 | [`server/selfhost`](server/selfhost)   | The Bun server                                         |
 | [`shared/`](shared)                    | Protocol schemas, signing code and cross-language data |
 | [`deploy/`](deploy)                    | Docker Compose, Caddy and coturn                       |
-| [`examples/embed`](examples/embed)     | A small site with its own login that embeds OpenDesk   |
+| [`examples/embed`](examples/embed)     | A small site with its own login that embeds Dididesk   |
 | [`tests/e2e`](tests/e2e)               | Tests that stream from a host to a real browser        |
 | [`brand/`](brand)                      | Logo and icons                                         |
 
@@ -106,8 +106,8 @@ bun run check
 This runs formatting, lint, the no-comments rule, type checks, TypeScript and Go tests, and the dashboard build. The browser tests are separate and need Google Chrome:
 
 ```sh
-bun run --filter @opendesk/client test:browser
-bun run --filter @opendesk/e2e e2e
+bun run --filter @dididesk/client test:browser
+bun run --filter @dididesk/e2e e2e
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup details.

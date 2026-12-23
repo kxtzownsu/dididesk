@@ -1,4 +1,4 @@
-export const PAGE_SAMPLE = `import { RemoteDesktop } from "@opendesk/react";
+export const PAGE_SAMPLE = `import { RemoteDesktop } from "@dididesk/react";
 
 export function SupportSession({ machine }) {
   return (
@@ -17,7 +17,7 @@ export function SupportSession({ machine }) {
   );
 }`;
 
-export const SERVER_SAMPLE = `import { signGrant } from "@opendesk/grants";
+export const SERVER_SAMPLE = `import { signGrant } from "@dididesk/grants";
 
 const user = await requireUser(request);
 const { machineId, viewerKey } = await request.json();

@@ -1,14 +1,14 @@
-import { OpenDeskError } from "./errors.ts";
+import { DidideskError } from "./errors.ts";
 
 export function serverEndpoint(serverUrl: string | URL, path: string): URL {
   let base: URL;
   try {
     base = new URL(serverUrl);
   } catch (cause) {
-    throw new OpenDeskError("invalid-options", "serverUrl is not an absolute URL", { cause });
+    throw new DidideskError("invalid-options", "serverUrl is not an absolute URL", { cause });
   }
   if (base.protocol !== "https:" && base.protocol !== "http:") {
-    throw new OpenDeskError("invalid-options", "serverUrl must use http or https");
+    throw new DidideskError("invalid-options", "serverUrl must use http or https");
   }
   base.search = "";
   base.hash = "";

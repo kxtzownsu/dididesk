@@ -1,4 +1,4 @@
-import { CopyButton, Inset, Panel, PanelHeader, Switch } from "@opendesk/ui";
+import { CopyButton, Inset, Panel, PanelHeader, Switch } from "@dididesk/ui";
 import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { type Route, ROUTES } from "../routes/attempts.ts";

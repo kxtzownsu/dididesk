@@ -8,12 +8,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/dididesk/host/internal/keystore"
 )
 
 func newThrowawayStore(t *testing.T, names ...string) *Store {
 	t.Helper()
-	store, err := New("dev.opendesk.test." + rand.Text())
+	store, err := New("dev.dididesk.test." + rand.Text())
 	if err != nil {
 		t.Fatal(err)
 	}

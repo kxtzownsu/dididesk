@@ -1,4 +1,4 @@
-import { Inset, Panel, Segmented, Status, type StatusTone, Switch } from "@opendesk/ui";
+import { Inset, Panel, Segmented, Status, type StatusTone, Switch } from "@dididesk/ui";
 import { AppWindow, Monitor } from "lucide-react";
 import { useEffect, useReducer } from "react";
 import {

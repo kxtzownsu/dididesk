@@ -1,4 +1,4 @@
-import { Inset, Panel, PanelHeader, Status } from "@opendesk/ui";
+import { Inset, Panel, PanelHeader, Status } from "@dididesk/ui";
 import { Ticket } from "lucide-react";
 import { useId, useState } from "react";
 import { PASS_KINDS, type PassKind, PASSES } from "./passes.ts";

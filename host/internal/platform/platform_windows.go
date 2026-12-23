@@ -3,12 +3,12 @@ package platform
 import (
 	"errors"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/dididesk/host/internal/autostart"
+	"github.com/lucideproxy/dididesk/host/internal/cursor"
+	"github.com/lucideproxy/dididesk/host/internal/input"
+	"github.com/lucideproxy/dididesk/host/internal/keystore"
+	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/tray"
 )
 
 type native struct{}

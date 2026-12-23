@@ -8,7 +8,7 @@ import {
   type ServerErrorCode,
   type ServerReady as ServerReadySchema,
   type SessionRequest as SessionRequestSchema,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import type * as v from "valibot";
 import type { RateLimiter } from "../limits/limiter.ts";
 import { describeError } from "../support/log.ts";

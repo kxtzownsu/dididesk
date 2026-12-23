@@ -1,4 +1,4 @@
-import { Status } from "@opendesk/ui";
+import { Status } from "@dididesk/ui";
 import doorway from "../art/doorway.png";
 
 export function HostApp() {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { fromBase64Url, signingKeyFromSeed, verifyEnrollment, verifyGrant } from "@opendesk/grants";
-import type { FromViewer, Route, ToViewer } from "@opendesk/protocol";
+import { fromBase64Url, signingKeyFromSeed, verifyEnrollment, verifyGrant } from "@dididesk/grants";
+import type { FromViewer, Route, ToViewer } from "@dididesk/protocol";
 import { type Device, StoredDevice } from "../../src/device/device.ts";
 import { enrollDevice } from "../../src/device/enrollment.ts";
 import { FakeSocket } from "./support/fake-socket.ts";

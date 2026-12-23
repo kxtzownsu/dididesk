@@ -1,12 +1,12 @@
 {
-  "name": "@opendesk/client",
+  "name": "@dididesk/client",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser viewer, device keys and pairing for OpenDesk",
+  "description": "Browser viewer, device keys and pairing for Dididesk",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lucideproxy/opendesk.git",
+    "url": "git+https://github.com/lucideproxy/dididesk.git",
     "directory": "client/sdk"
   },
   "type": "module",
@@ -23,8 +23,8 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@opendesk/grants": "workspace:*",
-    "@opendesk/protocol": "workspace:*",
+    "@dididesk/grants": "workspace:*",
+    "@dididesk/protocol": "workspace:*",
     "valibot": "1.6.0"
   },
   "devDependencies": {

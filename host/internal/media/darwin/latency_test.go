@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/media"
 )
 
 func measureLatency(b *testing.B, profile media.Profile) {

@@ -1,4 +1,4 @@
-import { buttonClass } from "@opendesk/ui";
+import { buttonClass } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 import desk1119 from "../art/desk-1119.png";
 import desk330 from "../art/desk-330.png";
@@ -14,7 +14,7 @@ export function Hero({ site }: { site: SiteConfig }) {
           Your computer, <span>in a browser tab</span>
         </h1>
         <p>
-          OpenDesk is an open-source remote desktop. Control your own Mac from a browser, run the
+          Dididesk is an open-source remote desktop. Control your own Mac from a browser, run the
           server yourself, or put the viewer inside your product.
         </p>
         <div className="hero-actions">

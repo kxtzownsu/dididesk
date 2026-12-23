@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/dididesk/host/internal/tray"
 )
 
 var allGranted = access{screenRecording: true, accessibility: true}
@@ -53,10 +53,10 @@ func sentences(items []item) string {
 func TestReadyMenuIsStatusNameAndQuit(t *testing.T) {
 	got := menu(tray.State{Status: tray.StatusReady, MachineName: "Studio Mac"}, allGranted)
 	want := []item{
-		{title: "OpenDesk: Ready"},
+		{title: "Dididesk: Ready"},
 		{title: "Studio Mac"},
 		{separator: true},
-		{title: "Quit OpenDesk", command: commandQuit},
+		{title: "Quit Dididesk", command: commandQuit},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("menu %+v", got)
@@ -213,7 +213,7 @@ func TestANewRecoveryCodeIsOfferedOnlyWhenPossible(t *testing.T) {
 }
 
 func TestProblemTextIsWrapped(t *testing.T) {
-	problem := "The keychain is locked, so OpenDesk cannot read the identity of this machine until you unlock it."
+	problem := "The keychain is locked, so Dididesk cannot read the identity of this machine until you unlock it."
 	items := menu(tray.State{Status: tray.StatusOffline, Problem: problem}, allGranted)
 	for _, entry := range items {
 		if len(entry.title) > lineWidth {

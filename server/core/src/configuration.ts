@@ -1,4 +1,4 @@
-import { DEFAULT_ROUTE_TIMEOUT_MS, DEFAULT_ROUTES, MachineName, Route } from "@opendesk/protocol";
+import { DEFAULT_ROUTE_TIMEOUT_MS, DEFAULT_ROUTES, MachineName, Route } from "@dididesk/protocol";
 import * as v from "valibot";
 
 const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
@@ -38,7 +38,7 @@ const TurnUrl = v.pipe(v.string(), v.regex(/^turns?:/, "must start with turn: or
 const StunUrl = v.pipe(v.string(), v.regex(/^stuns?:/, "must start with stun: or stuns:"));
 
 const Environment = v.object({
-  SERVER_NAME: v.optional(MachineName, "OpenDesk"),
+  SERVER_NAME: v.optional(MachineName, "Dididesk"),
   PUBLIC_ORIGIN: Origin,
   AUTH_SECRET: v.pipe(v.string(), v.minLength(32)),
   SIGNUP: v.optional(v.picklist(["true", "false"]), "true"),

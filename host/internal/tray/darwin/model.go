@@ -5,7 +5,7 @@ package darwin
 import (
 	"strconv"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/dididesk/host/internal/tray"
 )
 
 type command int
@@ -109,7 +109,7 @@ func statusText(status tray.Status) string {
 }
 
 func statusSection(state tray.State) []item {
-	items := []item{label("OpenDesk: " + statusText(state.Status))}
+	items := []item{label("Dididesk: " + statusText(state.Status))}
 	if state.MachineName != "" {
 		items = append(items, label(displayName(state.MachineName)))
 	}
@@ -136,7 +136,7 @@ func screenRecordingSection(granted bool) []item {
 	}
 	items := paragraph("Screen Recording is off, so viewers can't see this screen.")
 	items = append(items, item{title: "Open Screen Recording Settings…", command: commandAllowScreenRecording})
-	return append(items, paragraph("After turning it on, quit and reopen OpenDesk.")...)
+	return append(items, paragraph("After turning it on, quit and reopen Dididesk.")...)
 }
 
 func accessibilitySection(granted bool) []item {
@@ -208,5 +208,5 @@ func applicationSection(state tray.State) []item {
 			checked: state.StartAtLogin,
 		})
 	}
-	return append(items, item{title: "Quit OpenDesk", command: commandQuit})
+	return append(items, item{title: "Quit Dididesk", command: commandQuit})
 }

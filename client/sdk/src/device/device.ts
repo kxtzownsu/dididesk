@@ -4,7 +4,7 @@ import {
   type Permission,
   signGrant,
   type SigningKey,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import { type DeviceStore, IndexedDeviceStore } from "./device-store.ts";
 
 export type DeviceGrantRequest = {

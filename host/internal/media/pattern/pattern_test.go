@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/timing"
+	"github.com/lucideproxy/dididesk/host/internal/media"
+	"github.com/lucideproxy/dididesk/host/internal/timing"
 )
 
 func TestPaintDrawsReadableTimingCells(t *testing.T) {

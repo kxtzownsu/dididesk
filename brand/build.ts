@@ -10,8 +10,8 @@ const TILE_INSIDE_APP_ICON = "100 100 824 824";
 
 const inBrand = (name: string) => join(import.meta.dir, name);
 
-const work = await mkdtemp(join(tmpdir(), "opendesk-icon-"));
-const iconset = join(work, "OpenDesk.iconset");
+const work = await mkdtemp(join(tmpdir(), "dididesk-icon-"));
+const iconset = join(work, "Dididesk.iconset");
 
 function iconAt(points: number, scale: 1 | 2): Bitmap {
   const pixels = points * scale;
@@ -57,7 +57,7 @@ try {
   ]);
   for (const { output } of retinaTrays)
     await $`sips -s dpiWidth ${RETINA_DPI} -s dpiHeight ${RETINA_DPI} ${output}`.quiet();
-  await $`iconutil --convert icns --output ${inBrand("OpenDesk.icns")} ${iconset}`;
+  await $`iconutil --convert icns --output ${inBrand("Dididesk.icns")} ${iconset}`;
 } finally {
   await rm(work, { recursive: true, force: true });
 }

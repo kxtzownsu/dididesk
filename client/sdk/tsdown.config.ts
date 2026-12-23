@@ -13,6 +13,6 @@ export default defineConfig({
   tsconfig: "tsconfig.build.json",
   dts: true,
   clean: true,
-  deps: { alwaysBundle: [/^@opendesk\//], neverBundle: ["jose", "valibot"] },
+  deps: { alwaysBundle: [/^@dididesk\//], neverBundle: ["jose", "valibot"] },
   hooks: { "build:done": writePublishedPackage },
 });

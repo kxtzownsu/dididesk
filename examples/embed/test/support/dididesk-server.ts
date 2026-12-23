@@ -2,12 +2,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomId } from "@opendesk/grants";
+import { randomId } from "@dididesk/grants";
 
 const ENTRY = fileURLToPath(new URL("../../../../server/selfhost/src/index.ts", import.meta.url));
 const START_TIMEOUT_MS = 10_000;
 
-export type OpenDesk = {
+export type Dididesk = {
   origin: string;
   registerProject: (publicKey: string) => Promise<void>;
   stop: () => Promise<void>;
@@ -29,7 +29,7 @@ async function waitUntilHealthy(origin: string, exited: () => boolean): Promise<
     if (response?.ok) return;
     await Bun.sleep(50);
   }
-  throw new Error("the OpenDesk server did not start");
+  throw new Error("the Dididesk server did not start");
 }
 
 async function post(url: string, origin: string, body: object, cookie = ""): Promise<Response> {
@@ -56,8 +56,8 @@ async function registerProject(origin: string, publicKey: string): Promise<void>
   await post(`${origin}/api/projects`, origin, { key: publicKey, name: "Example" }, cookie);
 }
 
-export async function startOpenDesk(): Promise<OpenDesk> {
-  const folder = await mkdtemp(join(tmpdir(), "opendesk-embed-"));
+export async function startDididesk(): Promise<Dididesk> {
+  const folder = await mkdtemp(join(tmpdir(), "dididesk-embed-"));
   await writeFile(join(folder, "index.html"), "<!doctype html>");
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -69,9 +69,9 @@ export async function startOpenDesk(): Promise<OpenDesk> {
       PORT: String(port),
       PUBLIC_ORIGIN: origin,
       AUTH_SECRET: randomId() + randomId(),
-      OPENDESK_ROUTES: "direct",
-      OPENDESK_DATABASE: join(folder, "opendesk.sqlite"),
-      OPENDESK_DASHBOARD_DIR: folder,
+      DIDIDESK_ROUTES: "direct",
+      DIDIDESK_DATABASE: join(folder, "dididesk.sqlite"),
+      DIDIDESK_DASHBOARD_DIR: folder,
     },
     stdout: "ignore",
     stderr: "inherit",

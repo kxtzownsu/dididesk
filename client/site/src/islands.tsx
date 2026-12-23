@@ -1,5 +1,5 @@
 import type { ComponentProps, ComponentType } from "react";
-import { CopyButton } from "@opendesk/ui";
+import { CopyButton } from "@dididesk/ui";
 import { PassCheck } from "./access/pass-check.tsx";
 import { RouteBoard } from "./routes/route-board.tsx";
 import { RouteSettings } from "./selfhost/route-settings.tsx";

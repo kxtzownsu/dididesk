@@ -1,7 +1,7 @@
-import { fromBase64Url, GrantClaims } from "@opendesk/grants";
-import { Token } from "@opendesk/protocol";
+import { fromBase64Url, GrantClaims } from "@dididesk/grants";
+import { Token } from "@dididesk/protocol";
 import { is, parse } from "valibot";
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
 const RENEWAL_MARGIN_SECONDS = 30;
 
@@ -42,25 +42,25 @@ export class GrantSource {
     try {
       return await this.getGrant({ viewerKey: this.viewerKey });
     } catch (cause) {
-      throw new OpenDeskError("grant-failed", "getGrant did not return a grant", { cause });
+      throw new DidideskError("grant-failed", "getGrant did not return a grant", { cause });
     }
   }
 
   private check(token: string): GrantClaims {
     if (!is(Token, token)) {
-      throw new OpenDeskError("grant-failed", "getGrant returned something that is not a token");
+      throw new DidideskError("grant-failed", "getGrant returned something that is not a token");
     }
     let claims: GrantClaims;
     try {
       claims = readClaims(token);
     } catch (cause) {
-      throw new OpenDeskError("grant-failed", "The grant could not be read", { cause });
+      throw new DidideskError("grant-failed", "The grant could not be read", { cause });
     }
     if (claims.vk !== this.viewerKey) {
-      throw new OpenDeskError("grant-failed", "The grant names a different viewer key");
+      throw new DidideskError("grant-failed", "The grant names a different viewer key");
     }
     if (claims.aud !== this.machineId) {
-      throw new OpenDeskError("grant-failed", "The grant names a different machine");
+      throw new DidideskError("grant-failed", "The grant names a different machine");
     }
     return claims;
   }

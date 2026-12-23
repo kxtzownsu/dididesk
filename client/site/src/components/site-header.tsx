@@ -1,4 +1,4 @@
-import { buttonClass, Wordmark } from "@opendesk/ui";
+import { buttonClass, Wordmark } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 
 const LINKS = [

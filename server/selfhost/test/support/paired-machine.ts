@@ -4,8 +4,8 @@ import {
   proveHost,
   randomId,
   signHostToken,
-} from "@opendesk/grants";
-import { CreatePairingResponse, Machine, randomPairingCode } from "@opendesk/protocol";
+} from "@dididesk/grants";
+import { CreatePairingResponse, Machine, randomPairingCode } from "@dididesk/protocol";
 import * as v from "valibot";
 import { PUBLIC_ORIGIN } from "./server-process.ts";
 

@@ -1,4 +1,4 @@
-import { encodePointer } from "@opendesk/protocol";
+import { encodePointer } from "@dididesk/protocol";
 import { type Box, isInside, type Point, toDisplayPoint } from "./content-box.ts";
 import { FramePacer } from "./frame-pacer.ts";
 import type { InputSink } from "./sink.ts";

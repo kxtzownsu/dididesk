@@ -45,7 +45,7 @@ test("every generated setting exists in the deployment's example file", async ()
 test("routes keep the recommended order and bring only their own settings", () => {
   expect(environmentLines(new Set(["direct", "cloudflare"]))).toEqual([
     "DOMAIN=desk.example.com",
-    "OPENDESK_ROUTES=cloudflare,direct",
+    "DIDIDESK_ROUTES=cloudflare,direct",
     "TURN_KEY_ID=your-turn-key-id",
     "TURN_KEY_API_TOKEN=your-turn-key-token",
   ]);

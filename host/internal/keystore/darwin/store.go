@@ -15,10 +15,10 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/dididesk/host/internal/keystore"
 )
 
-const Service = "dev.opendesk.host"
+const Service = "dev.dididesk.host"
 
 type Store struct{ service string }
 

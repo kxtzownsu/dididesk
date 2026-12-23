@@ -7,7 +7,7 @@ package darwin
 */
 import "C"
 
-import "github.com/coinbaselarper/opendesk/host/internal/media"
+import "github.com/lucideproxy/dididesk/host/internal/media"
 
 func nativeSettings(size media.Size, config media.Config) C.od_capture_settings {
 	return C.od_capture_settings{

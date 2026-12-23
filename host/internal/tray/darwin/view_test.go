@@ -13,7 +13,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/dididesk/host/internal/tray"
 )
 
 func receive[T any](t *testing.T, channel <-chan T) T {
@@ -183,7 +183,7 @@ func TestEveryIconSymbolExists(t *testing.T) {
 	})
 }
 
-const bundledIconProbe = "OPENDESK_TRAY_ICON_PROBE"
+const bundledIconProbe = "DIDIDESK_TRAY_ICON_PROBE"
 
 func printBundledIcons() {
 	view := newMenuView(New().handle)
@@ -213,7 +213,7 @@ func TestAnAppBundleShowsTheBrandImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.opendesk.test.tray</string>
+<key>CFBundleIdentifier</key><string>dev.dididesk.test.tray</string>
 <key>CFBundleExecutable</key><string>probe</string></dict></plist>`
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(info), 0o600); err != nil {
 		t.Fatal(err)
@@ -232,7 +232,7 @@ func TestAnAppBundleShowsTheBrandImages(t *testing.T) {
 }
 
 func TestACopiedCodeIsMarkedConcealed(t *testing.T) {
-	pasteboard := "dev.opendesk.test." + rand.Text()
+	pasteboard := "dev.dididesk.test." + rand.Text()
 	var got string
 	onMain(func() {
 		copyText(pasteboard, "ABCDE-FGHJK")
