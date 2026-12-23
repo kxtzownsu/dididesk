@@ -14,8 +14,8 @@ export function Hero({ site }: { site: SiteConfig }) {
         </h1>
         <p>Free, open-source remote desktop for your own computers</p>
         <div className="hero-actions">
-          <a href={site.dashboardUrl} className={buttonClass({ variant: "primary", size: "lg" })}>
-            Open the dashboard
+          <a href="#self-host" className={buttonClass({ variant: "primary", size: "lg" })}>
+            Host it yourself
           </a>
           <a href={site.githubUrl} className={buttonClass({ variant: "secondary", size: "lg" })}>
             View on GitHub

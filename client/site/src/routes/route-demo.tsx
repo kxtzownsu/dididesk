@@ -1,5 +1,5 @@
 import { Status, type StatusTone, Switch } from "@dididesk/ui";
-import { AppWindow, Monitor } from "lucide-react";
+import { AppWindow, LockKeyhole, Monitor } from "lucide-react";
 import { useEffect, useReducer } from "react";
 import { Card } from "../components/card.tsx";
 import {
@@ -89,6 +89,10 @@ export function RouteDemo() {
           Mac
         </div>
       </div>
+      <p className="route-lock">
+        <LockKeyhole aria-hidden="true" />
+        End-to-end encrypted, even through a relay
+      </p>
     </Card>
   );
 }
