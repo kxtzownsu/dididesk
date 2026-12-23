@@ -10,6 +10,8 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 - Times inside tokens are Unix seconds. Clock tolerance is 60 seconds.
 - Signed tokens are compact JWS with `alg: EdDSA`, a fixed `typ`, and `iss` equal to the signer's public key. Verifiers must check `typ`, `alg`, `iss`, `aud`, `iat` and `exp`.
 - Signaling messages are JSON text of at most 131072 bytes.
+- HTTP bodies are JSON of at most 16384 bytes. Times in them are Unix milliseconds, and lists are plain arrays.
+- `POST` answers 201 when it creates a pairing, device or project, and 200 otherwise. `DELETE` answers 204.
 
 ## Tokens
 
@@ -39,7 +41,7 @@ claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" 
 1. The host picks a `machineId`, a lookup and a secret, then sends `POST /api/pairings`. It gets a pairing id and a poll token.
 2. The claimer sends the lookup to `POST /api/pairings/lookup` and checks `hostProof`, which proves the host key is genuine.
 3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
-4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. A bad proof cancels the pairing.
+4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. After a bad proof the host trusts nobody and starts again with a new `machineId`, code and pairing, because the server has already registered the old one.
 
 A pairing lasts 5 minutes and can be claimed once.
 
@@ -67,6 +69,8 @@ The browser checks the proof before it pins the host key.
 `GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
 
 Either side may send the text `ping`, and the server answers `pong`. Hosts ping every 30 seconds.
+
+A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's relay credentials, which ends a relayed connection.
 
 | Message             | From   | To     | Fields                                                                                                                                |
 | ------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |

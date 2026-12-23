@@ -1,0 +1,54 @@
+import type { ServerConfig } from "@opendesk/protocol";
+import { Hono } from "hono";
+import { AUTH_PATH, createAuth } from "./auth/auth.ts";
+import { limitBody } from "./http/body.ts";
+import type { AppDependencies } from "./http/dependencies.ts";
+import type { AppEnvironment } from "./http/environment.ts";
+import { ApiFailure } from "./http/failure.ts";
+import { authRoutes } from "./http/routes/auth.ts";
+import { deviceRoutes } from "./http/routes/devices.ts";
+import { machineRoutes } from "./http/routes/machines.ts";
+import { pairingRoutes } from "./http/routes/pairings.ts";
+import { projectRoutes } from "./http/routes/projects.ts";
+import { signalRoutes } from "./http/routes/signal.ts";
+import { securityHeaders } from "./http/security-headers.ts";
+import { addressBucket } from "./limits/address.ts";
+import { describeError } from "./support/log.ts";
+
+export function createApp(dependencies: AppDependencies) {
+  const { configuration, clientAddress, dashboard, log } = dependencies;
+  const auth = createAuth(dependencies);
+  const app = new Hono<AppEnvironment>();
+
+  app.use(securityHeaders(configuration.publicOrigin));
+  app.use("/api/*", async (context, next) => {
+    context.set("address", addressBucket(clientAddress(context.req.raw)));
+    await next();
+  });
+  app.use("/api/*", limitBody);
+
+  app.get("/api/health", (context) => context.json({ status: "ok" }));
+  app.get("/api/config", (context) => {
+    const { name, routes, signup } = configuration;
+    const response: ServerConfig = { name, routes, signup };
+    return context.json(response);
+  });
+  app.route(AUTH_PATH, authRoutes(dependencies, auth));
+  app.route("/api/pairings", pairingRoutes(dependencies, auth));
+  app.route("/api/machines", machineRoutes(dependencies, auth));
+  app.route("/api/devices", deviceRoutes(dependencies, auth));
+  app.route("/api/projects", projectRoutes(dependencies, auth));
+  app.route("/api/signal", signalRoutes(dependencies));
+  app.all("/api/*", () => {
+    throw new ApiFailure("not-found", "no such endpoint");
+  });
+  app.on(["GET", "HEAD"], "/*", (context) => dashboard(context.req.raw));
+
+  app.notFound(() => new ApiFailure("not-found", "not found").toResponse());
+  app.onError((error) => {
+    if (error instanceof ApiFailure) return error.toResponse();
+    log({ level: "error", message: "request failed", error: describeError(error) });
+    return new ApiFailure("internal", "the server failed").toResponse();
+  });
+  return app;
+}

@@ -1,0 +1,265 @@
+import { describe, expect, test } from "bun:test";
+import { randomId } from "@opendesk/grants";
+import type { Route } from "@opendesk/protocol";
+import type { IceProvider } from "../src/ice/provider.ts";
+import type { RelayUsage } from "../src/ice/usage.ts";
+import { sessionAnswer, sessionOffer, sessionRequest } from "./contract/support/messages.ts";
+import { createFakeRoom, createRelayProvider, type FakeSocket } from "./support/fake-room.ts";
+
+const GRANT = "header.payload.signature";
+const failing: IceProvider = { issue: () => Promise.reject(new Error("provider is down")) };
+
+function types(socket: FakeSocket): string[] {
+  return socket.take().map((message) => message.type);
+}
+
+function createUsage(exhausted: boolean) {
+  const recorded: number[] = [];
+  const relayUsage: RelayUsage = {
+    isExhausted: () => Promise.resolve(exhausted),
+    record: (_user, seconds) => {
+      recorded.push(seconds);
+      return Promise.resolve();
+    },
+  };
+  return { relayUsage, recorded };
+}
+
+async function startSession(changes: Parameters<typeof createFakeRoom>[0], route: Route) {
+  const room = createFakeRoom(changes);
+  const host = await room.connectHost();
+  const viewer = await room.connectViewer();
+  host.take();
+  viewer.take();
+  const request = sessionRequest(GRANT, route);
+  await room.deliver(viewer, request);
+  return { ...room, host, viewer, request, sessionId: request.sessionId };
+}
+
+describe("sessions", () => {
+  test("survive when the room object is rebuilt for every message", async () => {
+    const { provider } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { host, viewer, sessionId, deliver } = started;
+    expect(types(viewer)).toEqual(["session.ice"]);
+    expect(types(host)).toEqual(["session.request"]);
+    const offer = sessionOffer(sessionId);
+    await deliver(host, offer);
+    expect(viewer.take()).toEqual([offer]);
+    const answer = sessionAnswer(sessionId);
+    await deliver(viewer, answer);
+    expect(host.take()).toEqual([answer]);
+  });
+
+  test("report a failing provider so the viewer can try the next route", async () => {
+    const { provider } = createRelayProvider();
+    const iceProviders = { cloudflare: failing, coturn: provider };
+    const started = await startSession({ iceProviders }, "cloudflare");
+    const { host, viewer, sessionId, deliver, logs } = started;
+    expect(viewer.take()[0]).toMatchObject({
+      type: "server.error",
+      code: "route-unavailable",
+      sessionId,
+    });
+    expect(logs).toEqual([
+      {
+        level: "error",
+        message: "ice route failed",
+        route: "cloudflare",
+        error: "Error: provider is down",
+      },
+    ]);
+    await deliver(viewer, sessionRequest(GRANT, "coturn", { sessionId, attempt: 2 }));
+    expect(types(viewer)).toEqual(["session.ice"]);
+    expect(types(host)).toEqual(["session.request"]);
+  });
+
+  test("are refused when the viewer asks too often", async () => {
+    const consumed: string[] = [];
+    const limiter = {
+      consume: (rule: string, key: string) => {
+        consumed.push(`${rule}:${key}`);
+        return Promise.resolve(false);
+      },
+    };
+    const { viewer, host } = await startSession({ limiter }, "direct");
+    expect(viewer.take()[0]?.["code"]).toBe("rate-limited");
+    expect(host.take()).toEqual([]);
+    expect(consumed).toEqual(["session-request:user-hash"]);
+  });
+
+  test("fit in a small attachment however many a viewer opens", async () => {
+    const { provider, revoked } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { viewer, deliver } = started;
+    for (let count = 0; count < 9; count += 1) {
+      await deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+    }
+    const { peer } = viewer;
+    expect(peer.role === "viewer" && peer.sessions.length).toBe(4);
+    expect(revoked).toEqual(["user-1", "user-2", "user-3", "user-4", "user-5", "user-6"]);
+  });
+});
+
+describe("relay credentials", () => {
+  const code = "viewer-left";
+
+  test("are revoked when either side ends or rejects the session", async () => {
+    for (const [sender, message] of [
+      ["viewer", { type: "session.end", code }],
+      ["host", { type: "session.end", code: "host-stopped" }],
+      ["host", { type: "session.reject", code: "busy" }],
+    ] as const) {
+      const { provider, revoked } = createRelayProvider();
+      const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+      await started.deliver(started[sender], { ...message, sessionId: started.sessionId });
+      expect(revoked).toEqual(["user-1"]);
+      await started.leave(started.viewer);
+      expect(revoked).toEqual(["user-1"]);
+    }
+  });
+
+  test("are revoked when the viewer disconnects or loses access", async () => {
+    const { provider, revoked } = createRelayProvider();
+    const iceProviders = { cloudflare: provider };
+    const first = await startSession({ iceProviders }, "cloudflare");
+    await first.leave(first.viewer);
+    expect(revoked).toEqual(["user-1"]);
+    const second = await startSession({ iceProviders }, "cloudflare");
+    await second.freshRoom().disconnectIssuer("someone else");
+    expect(second.viewer.closeCode).toBeNull();
+    await second.freshRoom().disconnectIssuer("issuer");
+    expect(second.viewer.closeCode).toBe(4001);
+    await second.leave(second.viewer);
+    expect(revoked).toEqual(["user-1", "user-2"]);
+  });
+
+  test("are revoked when a new attempt replaces them", async () => {
+    const { provider, revoked } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { sessionId, viewer } = started;
+    await started.deliver(viewer, sessionRequest(GRANT, "cloudflare", { sessionId, attempt: 2 }));
+    expect(revoked).toEqual(["user-1"]);
+  });
+
+  test("are revoked when the viewer leaves before they arrive", async () => {
+    const gate = Promise.withResolvers<null>();
+    const { provider, revoked } = createRelayProvider();
+    const slow: IceProvider = {
+      ...provider,
+      issue: async (user) => {
+        await gate.promise;
+        return provider.issue(user);
+      },
+    };
+    const room = createFakeRoom({ iceProviders: { cloudflare: slow } });
+    const host = await room.connectHost();
+    const viewer = await room.connectViewer();
+    host.take();
+    const delivery = room.deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+    await room.leave(viewer);
+    gate.resolve(null);
+    await delivery;
+    expect(revoked).toEqual(["user-1"]);
+    expect(host.take()).toEqual([]);
+  });
+
+  test("do not break the session when revoking fails", async () => {
+    const { provider } = createRelayProvider();
+    const stubborn = { ...provider, revoke: () => Promise.reject(new Error("gone")) };
+    const started = await startSession({ iceProviders: { cloudflare: stubborn } }, "cloudflare");
+    const { sessionId, host, logs } = started;
+    host.take();
+    await started.deliver(started.viewer, { type: "session.end", sessionId, code });
+    expect(types(host)).toEqual(["session.end"]);
+    expect(logs[0]?.message).toBe("revoking relay credentials failed");
+  });
+});
+
+describe("removed connections", () => {
+  test("cannot act while their socket is still closing", async () => {
+    const { provider, revoked } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { host, viewer, sessionId, deliver, freshRoom } = started;
+    await freshRoom().disconnectIssuer("issuer");
+    host.take();
+    viewer.take();
+    const attempt = 2;
+    await deliver(viewer, sessionRequest(GRANT, "cloudflare", { sessionId, attempt }));
+    await deliver(viewer, { type: "session.candidate", sessionId, attempt, candidate: null });
+    expect(host.take()).toEqual([]);
+    expect(revoked).toEqual(["user-1"]);
+  });
+
+  test("cannot speak for the host after a newer host took over", async () => {
+    const { provider } = createRelayProvider();
+    const started = await startSession({ iceProviders: { cloudflare: provider } }, "cloudflare");
+    const { host, viewer, sessionId, deliver, connectHost } = started;
+    await connectHost();
+    viewer.take();
+    await deliver(host, sessionOffer(sessionId));
+    expect(viewer.take()).toEqual([]);
+  });
+});
+
+describe("relay usage", () => {
+  test("blocks relay routes over the limit but not direct ones", async () => {
+    const { provider } = createRelayProvider();
+    const { relayUsage } = createUsage(true);
+    const changes = { iceProviders: { coturn: provider, direct: provider }, relayUsage };
+    const relayed = await startSession(changes, "coturn");
+    expect(relayed.viewer.take()[0]?.["code"]).toBe("relay-limit");
+    const direct = await startSession(changes, "direct");
+    expect(types(direct.viewer)).toEqual(["session.ice"]);
+  });
+
+  test("counts the seconds a relayed session was open", async () => {
+    const { provider } = createRelayProvider();
+    const { relayUsage, recorded } = createUsage(false);
+    const changes = { iceProviders: { coturn: provider, direct: provider }, relayUsage };
+    for (const route of ["coturn", "direct"] as const) {
+      const { clock, deliver, viewer, sessionId } = await startSession(changes, route);
+      clock.advance(90_000);
+      await deliver(viewer, { type: "session.end", sessionId, code: "viewer-left" });
+    }
+    expect(recorded).toEqual([90]);
+  });
+});
+
+describe("presence", () => {
+  test("treats a host that stopped pinging as offline", async () => {
+    const room = createFakeRoom();
+    const host = await room.connectHost();
+    room.clock.advance(80_000);
+    await room.deliver(host, "ping");
+    room.clock.advance(80_000);
+    expect(room.freshRoom().hostOnline()).toBe(true);
+    host.pongAt = room.clock.now().getTime();
+    room.clock.advance(80_000);
+    expect(room.freshRoom().hostOnline()).toBe(true);
+    room.clock.advance(20_000);
+    const viewer = await room.connectViewer();
+    expect(viewer.take()[0]?.["hostOnline"]).toBe(false);
+    expect(host.closeCode).toBe(4002);
+  });
+
+  test("records when the host was seen and survives a failing store", async () => {
+    const working = createFakeRoom();
+    await working.leave(await working.connectHost());
+    expect(working.seen).toHaveLength(2);
+    const broken = createFakeRoom({ machineSeen: () => Promise.reject(new Error("no database")) });
+    const viewer = await broken.connectViewer();
+    await broken.connectHost();
+    expect(types(viewer)).toEqual(["server.ready", "server.presence"]);
+    expect(broken.logs).toHaveLength(1);
+  });
+
+  test("ignores host messages for sessions nobody owns", async () => {
+    const room = createFakeRoom();
+    const host = await room.connectHost();
+    const viewer = await room.connectViewer();
+    viewer.take();
+    await room.deliver(host, sessionOffer(randomId()));
+    expect(viewer.take()).toEqual([]);
+  });
+});

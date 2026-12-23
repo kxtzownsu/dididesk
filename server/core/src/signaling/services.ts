@@ -1,0 +1,35 @@
+import type { Configuration } from "../configuration.ts";
+import type { Database } from "../database/database.ts";
+import { createIceProviders } from "../ice/providers.ts";
+import type { RateLimiter } from "../limits/limiter.ts";
+import { recordMachineSeen } from "../store/machines.ts";
+import { createStoredRelayUsage } from "../store/relay-usage.ts";
+import type { Clock } from "../support/clock.ts";
+import type { Log } from "../support/log.ts";
+import type { RoomServices } from "./room.ts";
+
+export type RoomDependencies = {
+  configuration: Configuration;
+  database: Database;
+  limiter: RateLimiter;
+  clock: Clock;
+  log: Log;
+};
+
+export function createRoomServices(dependencies: RoomDependencies): RoomServices {
+  const { configuration, database, limiter, clock, log } = dependencies;
+  const { routes, routeTimeoutMs, relayMinutesPerMonth } = configuration;
+  return {
+    routes,
+    routeTimeoutMs,
+    limiter,
+    clock,
+    log,
+    iceProviders: createIceProviders(configuration, clock),
+    relayUsage:
+      relayMinutesPerMonth === null
+        ? null
+        : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
+    machineSeen: (machineId, at) => recordMachineSeen(database, machineId, at),
+  };
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@opendesk/example-embed",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/server.ts",
+    "start": "bun src/server.ts",
+    "typecheck": "tsc -p .",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@opendesk/client": "workspace:*",
+    "@opendesk/grants": "workspace:*",
+    "@opendesk/react": "workspace:*",
+    "hono": "5.0.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "@opendesk/server": "workspace:*",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}

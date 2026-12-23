@@ -1,0 +1,123 @@
+import { DEFAULT_ROUTE_TIMEOUT_MS, DEFAULT_ROUTES, MachineName, Route } from "@opendesk/protocol";
+import * as v from "valibot";
+
+const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
+const DAY_SECONDS = 86_400;
+
+function integerBetween(minimum: number, maximum: number) {
+  return v.pipe(
+    v.string(),
+    v.regex(/^\d+$/, "must be a whole number"),
+    v.transform(Number),
+    v.minValue(minimum),
+    v.maxValue(maximum),
+  );
+}
+
+function listOf<const S extends v.GenericSchema<string, string>>(item: S) {
+  return v.pipe(
+    v.string(),
+    v.transform((text) =>
+      text
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+    v.array(item),
+    v.minLength(1),
+  );
+}
+
+const Origin = v.pipe(
+  v.string(),
+  v.url(),
+  v.transform((text) => new URL(text).origin),
+  v.regex(/^https?:\/\//, "must be an http or https origin"),
+);
+const TurnUrl = v.pipe(v.string(), v.regex(/^turns?:/, "must start with turn: or turns:"));
+const StunUrl = v.pipe(v.string(), v.regex(/^stuns?:/, "must start with stun: or stuns:"));
+
+const Environment = v.object({
+  SERVER_NAME: v.optional(MachineName, "OpenDesk"),
+  PUBLIC_ORIGIN: Origin,
+  AUTH_SECRET: v.pipe(v.string(), v.minLength(32)),
+  SIGNUP: v.optional(v.picklist(["true", "false"]), "true"),
+  ROUTES: v.optional(listOf(Route)),
+  ROUTE_TIMEOUT_MS: v.optional(integerBetween(500, 60_000)),
+  TURN_KEY_ID: v.optional(v.string()),
+  TURN_KEY_API_TOKEN: v.optional(v.string()),
+  COTURN_URLS: v.optional(listOf(TurnUrl)),
+  COTURN_SECRET: v.optional(v.string()),
+  STUN_URLS: v.optional(listOf(StunUrl), DEFAULT_STUN_URL),
+  RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS), String(DAY_SECONDS)),
+  RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
+});
+type Environment = v.InferOutput<typeof Environment>;
+
+export type CloudflareTurn = { keyId: string; apiToken: string };
+export type Coturn = { urls: string[]; secret: string };
+export type Configuration = {
+  name: string;
+  publicOrigin: string;
+  authSecret: string;
+  signup: boolean;
+  routes: Route[];
+  routeTimeoutMs: number;
+  cloudflare: CloudflareTurn | null;
+  coturn: Coturn | null;
+  stunUrls: string[];
+  relayTtlSeconds: number;
+  relayMinutesPerMonth: number | null;
+};
+
+function readCloudflare(environment: Environment): CloudflareTurn | null {
+  const { TURN_KEY_ID: keyId, TURN_KEY_API_TOKEN: apiToken } = environment;
+  if (!keyId && !apiToken) return null;
+  if (!keyId || !apiToken)
+    throw new Error("set both TURN_KEY_ID and TURN_KEY_API_TOKEN, or neither");
+  return { keyId, apiToken };
+}
+
+function readCoturn(environment: Environment): Coturn | null {
+  const { COTURN_URLS: urls, COTURN_SECRET: secret } = environment;
+  if (!urls && !secret) return null;
+  if (!urls || !secret) throw new Error("set both COTURN_URLS and COTURN_SECRET, or neither");
+  return { urls, secret };
+}
+
+function parseEnvironment(source: Record<string, unknown>): Environment {
+  const present = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+  const result = v.safeParse(Environment, present);
+  if (result.success) return result.output;
+  const problems = result.issues.map(
+    (issue) => `${v.getDotPath(issue) ?? "environment"} is missing or invalid`,
+  );
+  throw new Error(`invalid server configuration: ${[...new Set(problems)].join(", ")}`);
+}
+
+export function readConfiguration(source: Record<string, unknown>): Configuration {
+  const environment = parseEnvironment(source);
+  const cloudflare = readCloudflare(environment);
+  const coturn = readCoturn(environment);
+  const available: Record<Route, boolean> = {
+    cloudflare: cloudflare !== null,
+    coturn: coturn !== null,
+    direct: true,
+  };
+  const wanted = new Set(environment.ROUTES ?? DEFAULT_ROUTES);
+  const routes = [...wanted].filter((route) => available[route]);
+  if (routes.length === 0) throw new Error("none of the listed ROUTES is configured");
+  return {
+    name: environment.SERVER_NAME,
+    publicOrigin: environment.PUBLIC_ORIGIN,
+    authSecret: environment.AUTH_SECRET,
+    signup: environment.SIGNUP === "true",
+    routes,
+    routeTimeoutMs: environment.ROUTE_TIMEOUT_MS ?? DEFAULT_ROUTE_TIMEOUT_MS,
+    cloudflare,
+    coturn,
+    stunUrls: environment.STUN_URLS,
+    relayTtlSeconds: environment.RELAY_TTL_SECONDS,
+    relayMinutesPerMonth: environment.RELAY_MINUTES_PER_MONTH ?? null,
+  };
+}

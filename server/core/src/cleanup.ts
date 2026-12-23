@@ -1,0 +1,13 @@
+import { lte } from "drizzle-orm";
+import type { Database } from "./database/database.ts";
+import { session, verification } from "./database/schema.ts";
+import { PAIRING_LIFETIME_MS } from "./pairing-lifetime.ts";
+import { deletePairingsExpiredBefore } from "./store/pairings.ts";
+import { deleteUsageBefore, monthOf } from "./store/relay-usage.ts";
+
+export async function cleanUp(database: Database, now: Date): Promise<void> {
+  await deletePairingsExpiredBefore(database, now.getTime() - PAIRING_LIFETIME_MS);
+  await database.delete(session).where(lte(session.expiresAt, now));
+  await database.delete(verification).where(lte(verification.expiresAt, now));
+  await deleteUsageBefore(database, monthOf(now));
+}

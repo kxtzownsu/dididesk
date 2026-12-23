@@ -1,0 +1,48 @@
+import type { Server } from "bun";
+import { createApp } from "../../src/app.ts";
+import { scryptPasswords } from "../../src/auth/passwords.ts";
+import { readConfiguration } from "../../src/configuration.ts";
+import { createMemoryRateLimiter } from "../../src/limits/memory-limiter.ts";
+import type { Peer } from "../../src/signaling/peers.ts";
+import { createRoomServices } from "../../src/signaling/services.ts";
+import { systemClock } from "../../src/support/clock.ts";
+import { jsonLog } from "../../src/support/log.ts";
+import type { StartServer } from "../contract/index.ts";
+import { createBunHub } from "./bun-hub.ts";
+import { createTestDatabase } from "./database.ts";
+
+const ADDRESS_HEADER = "x-test-address";
+const dashboardFile = Bun.file(new URL("../contract/dashboard/index.html", import.meta.url));
+
+export const startBunServer: StartServer = async (environment) => {
+  const services = {
+    configuration: readConfiguration(environment),
+    database: createTestDatabase(),
+    limiter: createMemoryRateLimiter(systemClock),
+    clock: systemClock,
+    log: jsonLog,
+  };
+  const dashboard = await dashboardFile.text();
+  const { hub, websocket } = createBunHub(createRoomServices(services), () => server);
+  const app = createApp({
+    ...services,
+    hub,
+    passwords: scryptPasswords,
+    clientAddress: (request) => request.headers.get(ADDRESS_HEADER) ?? "unknown",
+    dashboard: () =>
+      Promise.resolve(new Response(dashboard, { headers: { "content-type": "text/html" } })),
+  });
+  const server: Server<{ peer: Peer }> = Bun.serve({
+    port: 0,
+    websocket,
+    fetch: async (request) => {
+      const response = await app.fetch(request);
+      return response.status === 101 ? undefined : response;
+    },
+  });
+  return {
+    baseUrl: server.url.href,
+    clientHeaders: (address) => ({ [ADDRESS_HEADER]: address }),
+    stop: () => server.stop(true),
+  };
+};

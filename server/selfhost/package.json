@@ -17,6 +17,7 @@
     "hono": "5.0.5"
   },
   "devDependencies": {
-    "@opendesk/grants": "workspace:*"
+    "@opendesk/grants": "workspace:*",
+    "valibot": "1.6.0"
   }
 }

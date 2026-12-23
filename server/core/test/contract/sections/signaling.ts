@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { randomId } from "@opendesk/grants";
+import { Machine, type SignalingMessage } from "@opendesk/protocol";
+import * as v from "valibot";
+import { expectBody } from "../support/client.ts";
+import { sessionAnswer, sessionOffer, sessionRequest } from "../support/messages.ts";
+import { createDeviceUser, grantFor, type Host, type Issuer, pairHost } from "../support/people.ts";
+import {
+  type ContractServer,
+  COTURN_SECRET,
+  COTURN_URLS,
+  type Section,
+} from "../support/server.ts";
+import { openSocket } from "../support/socket.ts";
+
+async function openHost(server: ContractServer, host: Host) {
+  return openSocket(server, host.machineId, "host", await host.token());
+}
+
+async function openViewer(server: ContractServer, host: Host, issuer: Issuer) {
+  const grant = await grantFor(issuer.key, host.machineId);
+  return { grant, ...(await openSocket(server, host.machineId, "viewer", grant)) };
+}
+
+async function openRoom(server: ContractServer) {
+  const issuer = await createDeviceUser(server);
+  const machine = await pairHost(server, issuer);
+  const host = await openHost(server, machine);
+  const viewer = await openViewer(server, machine, issuer);
+  return { issuer, machine, host: host.socket, viewer: viewer.socket, grant: viewer.grant };
+}
+
+async function readMachine({ client }: Issuer): Promise<Machine | undefined> {
+  return expectBody(await client.get("/api/machines"), 200, v.array(Machine))[0];
+}
+
+export const signalingSection: Section = ({ describe, test }, server) => {
+  describe("signaling rooms", () => {
+    test("announces the host to viewers and the dashboard", async () => {
+      const issuer = await createDeviceUser(server());
+      const machine = await pairHost(server(), issuer);
+      const { socket: viewer, ready } = await openViewer(server(), machine, issuer);
+      assert.deepEqual(ready, {
+        type: "server.ready",
+        role: "viewer",
+        machineId: machine.machineId,
+        hostOnline: false,
+        routes: ["coturn", "direct"],
+        routeTimeoutMs: 4000,
+      });
+
+      const { socket: host, ready: hostReady } = await openHost(server(), machine);
+      assert.equal(hostReady.role, "host");
+      assert.equal((await viewer.next("server.presence")).hostOnline, true);
+      const online = await readMachine(issuer);
+      assert.equal(online?.online, true);
+      assert.ok(Math.abs((online.lastSeenAt ?? 0) - Date.now()) < 30_000);
+
+      await host.close();
+      assert.equal((await viewer.next("server.presence")).hostOnline, false);
+      assert.equal((await readMachine(issuer))?.online, false);
+      await viewer.close();
+    });
+
+    test("answers ping with pong", async () => {
+      const { host, viewer } = await openRoom(server());
+      for (const socket of [host, viewer]) {
+        socket.sendRaw("ping");
+        assert.equal(await socket.nextText(), "pong");
+      }
+    });
+
+    test("hands both sides the same relay credentials", async () => {
+      const { host, viewer, grant } = await openRoom(server());
+      const forged = [{ urls: ["turn:evil.example"], username: "x", credential: "y" }];
+      const request = sessionRequest(grant, "coturn", { iceServers: forged });
+      viewer.send(request);
+
+      const ice = await viewer.next("session.ice");
+      const { sessionId, attempt, route, relayOnly } = ice;
+      const expected = { sessionId: request.sessionId, attempt: 1, route: "coturn" };
+      assert.deepEqual({ sessionId, attempt, route }, expected);
+      assert.equal(relayOnly, true);
+      const [relay] = ice.iceServers;
+      assert.deepEqual(relay?.urls, COTURN_URLS);
+      const username = relay.username ?? "";
+      assert.match(username, /^\d+:[A-Za-z0-9_-]{43}$/);
+      const signature = createHmac("sha1", COTURN_SECRET).update(username).digest("base64");
+      assert.equal(relay.credential, signature);
+
+      const forwarded = await host.next("session.request");
+      assert.deepEqual(forwarded, { ...request, iceServers: ice.iceServers });
+      assert.equal(forwarded.video.cursor, "local");
+    });
+
+    test("relays a whole session unchanged in both directions", async () => {
+      const { host, viewer, grant } = await openRoom(server());
+      const request = sessionRequest(grant, "direct");
+      const { sessionId } = request;
+      viewer.send(request);
+      assert.equal((await viewer.next("session.ice")).relayOnly, false);
+      await host.next("session.request");
+
+      const candidate = { type: "session.candidate", sessionId, attempt: 1 } as const;
+      const local = { candidate: "candidate:1 1 udp 1 192.0.2.1 5 typ host", sdpMid: "0" };
+      const fromHost: SignalingMessage[] = [
+        sessionOffer(sessionId),
+        { ...candidate, candidate: local },
+        { ...candidate, candidate: null },
+      ];
+      const fromViewer: SignalingMessage[] = [
+        sessionAnswer(sessionId),
+        { ...candidate, candidate: local },
+        { type: "session.end", sessionId, code: "viewer-left" },
+      ];
+      for (const message of fromHost) {
+        host.send(message);
+        assert.deepEqual(await viewer.next(message.type as "session.offer"), message);
+      }
+      for (const message of fromViewer) {
+        viewer.send(message);
+        assert.deepEqual(await host.next(message.type as "session.answer"), message);
+      }
+      host.send(sessionOffer(sessionId));
+      await host.expectNothingPending();
+      await viewer.expectNothingPending();
+    });
+
+    test("moves on to the next route with a higher attempt", async () => {
+      const { host, viewer, grant } = await openRoom(server());
+      const first = sessionRequest(grant, "cloudflare");
+      const { sessionId } = first;
+      viewer.send(first);
+      const refusal = await viewer.next("server.error");
+      assert.equal(refusal.code, "route-unavailable");
+      assert.equal(refusal.sessionId, sessionId);
+      for (const [attempt, route] of [
+        [2, "coturn"],
+        [3, "direct"],
+      ] as const) {
+        viewer.send(sessionRequest(grant, route, { sessionId, attempt }));
+        assert.equal((await viewer.next("session.ice")).attempt, attempt);
+        assert.equal((await host.next("session.request")).attempt, attempt);
+      }
+      viewer.send(sessionRequest(grant, "coturn", { sessionId, attempt: 3 }));
+      assert.equal((await viewer.next("server.error")).code, "bad-message");
+      await host.expectNothingPending();
+    });
+
+    test("reports an offline host and invalid messages", async () => {
+      const issuer = await createDeviceUser(server());
+      const machine = await pairHost(server(), issuer);
+      const { socket: viewer, grant } = await openViewer(server(), machine, issuer);
+      viewer.send(sessionRequest(grant, "direct"));
+      assert.equal((await viewer.next("server.error")).code, "host-offline");
+      for (const text of ["{", "{}", JSON.stringify(sessionOffer(randomId()))]) {
+        viewer.sendRaw(text);
+        assert.equal((await viewer.next("server.error")).code, "bad-message");
+      }
+    });
+
+    test("closes sockets that send oversized or binary messages", async () => {
+      const { host, viewer } = await openRoom(server());
+      viewer.sendRaw("x".repeat(131_073));
+      assert.equal(await viewer.closeCode(), 1009);
+      host.sendRaw(new Uint8Array([1, 2, 3]));
+      assert.equal(await host.closeCode(), 1003);
+    });
+
+    test("keeps viewers out of each other's sessions", async () => {
+      const { issuer, machine, host, viewer, grant } = await openRoom(server());
+      const { socket: other, grant: otherGrant } = await openViewer(server(), machine, issuer);
+      const request = sessionRequest(grant, "direct");
+      const { sessionId } = request;
+      viewer.send(request);
+      await viewer.next("session.ice");
+      await host.next("session.request");
+
+      other.send(sessionAnswer(sessionId));
+      other.send({ type: "session.end", sessionId, code: "viewer-left" });
+      other.send(sessionRequest(otherGrant, "direct", { sessionId, attempt: 2 }));
+      assert.equal((await other.next("server.error")).code, "bad-message");
+      await host.expectNothingPending();
+
+      const offer = sessionOffer(sessionId);
+      host.send(offer);
+      assert.deepEqual(await viewer.next("session.offer"), offer);
+      await other.expectNothingPending();
+    });
+
+    test("replaces an older host connection without a presence flap", async () => {
+      const { machine, host, viewer } = await openRoom(server());
+      const { socket: newer } = await openHost(server(), machine);
+      assert.equal(await host.closeCode(), 4000);
+      assert.equal((await viewer.next("server.presence")).hostOnline, true);
+      await viewer.expectNothingPending();
+      await newer.expectNothingPending();
+    });
+
+    test("disconnects a removed device and a removed machine", async () => {
+      const { issuer, machine, host, viewer } = await openRoom(server());
+      await issuer.client.delete(`/api/devices/${issuer.key.publicKey}`);
+      assert.equal(await viewer.closeCode(), 4001);
+      await host.expectNothingPending();
+      await issuer.client.delete(`/api/machines/${machine.machineId}`);
+      assert.equal(await host.closeCode(), 4001);
+    });
+  });
+};

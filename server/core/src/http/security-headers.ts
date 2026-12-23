@@ -1,0 +1,61 @@
+import type { MiddlewareHandler } from "hono";
+
+const COMMON = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-resource-policy": "same-origin",
+};
+const HSTS = { "strict-transport-security": "max-age=31536000" };
+
+function transportHeaders(publicOrigin: string): Record<string, string> {
+  return publicOrigin.startsWith("https:") ? HSTS : {};
+}
+
+function dashboardPolicy(publicOrigin: string): string {
+  const socketOrigin = publicOrigin.replace(/^http/, "ws");
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "media-src 'self' blob:",
+    "manifest-src 'self'",
+    `connect-src 'self' ${socketOrigin}`,
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+function apiHeaders(publicOrigin: string): Record<string, string> {
+  return {
+    ...COMMON,
+    ...transportHeaders(publicOrigin),
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+    "referrer-policy": "no-referrer",
+  };
+}
+
+function dashboardHeaders(publicOrigin: string): Record<string, string> {
+  return {
+    ...COMMON,
+    ...transportHeaders(publicOrigin),
+    "content-security-policy": dashboardPolicy(publicOrigin),
+    "referrer-policy": "same-origin",
+    "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+  };
+}
+
+export function securityHeaders(publicOrigin: string): MiddlewareHandler {
+  const api = apiHeaders(publicOrigin);
+  const dashboard = dashboardHeaders(publicOrigin);
+  return async (context, next) => {
+    await next();
+    if (context.res.status === 101) return;
+    const headers = context.req.path.startsWith("/api/") ? api : dashboard;
+    for (const [name, value] of Object.entries(headers)) context.header(name, value);
+  };
+}

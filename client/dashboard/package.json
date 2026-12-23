@@ -17,9 +17,12 @@
     "@opendesk/grants": "workspace:*",
     "@opendesk/protocol": "workspace:*",
     "@opendesk/react": "workspace:*",
+    "@opendesk/ui": "workspace:*",
     "better-auth": "1.7.31",
+    "lucide-react": "1.95.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
