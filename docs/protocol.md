@@ -1,0 +1,129 @@
+# OpenDesk protocol v1
+
+This is the contract between the viewer SDK, the server and the host app. The schemas in `shared/protocol`, the signing code in `shared/grants` and the Go packages in `host/internal` all implement it. `shared/fixtures` holds vectors that both languages test against.
+
+## Encoding
+
+- Keys are Ed25519. Public keys are written as base64url of the raw 32 bytes, without padding.
+- Signatures, MACs and challenges are base64url without padding. Challenges are 32 random bytes.
+- IDs (`machineId`, `sessionId`, pairing ids) match `^[A-Za-z0-9_-]{16,64}$`.
+- Times inside tokens are Unix seconds. Clock tolerance is 60 seconds.
+- Signed tokens are compact JWS with `alg: EdDSA`, a fixed `typ`, and `iss` equal to the signer's public key. Verifiers must check `typ`, `alg`, `iss`, `aud`, `iat` and `exp`.
+- Signaling messages are JSON text of at most 131072 bytes.
+
+## Tokens
+
+| `typ`                  | Signed by                 | Claims                                                                                                                               |
+| ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `opendesk-grant+jwt`   | An issuer the host trusts | `v: 1`, `iss`, `sub` (user id), `aud` (machineId), `vk` (viewer session public key), `perm` (`view`, `control`), `iat`, `exp`, `jti` |
+| `opendesk-enroll+jwt`  | The recovery key          | `v: 1`, `iss`, `aud` (machineId), `dk` (device public key), `label`, `iat`, `exp`, `jti`                                             |
+| `opendesk-host+jwt`    | The host key              | `v: 1`, `iss`, `aud` (server origin), `mid` (machineId), `iat`, `exp`, `jti`                                                         |
+| `opendesk-project+jwt` | A project key             | `v: 1`, `iss`, `aud` (server origin), `sub` (the project's own user id), `iat`, `exp`, `jti`                                         |
+
+A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`.
+
+An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server also checks grants, but only to turn away unwanted traffic. The host's decision is the one that counts.
+
+## Pairing
+
+The host shows a 20 character code in Crockford base32, printed as `XXXXX-XXXXX-XXXXX-XXXXX`. The first 5 characters are the lookup, which the server sees. The other 15 are a secret that the server never sees.
+
+Input is normalized by uppercasing, removing spaces and dashes, and mapping `O` to `0` and `I` or `L` to `1`.
+
+```
+pairKey    = HKDF-SHA256(ikm = secret as UTF-8, salt = "opendesk.pair.v1", info = lookup, 32 bytes)
+hostProof  = HMAC-SHA256(pairKey, "host\n" + machineId + "\n" + hostKey + "\n" + name + "\n" + platform)
+claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" + issuerKey + "\n" + issuerKind)
+```
+
+1. The host picks a `machineId`, a lookup and a secret, then sends `POST /api/pairings`. It gets a pairing id and a poll token.
+2. The claimer sends the lookup to `POST /api/pairings/lookup` and checks `hostProof`, which proves the host key is genuine.
+3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
+4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. A bad proof cancels the pairing.
+
+A pairing lasts 5 minutes and can be claimed once.
+
+## Recovery
+
+After pairing, the host creates 16 random bytes and shows them once as 26 Crockford characters. The code never goes to the server.
+
+```
+seed   = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "sign\n" + machineId, 32 bytes)
+macKey = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "mac\n" + machineId, 32 bytes)
+```
+
+`seed` is an Ed25519 private seed. The host stores only its public key and `macKey`.
+
+A new browser signs an enrollment token with that key and sends it in `session.request`. The host adds the device key to its trusted issuers and answers with `session.enrolled`:
+
+```
+proof = HMAC-SHA256(macKey, "enrolled\n" + machineId + "\n" + hostKey + "\n" + deviceKey)
+```
+
+The browser checks the proof before it pins the host key.
+
+## Signaling socket
+
+`GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
+
+Either side may send the text `ping`, and the server answers `pong`. Hosts ping every 30 seconds.
+
+| Message             | From   | To     | Fields                                                                                                                                |
+| ------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`                                                                         |
+| `server.presence`   | server | viewer | `hostOnline`                                                                                                                          |
+| `server.error`      | server | both   | `code`, `message`, optional `sessionId`                                                                                               |
+| `session.request`   | viewer | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`, optional `enrollment`. The server adds `iceServers` before forwarding |
+| `session.ice`       | server | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                            |
+| `session.enrolled`  | host   | viewer | `sessionId`, `hostKey`, `proof`                                                                                                       |
+| `session.offer`     | host   | viewer | `sessionId`, `attempt`, `sdp`, `challenge`, `signature`                                                                               |
+| `session.answer`    | viewer | host   | `sessionId`, `attempt`, `sdp`, `signature`                                                                                            |
+| `session.candidate` | both   | both   | `sessionId`, `attempt`, `candidate` or `null`                                                                                         |
+| `session.reject`    | host   | viewer | `sessionId`, `code`                                                                                                                   |
+| `session.end`       | both   | both   | `sessionId`, `code`                                                                                                                   |
+
+Receivers ignore messages for an unknown `sessionId` or an old `attempt`.
+
+### Signed descriptions
+
+```
+"opendesk.sdp.v1\n" + kind + "\n" + machineId + "\n" + sessionId + "\n" + attempt + "\n" + challenge + "\n" + sdp
+```
+
+`kind` is `offer` or `answer`. The host signs offers with its host key over the viewer's challenge. The viewer signs answers with the `vk` key over the host's challenge. Each side verifies before it applies the description. The server must pass `sdp` through unchanged.
+
+### Replacing a session
+
+A host serves one session at a time. If the new viewer has the same `sub`, it replaces the current session, but only after its answer signature has been verified. Otherwise the host rejects it with `busy`.
+
+## Routes
+
+The server sends an ordered list made of `cloudflare`, `coturn` and `direct`. The viewer tries the route that last worked for that machine, then the rest in order. Every try is a new `session.request` with `attempt` increased by one and a new peer connection on both sides. A try that isn't connected after `routeTimeoutMs` is dropped.
+
+On `cloudflare` and `coturn` the viewer uses `iceTransportPolicy: "relay"`. The host always uses `all`.
+
+## Media and data channels
+
+The host offers one H.264 video track, High or Constrained Baseline profile, packetization mode 1, and two data channels that it creates.
+
+| Label     | Settings                       | Content               |
+| --------- | ------------------------------ | --------------------- |
+| `control` | ordered, reliable              | JSON text             |
+| `pointer` | unordered, `maxRetransmits: 0` | Binary, little endian |
+
+Control messages from the viewer: `key` (`code`, `down`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`) and `ping` (`id`, `time`).
+
+Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`) and `notice` (`code`).
+
+Pointer packets:
+
+| Kind     | Layout                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Absolute | `u8 1`, `u32 sequence`, `u16 x`, `u16 y`. 0 to 65535 covers the whole display                                          |
+| Relative | `u8 2`, `u32 sequence`, `i32 totalX`, `i32 totalY`. Totals add up over the session, so a lost packet loses no movement |
+
+The host drops pointer packets that are not newer than the last one, comparing sequences modulo 2^32. It ignores all input when the grant lacks `control`, and releases every held key and button when a session ends.
+
+## Timing code
+
+Test sources draw a row of 72 black or white cells at the top left. Each cell is `floor(width / 80)` pixels square. Bits are least significant first and white is 1: 32 bits of frame number, 32 bits of capture time in Unix milliseconds modulo 2^32, then 8 bits that are the XOR of the previous 8 bytes.
