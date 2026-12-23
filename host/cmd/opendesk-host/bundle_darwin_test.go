@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/app"
+	"github.com/lucideproxy/opendesk/host/internal/app"
 )
 
 const probeVariable = "OPENDESK_BUNDLE_PROBE"

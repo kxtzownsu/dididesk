@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol/fields"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
 const (

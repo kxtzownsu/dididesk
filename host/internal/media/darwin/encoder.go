@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 type encoderSettings struct {

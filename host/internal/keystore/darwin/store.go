@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
 )
 
 const Service = "dev.opendesk.host"

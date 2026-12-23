@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 var retina = media.Size{Width: 3326, Height: 2160}

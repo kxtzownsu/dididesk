@@ -1,6 +1,6 @@
 package trust
 
-import "github.com/coinbaselarper/opendesk/host/internal/protocol"
+import "github.com/lucideproxy/opendesk/host/internal/protocol"
 
 const pairingSalt = "opendesk.pair.v1"
 

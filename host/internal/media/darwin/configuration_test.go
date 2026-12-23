@@ -5,7 +5,7 @@ package darwin
 import (
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 func TestStreamConfigurationFollowsTheConfig(t *testing.T) {

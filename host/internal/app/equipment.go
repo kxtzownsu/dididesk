@@ -1,11 +1,11 @@
 package app
 
 import (
-	"github.com/coinbaselarper/opendesk/host/internal/app/rehearsal"
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/platform"
+	"github.com/lucideproxy/opendesk/host/internal/app/rehearsal"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/platform"
 )
 
 type equipment struct {

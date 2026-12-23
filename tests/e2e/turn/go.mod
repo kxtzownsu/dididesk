@@ -1,4 +1,4 @@
-module github.com/coinbaselarper/opendesk/tests/e2e/turn
+module github.com/lucideproxy/opendesk/tests/e2e/turn
 
 go 1.27.3
 

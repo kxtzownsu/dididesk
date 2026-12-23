@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 func describes(t *testing.T, got string, want ...string) {

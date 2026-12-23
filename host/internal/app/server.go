@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/coinbaselarper/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/config"
 )
 
 func (h *Host) setServer(address string) error {

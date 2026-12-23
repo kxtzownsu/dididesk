@@ -5,8 +5,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 type remoteInput struct {

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 func (h *testHost) trust(t *testing.T, kind protocol.IssuerKind) trust.SigningKey {

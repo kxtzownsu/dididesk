@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 var removedAt = time.Unix(1_800_000_000, 0)

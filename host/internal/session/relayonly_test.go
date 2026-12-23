@@ -9,7 +9,7 @@ import (
 	"github.com/pion/turn/v5"
 	"github.com/pion/webrtc/v4"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 func startTurn(t *testing.T) (relay protocol.IceServer, stop func()) {

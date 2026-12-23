@@ -3,7 +3,7 @@ package protocol
 import (
 	"regexp"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol/fields"
+	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
 var pollTokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)

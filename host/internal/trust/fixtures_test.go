@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 func readFixture(t *testing.T, name string, target any) {

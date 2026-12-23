@@ -8,7 +8,7 @@ import (
 	"image/color"
 	"image/png"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
 )
 
 var shapes = [...]drawing{

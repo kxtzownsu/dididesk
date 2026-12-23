@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
 )
 
 func (h *Host) startUp(ctx context.Context) error {

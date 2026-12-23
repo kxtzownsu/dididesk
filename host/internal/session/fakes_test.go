@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 const waitLimit = 10 * time.Second

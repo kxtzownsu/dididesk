@@ -10,7 +10,7 @@ import (
 	"image/png"
 	"math"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
 )
 
 const (

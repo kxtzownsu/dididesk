@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 type capture struct {

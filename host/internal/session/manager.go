@@ -8,7 +8,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 const (

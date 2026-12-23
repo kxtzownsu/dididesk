@@ -10,7 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
 )
 
 var errNoCursor = errors.New("no cursor")

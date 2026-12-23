@@ -18,12 +18,12 @@ import (
 	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
-	"github.com/coinbaselarper/opendesk/host/internal/config"
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 const closeRemoved websocket.StatusCode = 4001

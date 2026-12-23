@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/media/pattern"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pattern"
 )
 
 var patternSize = media.Size{Width: 1920, Height: 1080}

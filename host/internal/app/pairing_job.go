@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 type pairingResult struct {

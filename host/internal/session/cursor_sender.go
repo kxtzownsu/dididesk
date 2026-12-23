@@ -5,8 +5,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 const (

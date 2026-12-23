@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 const (

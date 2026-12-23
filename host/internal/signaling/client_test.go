@@ -14,8 +14,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 const machineID = "machine_0123456789AB"

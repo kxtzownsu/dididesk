@@ -9,11 +9,11 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
-	"github.com/coinbaselarper/opendesk/host/internal/platform"
-	"github.com/coinbaselarper/opendesk/host/internal/signaling"
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/platform"
+	"github.com/lucideproxy/opendesk/host/internal/signaling"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 const (

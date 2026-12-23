@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 func attached(t *testing.T) (*remoteInput, *fakeInjector, *[]error) {

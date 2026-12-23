@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 var statusWords = map[tray.Status]string{

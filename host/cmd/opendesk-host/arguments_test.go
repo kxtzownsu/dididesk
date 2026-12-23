@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/app"
+	"github.com/lucideproxy/opendesk/host/internal/app"
 )
 
 func TestNoArgumentsRunTheMenuBarApp(t *testing.T) {

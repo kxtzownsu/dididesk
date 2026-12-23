@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 const waitLimit = 15 * time.Second

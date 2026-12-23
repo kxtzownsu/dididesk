@@ -2,7 +2,7 @@
 
 package darwin
 
-import "github.com/coinbaselarper/opendesk/host/internal/cursor"
+import "github.com/lucideproxy/opendesk/host/internal/cursor"
 
 const restingReadsPerFullRead = 6
 

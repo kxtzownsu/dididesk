@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
 const sizeReviewInterval = 500 * time.Millisecond

@@ -3,7 +3,7 @@ package trust
 import (
 	"crypto/rand"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 const recoverySalt = "opendesk.recovery.v1"

@@ -5,7 +5,7 @@ package darwin
 import (
 	"strconv"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 type command int

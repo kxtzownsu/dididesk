@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 func init() { runtime.LockOSThread() }

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/session"
-	"github.com/coinbaselarper/opendesk/host/internal/signaling"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/session"
+	"github.com/lucideproxy/opendesk/host/internal/signaling"
 )
 
 type connection struct {

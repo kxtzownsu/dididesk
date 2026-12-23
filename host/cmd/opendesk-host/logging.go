@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/coinbaselarper/opendesk/host/internal/app/quietlog"
-	"github.com/coinbaselarper/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/app/quietlog"
+	"github.com/lucideproxy/opendesk/host/internal/config"
 )
 
 func openLog(request request) (log *slog.Logger, closeLog func() error) {

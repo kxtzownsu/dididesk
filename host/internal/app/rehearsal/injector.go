@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/config"
-	"github.com/coinbaselarper/opendesk/host/internal/input"
+	"github.com/lucideproxy/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
 type Event struct {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol/fields"
+	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
 var ErrTooLarge = errors.New("message is too large")

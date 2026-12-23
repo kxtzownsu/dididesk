@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/coinbaselarper/opendesk/host/internal/app"
-	"github.com/coinbaselarper/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/app"
+	"github.com/lucideproxy/opendesk/host/internal/config"
 )
 
 type command string

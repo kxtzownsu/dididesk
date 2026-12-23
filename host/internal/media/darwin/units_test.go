@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/media/darwin/decoder"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/darwin/decoder"
 )
 
 func TestReplaceLengthsWithStartCodes(t *testing.T) {

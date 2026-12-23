@@ -13,7 +13,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
 
 func receive[T any](t *testing.T, channel <-chan T) T {

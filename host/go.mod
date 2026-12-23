@@ -1,4 +1,4 @@
-module github.com/coinbaselarper/opendesk/host
+module github.com/lucideproxy/opendesk/host
 
 go 1.27
 

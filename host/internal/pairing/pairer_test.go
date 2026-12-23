@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/signaling"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/signaling"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 func testPairer(t *testing.T, server *fakeServer, codes chan<- string, problems chan<- error) *Pairer {

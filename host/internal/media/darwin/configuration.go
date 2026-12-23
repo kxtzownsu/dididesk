@@ -7,7 +7,7 @@ package darwin
 */
 import "C"
 
-import "github.com/coinbaselarper/opendesk/host/internal/media"
+import "github.com/lucideproxy/opendesk/host/internal/media"
 
 func nativeSettings(size media.Size, fps int, hideCursor bool) C.od_capture_settings {
 	return C.od_capture_settings{

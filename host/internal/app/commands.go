@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/config"
-	"github.com/coinbaselarper/opendesk/host/internal/pairing"
-	"github.com/coinbaselarper/opendesk/host/internal/platform"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/pairing"
+	"github.com/lucideproxy/opendesk/host/internal/platform"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
 func Pair(ctx context.Context, options Options, system platform.Platform) (err error) {

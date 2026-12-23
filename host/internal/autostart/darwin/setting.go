@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/coinbaselarper/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
 )
 
 type service interface {

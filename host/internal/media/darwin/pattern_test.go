@@ -7,9 +7,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/media"
-	"github.com/coinbaselarper/opendesk/host/internal/media/darwin/decoder"
-	"github.com/coinbaselarper/opendesk/host/internal/timing"
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/darwin/decoder"
+	"github.com/lucideproxy/opendesk/host/internal/timing"
 )
 
 var hd = media.Config{MaxSize: media.Size{Width: 1280, Height: 720}, FPS: 60, BitrateKbps: 6000}

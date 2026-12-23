@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/coinbaselarper/opendesk/host/internal/config"
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 const folderHashLength = 16

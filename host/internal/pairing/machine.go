@@ -1,7 +1,7 @@
 package pairing
 
 import (
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 type Candidate struct {

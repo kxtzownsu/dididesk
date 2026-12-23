@@ -1,12 +1,12 @@
 package platform
 
 import (
-	"github.com/coinbaselarper/opendesk/host/internal/input"
-	inputdarwin "github.com/coinbaselarper/opendesk/host/internal/input/darwin"
-	"github.com/coinbaselarper/opendesk/host/internal/keystore"
-	keystoredarwin "github.com/coinbaselarper/opendesk/host/internal/keystore/darwin"
-	"github.com/coinbaselarper/opendesk/host/internal/tray"
-	traydarwin "github.com/coinbaselarper/opendesk/host/internal/tray/darwin"
+	"github.com/lucideproxy/opendesk/host/internal/input"
+	inputdarwin "github.com/lucideproxy/opendesk/host/internal/input/darwin"
+	"github.com/lucideproxy/opendesk/host/internal/keystore"
+	keystoredarwin "github.com/lucideproxy/opendesk/host/internal/keystore/darwin"
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+	traydarwin "github.com/lucideproxy/opendesk/host/internal/tray/darwin"
 )
 
 func (native) Injector() (input.Injector, error) {

@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol"
-	"github.com/coinbaselarper/opendesk/host/internal/signaling"
-	"github.com/coinbaselarper/opendesk/host/internal/trust"
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
+	"github.com/lucideproxy/opendesk/host/internal/signaling"
+	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
 
 const (

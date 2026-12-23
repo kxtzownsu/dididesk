@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/coinbaselarper/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor"
 )
 
 const (

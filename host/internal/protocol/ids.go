@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol/fields"
+	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
 const (

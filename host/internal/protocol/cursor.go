@@ -6,7 +6,7 @@ import (
 	"math"
 	"regexp"
 
-	"github.com/coinbaselarper/opendesk/host/internal/protocol/fields"
+	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
 const (

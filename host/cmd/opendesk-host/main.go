@@ -11,10 +11,10 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/coinbaselarper/opendesk/host/internal/app"
-	"github.com/coinbaselarper/opendesk/host/internal/app/bundle"
-	"github.com/coinbaselarper/opendesk/host/internal/config"
-	"github.com/coinbaselarper/opendesk/host/internal/platform"
+	"github.com/lucideproxy/opendesk/host/internal/app"
+	"github.com/lucideproxy/opendesk/host/internal/app/bundle"
+	"github.com/lucideproxy/opendesk/host/internal/config"
+	"github.com/lucideproxy/opendesk/host/internal/platform"
 )
 
 func init() { runtime.LockOSThread() }
