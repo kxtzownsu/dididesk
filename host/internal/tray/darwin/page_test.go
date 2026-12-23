@@ -72,7 +72,7 @@ func home(state tray.State) page { return homePage(state, allGranted, serverForm
 func TestAReadyMacShowsOnlyItsNameAndStatus(t *testing.T) {
 	got := home(tray.State{Status: tray.StatusReady, MachineName: "Studio Mac", Server: server})
 	want := page{
-		Picture: "desk", Title: "Studio Mac", Status: "Ready to connect", Tone: toneGood,
+		Title: "Studio Mac", Status: "Ready to connect", Tone: toneGood,
 		Actions: []button{{Title: "Open Dashboard", Command: commandOpenPage, Payload: server, Style: stylePlain}},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -80,26 +80,25 @@ func TestAReadyMacShowsOnlyItsNameAndStatus(t *testing.T) {
 	}
 }
 
-func TestThePictureAndStatusFollowTheConnection(t *testing.T) {
+func TestTheStatusFollowsTheConnection(t *testing.T) {
 	for _, test := range []struct {
 		state   tray.State
 		granted access
-		picture string
 		status  string
 		tone    tone
 	}{
-		{tray.State{}, access{}, "deskAsleep", "Starting…", toneIdle},
-		{tray.State{Problem: "x"}, access{}, "deskAsleep", "Couldn't start", toneWarn},
-		{tray.State{NeedsServer: true}, access{}, "deskAsleep", "Not paired yet", toneIdle},
-		{tray.State{Server: server}, access{}, "deskAsleep", "Not paired yet", toneIdle},
-		{tray.State{Status: tray.StatusOffline, Server: server}, allGranted, "deskAsleep", "Offline, trying to reconnect", toneIdle},
-		{tray.State{Status: tray.StatusReady}, access{screenRecording: true}, "desk", "Online, but needs your permission", toneWarn},
-		{tray.State{Status: tray.StatusReady, Problem: "x"}, allGranted, "desk", "Ready to connect", toneWarn},
-		{tray.State{Status: tray.StatusConnected, ViewerName: "Chrome"}, allGranted, "desk", "Chrome is connected", toneGood},
+		{tray.State{}, access{}, "Starting…", toneIdle},
+		{tray.State{Problem: "x"}, access{}, "Couldn't start", toneWarn},
+		{tray.State{NeedsServer: true}, access{}, "Not paired yet", toneIdle},
+		{tray.State{Server: server}, access{}, "Not paired yet", toneIdle},
+		{tray.State{Status: tray.StatusOffline, Server: server}, allGranted, "Offline, trying to reconnect", toneIdle},
+		{tray.State{Status: tray.StatusReady}, access{screenRecording: true}, "Needs your permission", toneWarn},
+		{tray.State{Status: tray.StatusReady, Problem: "x"}, allGranted, "Ready to connect", toneWarn},
+		{tray.State{Status: tray.StatusConnected, ViewerName: "Chrome"}, allGranted, "Chrome is connected", toneGood},
 	} {
 		got := homePage(test.state, test.granted, serverForm{})
-		if got.Picture != test.picture || got.Status != test.status || got.Tone != test.tone {
-			t.Errorf("%+v: %s %q %s", test.state, got.Picture, got.Status, got.Tone)
+		if got.Status != test.status || got.Tone != test.tone {
+			t.Errorf("%+v: %q %s", test.state, got.Status, got.Tone)
 		}
 	}
 }
@@ -256,8 +255,8 @@ func TestSettingsListEveryoneWithAccess(t *testing.T) {
 	}
 	want := card{
 		{Kind: blockHeading, Text: "Who has access"},
-		{Kind: blockRow, Text: "Sam’s Laptop", Detail: "Added 22 December 2026\nFingerprint AB12 CD34", Buttons: remove("first")},
-		{Kind: blockRow, Text: "lucide", Detail: "Fingerprint EF56 7890", Buttons: remove("second")},
+		{Kind: blockRow, Text: "Sam’s Laptop", Detail: "AB12 CD34\nAdded 22 December 2026", Buttons: remove("first")},
+		{Kind: blockRow, Text: "lucide", Detail: "EF56 7890", Buttons: remove("second")},
 	}
 	if len(got.Cards) != 2 || !reflect.DeepEqual(got.Cards[1], want) {
 		t.Errorf("cards %+v", got.Cards)

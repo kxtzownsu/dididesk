@@ -6,7 +6,6 @@ void trayWindowFill(void *window, const char *page);
 void trayWindowShow(void *window, bool takeFocus);
 void trayWindowRelease(void *window);
 
-bool trayHasPicture(const char *name);
 char *trayWindowDescribe(void *window);
 void trayWindowType(void *window, const char *text);
 void trayWindowClick(void *window, const char *button);
