@@ -1,0 +1,47 @@
+package media
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var (
+	ErrPermission  = errors.New("screen capture permission is missing")
+	ErrUnavailable = errors.New("screen capture is unavailable")
+)
+
+type Size struct {
+	Width  int
+	Height int
+}
+
+type Profile int
+
+const (
+	ProfileHigh Profile = iota
+	ProfileBaseline
+)
+
+type Config struct {
+	MaxSize     Size
+	FPS         int
+	BitrateKbps int
+	Profile     Profile
+}
+
+type Frame struct {
+	Data       []byte
+	Keyframe   bool
+	Size       Size
+	CapturedAt time.Time
+	EncodeTime time.Duration
+}
+
+type Source interface {
+	Start(ctx context.Context, config Config, deliver func(Frame)) error
+	RequestKeyframe()
+	SetBitrate(kbps int)
+	SetFrameRate(fps int)
+	Close() error
+}
