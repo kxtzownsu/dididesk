@@ -54,14 +54,12 @@ type block struct {
 	Text    string    `json:"text"`
 	Detail  string    `json:"detail"`
 	On      bool      `json:"on"`
-	Center  bool      `json:"center"`
 	Buttons []button  `json:"buttons,omitempty"`
 }
 
 type card []block
 
 type page struct {
-	Picture string   `json:"picture"`
 	Title   string   `json:"title"`
 	Status  string   `json:"status"`
 	Tone    tone     `json:"tone"`
@@ -77,11 +75,11 @@ type serverForm struct {
 
 func homePage(state tray.State, granted access, form serverForm) page {
 	shown := page{
-		Picture: "deskAsleep", Title: displayName(state.MachineName), Tone: toneIdle,
+		Title: displayName(state.MachineName), Tone: toneIdle,
 		Status: homeStatus(state, granted), Actions: homeActions(state),
 	}
 	if online(state.Status) {
-		shown.Picture, shown.Tone = "desk", toneGood
+		shown.Tone = toneGood
 	}
 	if state.Problem != "" || online(state.Status) && !granted.everything() {
 		shown.Tone = toneWarn
@@ -113,7 +111,7 @@ func homeStatus(state tray.State, granted access) string {
 		return viewerName(state) + " is connected"
 	case tray.StatusReady:
 		if !granted.everything() {
-			return "Online, but needs your permission"
+			return "Needs your permission"
 		}
 		return "Ready to connect"
 	case tray.StatusOffline:
@@ -165,8 +163,8 @@ func problemCard(state tray.State) card {
 	if state.CanStartOver {
 		return card{
 			{Kind: blockHeading, Text: "Pair this Mac again"},
-			{Kind: blockText, Text: "This is a new version of OpenDesk, and macOS keeps the pairing saved by the old one " +
-				"locked. Start over to get a new code, then remove the old entry in your dashboard."},
+			{Kind: blockText, Text: "macOS locks the pairing saved by the previous version. Start over to get a new code, " +
+				"then remove the old entry in your dashboard."},
 			{Kind: blockButtons, Buttons: []button{{Title: "Start Over…", Command: commandStartOver, Style: stylePrimary}}},
 		}
 	}
@@ -235,7 +233,7 @@ func pairingCard(state tray.State) card {
 		heading,
 		{Kind: blockText, Text: "Sign in at " + withoutScheme(address) + " and enter this code."},
 		{Kind: blockCode, Text: state.PairingCode},
-		{Kind: blockButtons, Center: true, Buttons: []button{
+		{Kind: blockButtons, Buttons: []button{
 			{Title: "Copy Code", Command: commandCopy, Payload: state.PairingCode, Style: stylePlain, Feedback: "Copied"},
 			{Title: "Open Page", Command: commandOpenPage, Payload: address, Style: stylePrimary},
 		}},
@@ -245,10 +243,9 @@ func pairingCard(state tray.State) card {
 func recoveryCard(code string) card {
 	return card{
 		{Kind: blockHeading, Text: "Save your recovery code"},
-		{Kind: blockText, Text: "It lets you add another browser later, without anyone at this Mac. " +
-			"It's shown only once and it's a key to this Mac, so keep it somewhere private."},
+		{Kind: blockText, Text: "You need it to add another browser later. It's shown only once, so keep it somewhere private."},
 		{Kind: blockCode, Text: code},
-		{Kind: blockButtons, Center: true, Buttons: []button{
+		{Kind: blockButtons, Buttons: []button{
 			{Title: "I've Saved It", Command: commandDismissRecoveryCode, Style: stylePlain},
 			{Title: "Copy Code", Command: commandCopy, Payload: code, Style: stylePrimary, Feedback: "Copied"},
 		}},
@@ -260,14 +257,14 @@ func permissionCard(granted access) card {
 	if !granted.screenRecording {
 		content = append(content, block{
 			Kind: blockRow, Text: "Screen Recording is off",
-			Detail:  "Your browser can't show this screen. Reopen OpenDesk after turning it on.",
+			Detail:  "Needed to show this screen. Reopen OpenDesk after turning it on.",
 			Buttons: []button{{Title: "Turn On…", Command: commandAllowScreenRecording, Style: stylePlain}},
 		})
 	}
 	if !granted.accessibility {
 		content = append(content, block{
 			Kind: blockRow, Text: "Accessibility is off",
-			Detail:  "Your browser can't control the mouse or keyboard.",
+			Detail:  "Needed for the mouse and keyboard.",
 			Buttons: []button{{Title: "Turn On…", Command: commandAllowAccessibility, Style: stylePlain}},
 		})
 	}
@@ -280,7 +277,7 @@ func settingsPage(state tray.State) page {
 	shown.add(accessCard(state))
 	if state.CanRenewRecoveryCode && state.Status != tray.StatusConnected {
 		shown.add(card{{
-			Kind: blockRow, Text: "Recovery code", Detail: "Adds a browser without anyone at this Mac.",
+			Kind: blockRow, Text: "Recovery code", Detail: "Lets you add another browser.",
 			Buttons: []button{{Title: "New Code…", Command: commandRenewRecoveryCode, Style: stylePlain}},
 		}})
 	}
@@ -308,9 +305,9 @@ func generalCard(state tray.State) card {
 func accessCard(state tray.State) card {
 	content := card{{Kind: blockHeading, Text: "Who has access"}}
 	for _, entry := range state.Access {
-		detail := "Fingerprint " + printable(entry.Fingerprint)
+		detail := printable(entry.Fingerprint)
 		if !entry.AddedAt.IsZero() {
-			detail = "Added " + entry.AddedAt.Local().Format(dateLayout) + "\n" + detail
+			detail += "\nAdded " + entry.AddedAt.Local().Format(dateLayout)
 		}
 		content = append(content, block{
 			Kind: blockRow, Text: displayName(entry.Name), Detail: detail,

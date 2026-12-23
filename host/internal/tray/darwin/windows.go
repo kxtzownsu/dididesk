@@ -73,11 +73,6 @@ func (w *appWindow) click(button string) {
 	withCString(button, func(title *C.char) { C.trayWindowClick(w.ref, title) })
 }
 
-func hasPicture(name string) (found bool) {
-	withCString(name, func(value *C.char) { found = bool(C.trayHasPicture(value)) })
-	return found
-}
-
 func becomeApp(handle cgo.Handle) {
 	C.trayBecomeApp(C.uintptr_t(handle), C.int(commandShowHome), C.int(commandShowSettings))
 }

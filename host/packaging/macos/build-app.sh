@@ -48,8 +48,7 @@ app=$(cd "$output" && pwd)/OpenDesk.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/opendesk-host"
-cp "$brand/OpenDesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$brand"/desk{,Asleep}.png \
-  "$app/Contents/Resources/"
+cp "$brand/OpenDesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$packaging/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 
