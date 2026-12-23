@@ -63,9 +63,8 @@
 }
 
 .ui-button-primary {
-  border-color: #fff;
-  background: linear-gradient(180deg, #fff, #dcd7ea);
-  background-origin: border-box;
+  border-color: var(--ink);
+  background: var(--ink);
   color: #0a0810;
 }
 
