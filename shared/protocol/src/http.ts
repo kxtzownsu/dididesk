@@ -1,0 +1,99 @@
+import * as v from "valibot";
+import { Digest, Id, MachineName, Platform, PublicKey } from "./ids.ts";
+import { Route } from "./routes.ts";
+
+export const IssuerKind = v.picklist(["device", "project"]);
+export type IssuerKind = v.InferOutput<typeof IssuerKind>;
+
+const Lookup = v.pipe(v.string(), v.regex(/^[0-9A-HJKMNP-TV-Z]{5}$/));
+const PollToken = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/));
+const Label = MachineName;
+
+export const ServerConfig = v.object({
+  name: v.string(),
+  routes: v.array(Route),
+  signup: v.boolean(),
+});
+
+export const CreatePairingRequest = v.object({
+  machineId: Id,
+  lookup: Lookup,
+  hostKey: PublicKey,
+  name: MachineName,
+  platform: Platform,
+  hostProof: Digest,
+});
+export const CreatePairingResponse = v.object({
+  pairingId: Id,
+  pollToken: PollToken,
+  expiresAt: v.number(),
+});
+
+export const LookupPairingRequest = v.object({ lookup: Lookup });
+export const LookupPairingResponse = v.object({
+  pairingId: Id,
+  machineId: Id,
+  hostKey: PublicKey,
+  name: MachineName,
+  platform: Platform,
+  hostProof: Digest,
+});
+
+export const ClaimPairingRequest = v.object({
+  issuerKey: PublicKey,
+  issuerKind: IssuerKind,
+  claimProof: Digest,
+});
+export const ClaimPairingResponse = v.object({ machineId: Id });
+
+export const PairingStatus = v.variant("status", [
+  v.object({ status: v.literal("pending"), expiresAt: v.number() }),
+  v.object({
+    status: v.literal("claimed"),
+    machineId: Id,
+    issuerKey: PublicKey,
+    issuerKind: IssuerKind,
+    claimProof: Digest,
+  }),
+]);
+
+export const Machine = v.object({
+  id: Id,
+  name: MachineName,
+  platform: Platform,
+  hostKey: PublicKey,
+  online: v.boolean(),
+  lastSeenAt: v.nullable(v.number()),
+});
+export const RenameMachineRequest = v.object({ name: MachineName });
+
+export const Device = v.object({ key: PublicKey, label: Label, createdAt: v.number() });
+export const RegisterDeviceRequest = v.object({ key: PublicKey, label: Label });
+
+export const Project = v.object({ key: PublicKey, name: Label, createdAt: v.number() });
+export const RegisterProjectRequest = v.object({ key: PublicKey, name: Label });
+
+export const ApiErrorCode = v.picklist([
+  "bad-request",
+  "unauthorized",
+  "forbidden",
+  "not-found",
+  "conflict",
+  "expired",
+  "rate-limited",
+  "internal",
+]);
+export const ApiError = v.object({
+  error: v.object({ code: ApiErrorCode, message: v.string() }),
+});
+
+export type ServerConfig = v.InferOutput<typeof ServerConfig>;
+export type CreatePairingRequest = v.InferOutput<typeof CreatePairingRequest>;
+export type CreatePairingResponse = v.InferOutput<typeof CreatePairingResponse>;
+export type LookupPairingResponse = v.InferOutput<typeof LookupPairingResponse>;
+export type ClaimPairingRequest = v.InferOutput<typeof ClaimPairingRequest>;
+export type PairingStatus = v.InferOutput<typeof PairingStatus>;
+export type Machine = v.InferOutput<typeof Machine>;
+export type Device = v.InferOutput<typeof Device>;
+export type Project = v.InferOutput<typeof Project>;
+export type ApiErrorCode = v.InferOutput<typeof ApiErrorCode>;

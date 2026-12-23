@@ -1,0 +1,60 @@
+import * as v from "valibot";
+import { NoticeCode } from "./codes.ts";
+
+const Unit = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535));
+const Finite = v.pipe(v.number(), v.finite());
+
+export const KeyMessage = v.object({
+  type: v.literal("key"),
+  code: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,32}$/)),
+  down: v.boolean(),
+});
+
+export const ButtonMessage = v.object({
+  type: v.literal("button"),
+  button: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
+  down: v.boolean(),
+  x: v.optional(Unit),
+  y: v.optional(Unit),
+});
+
+export const WheelMessage = v.object({ type: v.literal("wheel"), dx: Finite, dy: Finite });
+export const ReleaseMessage = v.object({ type: v.literal("release") });
+export const SettingsMessage = v.object({
+  type: v.literal("settings"),
+  maxKbps: v.pipe(v.number(), v.integer(), v.minValue(250), v.maxValue(100_000)),
+  maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
+});
+export const PingMessage = v.object({ type: v.literal("ping"), id: v.number(), time: Finite });
+
+export const DisplayMessage = v.object({
+  type: v.literal("display"),
+  width: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  height: v.pipe(v.number(), v.integer(), v.minValue(1)),
+});
+export const PongMessage = v.object({ type: v.literal("pong"), id: v.number(), time: Finite });
+export const StatsMessage = v.object({
+  type: v.literal("stats"),
+  fps: Finite,
+  kbps: Finite,
+  encodeMs: Finite,
+});
+export const NoticeMessage = v.object({ type: v.literal("notice"), code: NoticeCode });
+
+export const ControlFromViewer = v.variant("type", [
+  KeyMessage,
+  ButtonMessage,
+  WheelMessage,
+  ReleaseMessage,
+  SettingsMessage,
+  PingMessage,
+]);
+export const ControlFromHost = v.variant("type", [
+  DisplayMessage,
+  PongMessage,
+  StatsMessage,
+  NoticeMessage,
+]);
+
+export type ControlFromViewer = v.InferOutput<typeof ControlFromViewer>;
+export type ControlFromHost = v.InferOutput<typeof ControlFromHost>;

@@ -1,0 +1,149 @@
+import * as v from "valibot";
+import { EndCode, RejectCode, ServerErrorCode } from "./codes.ts";
+import { Digest, Id, MAX_MESSAGE_BYTES, PublicKey, Signature, Token } from "./ids.ts";
+import { IceServer, Route } from "./routes.ts";
+
+const Attempt = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1_000_000));
+const Sdp = v.pipe(v.string(), v.minLength(1), v.maxLength(65_536));
+
+export const VideoRequest = v.object({
+  codecs: v.pipe(v.array(v.picklist(["h264-high", "h264-baseline"])), v.minLength(1)),
+  maxWidth: v.pipe(v.number(), v.integer(), v.minValue(320), v.maxValue(7680)),
+  maxHeight: v.pipe(v.number(), v.integer(), v.minValue(240), v.maxValue(4320)),
+  maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
+});
+export type VideoRequest = v.InferOutput<typeof VideoRequest>;
+
+export const Candidate = v.object({
+  candidate: v.pipe(v.string(), v.maxLength(2048)),
+  sdpMid: v.nullish(v.string()),
+  sdpMLineIndex: v.nullish(v.number()),
+  usernameFragment: v.nullish(v.string()),
+});
+export type Candidate = v.InferOutput<typeof Candidate>;
+
+export const ServerReady = v.object({
+  type: v.literal("server.ready"),
+  role: v.picklist(["host", "viewer"]),
+  machineId: Id,
+  hostOnline: v.boolean(),
+  routes: v.array(Route),
+  routeTimeoutMs: v.pipe(v.number(), v.integer(), v.minValue(500), v.maxValue(60_000)),
+});
+
+export const ServerPresence = v.object({
+  type: v.literal("server.presence"),
+  hostOnline: v.boolean(),
+});
+
+export const ServerError = v.object({
+  type: v.literal("server.error"),
+  code: ServerErrorCode,
+  message: v.pipe(v.string(), v.maxLength(512)),
+  sessionId: v.optional(Id),
+});
+
+export const SessionRequest = v.object({
+  type: v.literal("session.request"),
+  sessionId: Id,
+  attempt: Attempt,
+  route: Route,
+  grant: Token,
+  challenge: Digest,
+  video: VideoRequest,
+  enrollment: v.optional(Token),
+  iceServers: v.optional(v.array(IceServer)),
+});
+
+export const SessionIce = v.object({
+  type: v.literal("session.ice"),
+  sessionId: Id,
+  attempt: Attempt,
+  route: Route,
+  relayOnly: v.boolean(),
+  iceServers: v.array(IceServer),
+});
+
+export const SessionEnrolled = v.object({
+  type: v.literal("session.enrolled"),
+  sessionId: Id,
+  hostKey: PublicKey,
+  proof: Digest,
+});
+
+export const SessionOffer = v.object({
+  type: v.literal("session.offer"),
+  sessionId: Id,
+  attempt: Attempt,
+  sdp: Sdp,
+  challenge: Digest,
+  signature: Signature,
+});
+
+export const SessionAnswer = v.object({
+  type: v.literal("session.answer"),
+  sessionId: Id,
+  attempt: Attempt,
+  sdp: Sdp,
+  signature: Signature,
+});
+
+export const SessionCandidate = v.object({
+  type: v.literal("session.candidate"),
+  sessionId: Id,
+  attempt: Attempt,
+  candidate: v.nullable(Candidate),
+});
+
+export const SessionReject = v.object({
+  type: v.literal("session.reject"),
+  sessionId: Id,
+  code: RejectCode,
+});
+
+export const SessionEnd = v.object({
+  type: v.literal("session.end"),
+  sessionId: Id,
+  code: EndCode,
+});
+
+export const FromServer = v.variant("type", [ServerReady, ServerPresence, ServerError, SessionIce]);
+export const FromViewer = v.variant("type", [
+  SessionRequest,
+  SessionAnswer,
+  SessionCandidate,
+  SessionEnd,
+]);
+export const FromHost = v.variant("type", [
+  SessionEnrolled,
+  SessionOffer,
+  SessionCandidate,
+  SessionReject,
+  SessionEnd,
+]);
+export const ToViewer = v.variant("type", [FromServer, FromHost]);
+export const ToHost = v.variant("type", [ServerReady, ServerError, FromViewer]);
+
+export type FromServer = v.InferOutput<typeof FromServer>;
+export type FromViewer = v.InferOutput<typeof FromViewer>;
+export type FromHost = v.InferOutput<typeof FromHost>;
+export type ToViewer = v.InferOutput<typeof ToViewer>;
+export type ToHost = v.InferOutput<typeof ToHost>;
+export type SignalingMessage = FromServer | FromViewer | FromHost;
+
+const encoder = new TextEncoder();
+
+export function parseMessage<const S extends v.GenericSchema>(
+  schema: S,
+  text: string,
+): v.InferOutput<S> | null {
+  if (text.length > MAX_MESSAGE_BYTES || encoder.encode(text).length > MAX_MESSAGE_BYTES) {
+    return null;
+  }
+  try {
+    const result = v.safeParse(schema, JSON.parse(text));
+    return result.success ? result.output : null;
+  } catch {
+    return null;
+  }
+}

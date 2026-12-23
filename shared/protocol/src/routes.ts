@@ -1,0 +1,18 @@
+import * as v from "valibot";
+
+export const Route = v.picklist(["cloudflare", "coturn", "direct"]);
+export type Route = v.InferOutput<typeof Route>;
+
+export const DEFAULT_ROUTES: readonly Route[] = ["cloudflare", "coturn", "direct"];
+export const DEFAULT_ROUTE_TIMEOUT_MS = 4000;
+
+export const IceServer = v.object({
+  urls: v.array(v.pipe(v.string(), v.regex(/^(stun|stuns|turn|turns):/))),
+  username: v.optional(v.string()),
+  credential: v.optional(v.string()),
+});
+export type IceServer = v.InferOutput<typeof IceServer>;
+
+export function isRelayRoute(route: Route): boolean {
+  return route !== "direct";
+}
