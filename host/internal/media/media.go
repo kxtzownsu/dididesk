@@ -28,6 +28,7 @@ type Config struct {
 	FPS         int
 	BitrateKbps int
 	Profile     Profile
+	HideCursor  bool
 }
 
 type Frame struct {

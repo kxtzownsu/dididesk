@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"github.com/coinbaselarper/opendesk/host/internal/cursor"
 	"github.com/coinbaselarper/opendesk/host/internal/input"
 	"github.com/coinbaselarper/opendesk/host/internal/keystore"
 	"github.com/coinbaselarper/opendesk/host/internal/media"
@@ -11,6 +12,7 @@ type Platform interface {
 	Name() string
 	ScreenSource() (media.Source, error)
 	PatternSource() (media.Source, error)
+	Cursor() (cursor.Watcher, error)
 	Injector() (input.Injector, error)
 	Keystore() (keystore.Store, error)
 	Tray() (tray.Tray, error)

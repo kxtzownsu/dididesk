@@ -11,6 +11,15 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Failed` receives one error when a running source stops for good. It stays silent after a normal `Close` or cancellation. The session then ends capture and tells the viewer.
 - `deliver` is never called after `Close` returns.
 
+- `Config.HideCursor` leaves the cursor out of the picture.
+
+## Cursor
+
+- `Watch` runs until its context is cancelled and then returns nil. It returns `cursor.ErrUnavailable` when the system can't report the cursor, either at the start or later. The session then captures the cursor in the video again.
+- `changed` is called from one goroutine, first with the current state and then on every change.
+- `Shape` keeps the same pointer while the cursor looks the same. It's nil when the cursor is hidden or on another display.
+- `X` and `Y` use the same 0 to 1 range as `MoveTo`.
+
 ## Input
 
 - `MoveTo` takes 0 to 1 across the main display, with the origin at the top left.

@@ -3,6 +3,7 @@ package platform
 import (
 	"errors"
 
+	"github.com/coinbaselarper/opendesk/host/internal/cursor"
 	"github.com/coinbaselarper/opendesk/host/internal/input"
 	"github.com/coinbaselarper/opendesk/host/internal/keystore"
 	"github.com/coinbaselarper/opendesk/host/internal/media"
@@ -18,6 +19,8 @@ func (native) Name() string { return "linux" }
 func (native) ScreenSource() (media.Source, error) { return nil, errors.ErrUnsupported }
 
 func (native) PatternSource() (media.Source, error) { return nil, errors.ErrUnsupported }
+
+func (native) Cursor() (cursor.Watcher, error) { return nil, errors.ErrUnsupported }
 
 func (native) Injector() (input.Injector, error) { return nil, errors.ErrUnsupported }
 
