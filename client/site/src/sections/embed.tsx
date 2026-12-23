@@ -1,27 +1,33 @@
-import { AppWindow, Server } from "lucide-react";
+import { AppWindow, BookOpen } from "lucide-react";
 import type { SiteConfig } from "../../site.config.ts";
+import { Card } from "../components/card.tsx";
 import { CodeBlock } from "../components/code-block.tsx";
-import { Section } from "../components/section.tsx";
-import { HostApp } from "../embed/host-app.tsx";
-import { PAGE_SAMPLE, SERVER_SAMPLE } from "../embed/samples.ts";
+import { GuideLinks } from "../components/guide-links.tsx";
+import { PAGE_SAMPLE } from "../embed/samples.ts";
 
 export function Embed({ site }: { site: SiteConfig }) {
+  const guides = [
+    {
+      href: `${site.githubUrl}/blob/main/docs/embedding.md`,
+      label: "Embedding guide",
+      icon: BookOpen,
+    },
+    {
+      href: `${site.githubUrl}/tree/main/examples/embed`,
+      label: "Example app",
+      icon: AppWindow,
+    },
+  ];
   return (
-    <Section
+    <Card
       id="embed"
-      title="Put it inside your own product"
-      lead="Keep your own accounts. Your backend signs a pass when someone may connect, and the viewer goes wherever you render it."
-      figure={<HostApp />}
+      title="Put it in your product"
+      line="A React component that works with your own accounts"
     >
-      <div className="embed-grid">
-        <CodeBlock id="page" icon={<AppWindow />} title="In your page" code={PAGE_SAMPLE} />
-        <CodeBlock id="server" icon={<Server />} title="On your server" code={SERVER_SAMPLE} />
+      <div className="card-code">
+        <CodeBlock code={PAGE_SAMPLE} />
       </div>
-      <p className="section-note">
-        There&apos;s also a plain TypeScript client if you don&apos;t use React. The packages
-        aren&apos;t on npm yet, so build them from{" "}
-        <a href={`${site.githubUrl}/tree/main/client`}>the repository</a>.
-      </p>
-    </Section>
+      <GuideLinks guides={guides} />
+    </Card>
   );
 }

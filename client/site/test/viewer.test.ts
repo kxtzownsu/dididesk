@@ -1,21 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { DelayLine } from "../src/viewer/delay-line.ts";
 import { frontApp, INITIAL_DESKTOP, reduceDesktop } from "../src/viewer/desktop-state.ts";
 import { FIRST_LINES, run } from "../src/viewer/shell.ts";
-
-describe("DelayLine", () => {
-  test("hands over the newest value that is old enough", () => {
-    const line = new DelayLine<string>(100);
-    line.add("first", 0);
-    line.add("second", 40);
-    line.add("third", 90);
-    expect(line.advance(99)).toBeUndefined();
-    expect(line.advance(145)).toBe("second");
-    expect(line.pending).toBe(true);
-    expect(line.advance(190)).toBe("third");
-    expect(line.pending).toBe(false);
-  });
-});
 
 describe("demo desktop", () => {
   test("a dock button raises, then closes, then reopens an app", () => {

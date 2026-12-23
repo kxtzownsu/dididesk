@@ -2,23 +2,22 @@ import { Wordmark } from "@opendesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 
 export function SiteFooter({ site }: { site: SiteConfig }) {
-  const source = `${site.githubUrl}/blob/main`;
+  const links = [
+    { href: site.dashboardUrl, label: "Dashboard" },
+    { href: site.githubUrl, label: "GitHub" },
+    { href: `${site.githubUrl}/tree/main/docs`, label: "Docs" },
+    { href: `${site.githubUrl}/issues`, label: "Report a problem" },
+    { href: `${site.githubUrl}/blob/main/LICENSE`, label: "Apache-2.0" },
+  ];
   return (
     <footer className="site-footer shell">
       <Wordmark size="sm" />
       <ul>
-        <li>
-          <a href={site.githubUrl}>Source</a>
-        </li>
-        <li>
-          <a href={`${source}/docs/protocol.md`}>Protocol</a>
-        </li>
-        <li>
-          <a href={`${site.githubUrl}/issues`}>Report a problem</a>
-        </li>
-        <li>
-          <a href={`${source}/LICENSE`}>Apache-2.0 license</a>
-        </li>
+        {links.map(({ href, label }) => (
+          <li key={label}>
+            <a href={href}>{label}</a>
+          </li>
+        ))}
       </ul>
     </footer>
   );

@@ -52,9 +52,4 @@ describe("route attempts", () => {
     const back = after([{ type: "set-working", route: "coturn", working: true }], failed);
     expect(after([SETTLE, SETTLE], back).phase).toEqual({ kind: "connected", route: "coturn" });
   });
-
-  test("the server's order decides which route goes first", () => {
-    const direct = after([{ type: "set-order", order: "direct-first" }, SETTLE]);
-    expect(direct.phase).toEqual({ kind: "connected", route: "direct" });
-  });
 });

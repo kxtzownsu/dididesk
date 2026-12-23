@@ -1,35 +1,53 @@
-.code-block {
+.card-code {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  gap: 8px;
+  padding-inline: var(--card-padding);
+  color: var(--ink-2);
+  font-size: 14px;
 }
 
-.code-block .code {
+.code-block {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+
+.code-block:first-child {
   flex: 1;
 }
 
-.code {
-  padding: 0;
+.code-block,
+.code-block pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.code pre {
-  overflow-x: auto;
-  padding: 16px 18px;
-  border-radius: inherit;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.65;
-  tab-size: 2;
-}
-
-.code-keyword {
-  color: var(--accent-300);
+.code-copy {
+  float: right;
+  margin: -6px -8px -6px 8px;
 }
 
 .code-string {
-  color: var(--accent-100);
+  color: var(--accent-200);
 }
 
-.code-name,
-.code-key {
-  color: var(--ink);
+.code-name {
+  color: var(--accent-300);
+}
+
+@media (max-width: 1007px) {
+  .code-block {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+
+  .code-copy {
+    margin-right: -4px;
+  }
 }

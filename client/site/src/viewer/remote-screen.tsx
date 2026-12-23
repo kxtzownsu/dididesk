@@ -3,21 +3,21 @@ import { type PointerEvent, type ReactNode, useReducer, useRef } from "react";
 import cursorImage from "../art/cursor.svg";
 import wallpaper from "../art/doorway.png";
 import trayMark from "../art/tray-connected.svg";
-import { type App, APPS, frontApp, INITIAL_DESKTOP, reduceDesktop } from "./desktop-state.ts";
+import {
+  type App,
+  APPS,
+  frontApp,
+  INITIAL_DESKTOP,
+  type Point,
+  reduceDesktop,
+} from "./desktop-state.ts";
 import { DesktopWindow } from "./desktop-window.tsx";
 import { FilesApp } from "./files-app.tsx";
-import type { Point } from "./delay-line.ts";
 import { RenderApp } from "./render-app.tsx";
 import { TerminalApp } from "./terminal-app.tsx";
-import { useDelayed } from "./use-delayed.ts";
-
-export type CursorMode = "local" | "video";
 
 type Program = { name: string; title: string; icon: ReactNode; content: ReactNode };
 type Drag = { app: App; from: Point; offset: Point };
-type RemoteInput = { point: Point; drag: Drag | null };
-
-const PICTURE_DELAY_MS = 110;
 
 const PROGRAMS: Record<App, Program> = {
   files: { name: "Files", title: "renders", icon: <Folder />, content: <FilesApp /> },
@@ -38,30 +38,27 @@ function pointOn(screen: HTMLElement, event: PointerEvent): Point {
   };
 }
 
-export function RemoteScreen({ cursor }: { cursor: CursorMode }) {
+export function RemoteScreen() {
   const [desktop, dispatch] = useReducer(reduceDesktop, INITIAL_DESKTOP);
   const screen = useRef<HTMLDivElement>(null);
   const sprite = useRef<HTMLImageElement>(null);
   const drag = useRef<Drag>(null);
   const front = frontApp(desktop);
 
-  const sendPointer = useDelayed<RemoteInput>(PICTURE_DELAY_MS, ({ point, drag: held }) => {
+  function follow(event: PointerEvent<HTMLDivElement>) {
+    if (!screen.current) return;
+    const point = pointOn(screen.current, event);
     if (sprite.current) {
       sprite.current.style.transform = `translate(${point.x}px, ${point.y}px)`;
       sprite.current.dataset.moved = "true";
     }
-    if (!held) return;
-    const { app, from, offset } = held;
+    if (!drag.current) return;
+    const { app, from, offset } = drag.current;
     dispatch({
       type: "move",
       app,
       offset: { x: offset.x + point.x - from.x, y: offset.y + point.y - from.y },
     });
-  });
-
-  function follow(event: PointerEvent<HTMLDivElement>) {
-    if (!screen.current) return;
-    sendPointer({ point: pointOn(screen.current, event), drag: drag.current });
   }
 
   function drop() {
@@ -78,7 +75,6 @@ export function RemoteScreen({ cursor }: { cursor: CursorMode }) {
     <div
       ref={screen}
       className="remote-screen"
-      data-cursor={cursor}
       onPointerMove={follow}
       onPointerDown={follow}
       onPointerUp={drop}

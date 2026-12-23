@@ -1,13 +1,14 @@
 @import "@opendesk/ui/styles.css";
+@import "./theme.css";
 @import "./page.css";
 @import "./chrome.css";
 @import "./hero.css";
 @import "./browser.css";
 @import "./remote.css";
+@import "./card.css";
+@import "./phone.css";
 @import "./routes.css";
-@import "./access.css";
+@import "./routes-wide.css";
 @import "./code.css";
-@import "./embed.css";
-@import "./self-host.css";
 @import "./platforms.css";
 @import "./not-found.css";

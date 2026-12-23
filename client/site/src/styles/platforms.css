@@ -1,62 +1,42 @@
-.platforms {
+.platforms-doors {
   overflow: hidden;
-  padding: 0;
 }
 
-.platforms img {
+.platforms-doors img {
   width: 100%;
   height: auto;
 }
 
-.platform-list {
+.platforms-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block: 1px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
-.platform-list li {
+.platforms-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px 14px;
-  padding: 18px 8px;
+  gap: 0 12px;
+  padding: 14px 4px;
 }
 
-.platform-list strong {
-  font-size: 18px;
+.platforms-list strong {
   font-weight: 500;
 }
 
-.platform-rest {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 32px;
-  padding: 28px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-
-.platform-rest h3 {
-  margin-bottom: 8px;
-  color: var(--ink);
-}
-
-@media (max-width: 729px) {
-  .platform-list li {
+@media (max-width: 719px) {
+  .platforms-list li {
     flex-direction: column;
     flex-wrap: nowrap;
-    padding-inline: 4px;
-    white-space: nowrap;
   }
+}
 
-  .platform-list strong {
-    font-size: 16px;
-  }
-
-  .platform-rest {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    padding: 20px;
+@media (min-width: 1008px) {
+  .platforms-doors img {
+    width: 960px;
+    max-width: none;
+    margin-left: -1px;
   }
 }

@@ -1,4 +1,4 @@
-import type { Point } from "./delay-line.ts";
+export type Point = { x: number; y: number };
 
 export const APPS = ["files", "terminal", "render"] as const;
 export type App = (typeof APPS)[number];
