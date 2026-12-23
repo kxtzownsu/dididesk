@@ -23,6 +23,26 @@
   stroke-width: 1.5;
 }
 
+.route-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px var(--card-padding);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.route-lock svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-300);
+  stroke-width: 1.5;
+}
+
 .lane {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
