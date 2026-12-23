@@ -67,7 +67,7 @@ func TestStateSurvivesSaveAndClear(t *testing.T) {
 	if state, err := folder.Load(); err != nil || state != (State{}) {
 		t.Fatalf("%+v %v", state, err)
 	}
-	want := State{Name: "Desk", StartAtLoginAsked: true}
+	want := State{Name: "Desk", StartAtLoginAsked: true, VirtualMonitor: true}
 	for range 2 {
 		if err := folder.Save(want); err != nil {
 			t.Fatal(err)

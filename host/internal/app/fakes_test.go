@@ -10,6 +10,7 @@ import (
 
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -30,12 +31,13 @@ type fakeSystem struct {
 	tray      *fakeTray
 	setting   *fakeSetting
 	settingOK error
+	monitors  *fakeMonitors
 	trayErr   error
 }
 
 func newFakeSystem() *fakeSystem {
 	return &fakeSystem{
-		secrets: &fakeSecrets{values: map[string][]byte{}}, setting: &fakeSetting{},
+		secrets: &fakeSecrets{values: map[string][]byte{}}, setting: &fakeSetting{}, monitors: &fakeMonitors{},
 		tray: &fakeTray{ready: make(chan struct{})},
 	}
 }
@@ -48,6 +50,44 @@ func (f *fakeSystem) Injector() (input.Injector, error)     { return nil, input.
 func (f *fakeSystem) Keystore() (keystore.Store, error)     { return f.secrets, nil }
 func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, f.trayErr }
 func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }
+func (f *fakeSystem) VirtualMonitor() (display.Opener, error) {
+	return f.monitors.open, f.monitors.unsupported
+}
+
+type fakeMonitors struct {
+	unsupported error
+
+	lock    sync.Mutex
+	err     error
+	opened  int
+	present int
+}
+
+func (f *fakeMonitors) open(display.Size) (display.Monitor, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.opened++
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.present++
+	return f, nil
+}
+
+func (f *fakeMonitors) Resize(display.Size) error { return nil }
+
+func (f *fakeMonitors) Close() error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.present--
+	return nil
+}
+
+func (f *fakeMonitors) count() (opened, present int) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return f.opened, f.present
+}
 
 type fakeSetting struct {
 	lock    sync.Mutex

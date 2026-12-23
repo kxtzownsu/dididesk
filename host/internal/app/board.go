@@ -22,6 +22,8 @@ const (
 	topicScreen
 	topicInput
 	topicStartAtLogin
+	topicVirtualMonitor
+	topicSettings
 	topicCount
 )
 
@@ -40,6 +42,9 @@ type view struct {
 
 	canStartAtLogin bool
 	startAtLogin    bool
+
+	canUseVirtualMonitor bool
+	virtualMonitor       bool
 
 	problems [topicCount]error
 }
@@ -79,6 +84,7 @@ func (v *view) state() tray.State {
 		Status: v.status(), MachineName: v.machineName, ViewerName: v.viewerName,
 		Problem: v.problem(), Access: accessList(v.issuers), CanRenewRecoveryCode: v.recoverable,
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
+		CanUseVirtualMonitor: v.canUseVirtualMonitor, VirtualMonitor: v.virtualMonitor,
 		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 		CanStartOver: v.canStartOver,
 	}

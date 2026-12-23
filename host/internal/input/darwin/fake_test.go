@@ -27,7 +27,7 @@ func newFakeMac() *fakeMac {
 func (f *fakeMac) system() system {
 	return system{
 		trusted:             func() bool { return f.trusted },
-		mainDisplay:         func() (display, error) { return f.screen, nil },
+		sharedDisplay:       func() (display, error) { return f.screen, nil },
 		cursor:              func() (point, error) { return f.cursor, nil },
 		post:                func(event eventRef) { f.posted = append(f.posted, takeSnapshot(event)) },
 		now:                 func() time.Time { return f.now },

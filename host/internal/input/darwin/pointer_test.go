@@ -11,7 +11,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
-func TestMoveToCoversTheMainDisplay(t *testing.T) {
+func TestMoveToCoversTheSharedDisplay(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		screen display
@@ -63,6 +63,21 @@ func TestMoveByStartsAtTheCursorAndAccumulates(t *testing.T) {
 	must(t, injector.MoveBy(1, 1))
 	if got := only(t, mac); got.at != (point{501, 501}) {
 		t.Errorf("move after someone else used the mouse landed at %v", got.at)
+	}
+}
+
+func TestAPointerOnAnotherDisplayStartsInTheMiddle(t *testing.T) {
+	for name, act := range map[string]func(*Injector) error{
+		"moving":    func(i *Injector) error { return i.MoveBy(0, 0) },
+		"pressing":  func(i *Injector) error { return i.Button(input.ButtonLeft, true) },
+		"scrolling": func(i *Injector) error { return i.Wheel(0, 10) },
+	} {
+		injector, mac := newTestInjector(t)
+		mac.screen = display{point{-800, 0}, 800, 1732, 2}
+		must(t, act(injector))
+		if got := only(t, mac); got.at != (point{-400, 866}) {
+			t.Errorf("%s began at %v", name, got.at)
+		}
 	}
 }
 

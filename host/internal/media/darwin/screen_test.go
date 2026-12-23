@@ -31,12 +31,15 @@ type fakeMac struct {
 	hangs      string
 	unhang     chan struct{}
 	restless   bool
+	replaced   int
+	changing   bool
 }
 
 type fakeCapture struct {
 	mac    *fakeMac
 	shown  media.Size
 	pixels media.Size
+	number int
 	ended  chan error
 }
 
@@ -86,6 +89,12 @@ func (f *fakeMac) asleep() bool {
 	return f.sleeping
 }
 
+func (f *fakeMac) isChanging() bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.changing
+}
+
 func (f *fakeMac) keepAwake() (func(), error) {
 	f.change(func() { f.log("hold") })
 	return func() { f.change(func() { f.log("release") }) }, nil
@@ -107,7 +116,10 @@ func (f *fakeMac) start(waiting mailbox, config media.Config, wanted demand) (di
 	f.log("start")
 	f.config, f.wanted = config, wanted
 	f.mailbox = waiting
-	f.capture = &fakeCapture{mac: f, shown: f.display, pixels: fit(f.display, config.MaxSize, wanted.area), ended: make(chan error, 1)}
+	f.capture = &fakeCapture{
+		mac: f, shown: f.display, pixels: fit(f.display, config.MaxSize, wanted.area), number: f.replaced,
+		ended: make(chan error, 1),
+	}
 	return f.capture, nil
 }
 
@@ -142,10 +154,17 @@ func (c *fakeCapture) size() media.Size { return c.pixels }
 
 func (c *fakeCapture) stopped() <-chan error { return c.ended }
 
-func (c *fakeCapture) displayChanged() bool {
+func (c *fakeCapture) change() displayChange {
 	c.mac.mutex.Lock()
 	defer c.mac.mutex.Unlock()
-	return c.mac.restless || c.mac.display != c.shown
+	switch {
+	case c.mac.replaced != c.number:
+		return displayReplaced
+	case c.mac.restless || c.mac.display != c.shown:
+		return displayDisturbed
+	default:
+		return displaySteady
+	}
 }
 
 func (c *fakeCapture) reconfigure(ctx context.Context, wanted demand) error {
@@ -189,7 +208,9 @@ func newFakeMac() *fakeMac {
 }
 
 func (f *fakeMac) source() *source {
-	return newScreenSource(captureSystem{permitted: f.permitted, power: f, start: f.start}, workingEncoder)
+	return newScreenSource(captureSystem{
+		permitted: f.permitted, power: f, isChanging: f.isChanging, start: f.start,
+	}, workingEncoder)
 }
 
 func startScreen(t *testing.T, ctx context.Context, mac *fakeMac) (*source, *recorder) {

@@ -12,6 +12,6 @@ IOReturn od_power_keep_display_awake(IOPMAssertionID *assertion) {
                                      CFSTR("Dididesk is sharing this screen"), assertion);
 }
 
-bool od_power_display_asleep(void) {
-  return CGDisplayIsAsleep(CGMainDisplayID());
+bool od_power_display_asleep(uint32_t display) {
+  return CGDisplayIsAsleep(display);
 }

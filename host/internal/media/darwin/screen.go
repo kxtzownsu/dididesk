@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
@@ -21,9 +22,10 @@ const (
 var errDisplayUnsettled = fmt.Errorf("%w: the display keeps changing", media.ErrUnavailable)
 
 type captureSystem struct {
-	permitted func() bool
-	power     displayPower
-	start     func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error)
+	permitted  func() bool
+	power      displayPower
+	isChanging func() bool
+	start      func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error)
 }
 
 type screenFeed struct {
@@ -42,11 +44,14 @@ type screenFeed struct {
 	supervising sync.WaitGroup
 }
 
-func NewScreenSource() media.Source {
+func NewScreenSource(shared *displaydarwin.Shared) media.Source {
 	return newScreenSource(captureSystem{
-		permitted: screenCapturePermitted,
-		power:     &systemPower{},
-		start:     startScreenCapture,
+		permitted:  screenCapturePermitted,
+		power:      &systemPower{shared: shared},
+		isChanging: shared.IsChanging,
+		start: func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error) {
+			return startScreenCapture(shared, waiting, config, wanted)
+		},
 	}, newEncoder)
 }
 
@@ -146,20 +151,34 @@ func (s *screenFeed) stopped() <-chan error {
 
 func (s *screenFeed) captureStopped(ctx context.Context, cause error) error {
 	slog.Warn("screen capture stopped", "error", cause)
+	wasReplaced := s.system.isChanging() || s.capture.change() == displayReplaced
 	s.stopCapture(ctx)
+	if wasReplaced {
+		s.recovery.succeeded()
+		return nil
+	}
 	return s.giveUpOn(cause)
 }
 
 func (s *screenFeed) checkCapture(ctx context.Context) error {
-	if s.capture != nil && !s.system.power.asleep() && !s.capture.displayChanged() {
-		if time.Since(s.startedAt) >= stablePeriod {
-			s.recovery.succeeded()
-		}
+	change := displaySteady
+	if s.capture != nil {
+		change = s.capture.change()
+	}
+	if s.system.isChanging() {
 		return nil
 	}
 	if s.capture != nil {
+		if change == displaySteady && !s.system.power.asleep() {
+			if time.Since(s.startedAt) >= stablePeriod {
+				s.recovery.succeeded()
+			}
+			return nil
+		}
 		s.stopCapture(ctx)
-		if s.recovery.exhausted() {
+		if change == displayReplaced {
+			s.recovery.succeeded()
+		} else if s.recovery.exhausted() {
 			return errDisplayUnsettled
 		}
 	}

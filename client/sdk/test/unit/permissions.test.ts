@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { inputOnly } from "../input-messages.ts";
 import type { FakePeerConnection } from "./support/fake-peer.ts";
 import { setStage } from "./support/viewer.ts";
 
@@ -19,9 +20,7 @@ function interact(): Event {
 }
 
 function inputMessages(peer: FakePeerConnection): string[] {
-  return peer.control.control
-    .map(({ type }) => type)
-    .filter((type) => type !== "ping" && type !== "settings");
+  return inputOnly(peer.control.control).map(({ type }) => type);
 }
 
 test("sends input when the grant allows control", async () => {

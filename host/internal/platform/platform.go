@@ -3,6 +3,7 @@ package platform
 import (
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -18,4 +19,5 @@ type Platform interface {
 	Keystore() (keystore.Store, error)
 	Tray() (tray.Tray, error)
 	Autostart() (autostart.Setting, error)
+	VirtualMonitor() (display.Opener, error)
 }

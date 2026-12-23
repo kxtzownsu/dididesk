@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -203,6 +204,47 @@ func TestStartAtLoginIsAskedOnce(t *testing.T) {
 	pairVault(t, vault, newIssuer())
 	if first, err := vault.AskOnceAboutStartAtLogin(); err != nil || first {
 		t.Fatalf("pairing again asked once more, %v", err)
+	}
+}
+
+func TestTheVirtualMonitorSettingIsRemembered(t *testing.T) {
+	vault, _ := newVault(t)
+	if enabled, err := vault.VirtualMonitor(); err != nil || enabled {
+		t.Fatalf("starts as %v, %v", enabled, err)
+	}
+	if err := vault.SetVirtualMonitor(true); err != nil {
+		t.Fatal(err)
+	}
+	pairVault(t, vault, newIssuer())
+	if first, err := vault.AskOnceAboutStartAtLogin(); err != nil || !first {
+		t.Fatalf("start at login is %v, %v", first, err)
+	}
+	if enabled, err := vault.VirtualMonitor(); err != nil || !enabled {
+		t.Fatalf("became %v, %v", enabled, err)
+	}
+}
+
+func TestSettingsChangedAtOnceAreAllKept(t *testing.T) {
+	vault, _ := newVault(t)
+	for range 50 {
+		var group sync.WaitGroup
+		group.Go(func() {
+			if err := vault.SetVirtualMonitor(true); err != nil {
+				t.Error(err)
+			}
+		})
+		group.Go(func() {
+			if _, err := vault.AskOnceAboutStartAtLogin(); err != nil {
+				t.Error(err)
+			}
+		})
+		group.Wait()
+		if settings, err := vault.folder.Load(); err != nil || !settings.VirtualMonitor || !settings.StartAtLoginAsked {
+			t.Fatalf("kept %+v, %v", settings, err)
+		}
+		if err := vault.Reset(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

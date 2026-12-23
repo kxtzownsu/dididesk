@@ -6,6 +6,7 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
@@ -25,6 +26,7 @@ type Config struct {
 	OpenSource   func() (media.Source, error)
 	OpenInjector func() (input.Injector, error)
 	OpenCursor   func() (cursor.Watcher, error)
+	Monitor      *display.Keeper
 	OnViewer     func(name string)
 	OnAccess     func(error)
 	OnProblem    func(problem Problem, err error)

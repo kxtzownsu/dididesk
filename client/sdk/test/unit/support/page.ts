@@ -55,8 +55,21 @@ class FakeMediaStream {
 }
 
 class FakeResizeObserver {
-  observe(): void {}
-  disconnect(): void {}
+  static readonly active = new Set<FakeResizeObserver>();
+
+  constructor(readonly notify: () => void) {}
+
+  observe(): void {
+    FakeResizeObserver.active.add(this);
+  }
+
+  disconnect(): void {
+    FakeResizeObserver.active.delete(this);
+  }
+}
+
+export function reportResize(): void {
+  for (const { notify } of FakeResizeObserver.active) notify();
 }
 
 export function defineValue(target: object, name: string, value: unknown): void {
@@ -65,6 +78,7 @@ export function defineValue(target: object, name: string, value: unknown): void 
 
 function setRect(element: HTMLElement, width: number, height: number): void {
   defineValue(element, "offsetWidth", width);
+  defineValue(element, "offsetHeight", height);
   defineValue(element, "getBoundingClientRect", () => {
     const [x = 0, y = 0, scale = 1] = Array.from(
       element.style.transform.matchAll(/-?[\d.]+/g),

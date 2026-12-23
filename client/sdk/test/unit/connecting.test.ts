@@ -348,6 +348,15 @@ test("sends the stream settings and later changes to the host", async () => {
   ]);
 });
 
+test("tells the host how much room the picture has, unless it only watches", async () => {
+  const { host, view } = stage;
+  const viewports = () => host.peer.control.control.filter(({ type }) => type === "viewport");
+  await view().reaches("connected");
+  expect(viewports()).toEqual([{ type: "viewport", width: 800, height: 600 }]);
+  await view({ viewOnly: true }).reaches("connected");
+  expect(viewports()).toEqual([]);
+});
+
 test("passes on display sizes and notices", async () => {
   const { host, view } = stage;
   const viewer = view();

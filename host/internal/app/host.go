@@ -10,6 +10,7 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/pairing"
 	"github.com/lucideproxy/opendesk/host/internal/platform"
 	"github.com/lucideproxy/opendesk/host/internal/signaling"
@@ -39,6 +40,7 @@ type Host struct {
 	connection   *connection
 	job          *pairingJob
 	startAtLogin autostart.Setting
+	monitor      *display.Keeper
 
 	started    bool
 	outdated   bool
@@ -48,12 +50,14 @@ type Host struct {
 }
 
 func NewHost(options Options, system platform.Platform) *Host {
-	return &Host{
+	h := &Host{
 		options: options, system: system, equipment: chooseEquipment(options, system),
 		name: options.Name, retryDelay: storeRetryDelay,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 		startingOver: make(chan struct{}, 1),
 	}
+	h.monitor = display.NewKeeper(display.Config{Open: h.openMonitor, Log: options.Log, OnProblem: h.showMonitorProblem})
+	return h
 }
 
 func (h *Host) Run(ctx context.Context) error {
@@ -133,6 +137,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		RemoveAccess:        func(id string) { command(always(func() { h.removeAccess(id) })) },
 		DismissNotice:       func() { command(always(h.dismissNotice)) },
 		SetStartAtLogin:     func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
+		SetVirtualMonitor:   func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
 		Quit:                quit,
 	}
 }
@@ -147,6 +152,7 @@ func (h *Host) queue(run func(context.Context) error) bool {
 }
 
 func (h *Host) work(ctx context.Context) error {
+	defer h.keepMonitor()()
 	defer h.saveBeforeStopping()
 	defer h.disconnectForGood()
 	defer h.stopPairing()
@@ -193,6 +199,7 @@ func (h *Host) start(ctx context.Context) error {
 		return fmt.Errorf("%w: %w", pairing.ErrKeystore, err)
 	}
 	h.vault = pairing.NewVault(h.options.Folder, secrets)
+	h.findVirtualMonitor()
 	machine, err := h.vault.Load()
 	if err != nil && !errors.Is(err, pairing.ErrUnpaired) {
 		return err

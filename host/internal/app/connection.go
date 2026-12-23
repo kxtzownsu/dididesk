@@ -25,7 +25,8 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 		Authority: session.Authority{MachineID: machine.ID, Key: machine.Key, Access: machine.Access},
 		Log:       h.options.Log, Send: func(message protocol.Message) error { return client.Send(message) },
 		OpenSource: h.equipment.openSource, OpenCursor: h.equipment.openCursor, OpenInjector: h.equipment.openInjector,
-		OnViewer: h.showViewer, OnAccess: h.noteAccess, OnProblem: h.showSessionProblem, TuneNetwork: h.tuneNetwork,
+		Monitor: h.monitor, TuneNetwork: h.tuneNetwork,
+		OnViewer: h.showViewer, OnAccess: h.noteAccess, OnProblem: h.showSessionProblem,
 	})
 	client = signaling.New(signaling.Config{
 		Server: machine.Server, MachineID: machine.ID, Key: machine.Key, Timing: signaling.DefaultTiming,

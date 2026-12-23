@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 )
 
@@ -32,7 +33,7 @@ type Injector struct {
 
 var _ input.Injector = (*Injector)(nil)
 
-func New() (*Injector, error) { return newInjector(macSystem()) }
+func New(shared *displaydarwin.Shared) (*Injector, error) { return newInjector(macSystem(shared)) }
 
 func newInjector(s system) (*Injector, error) {
 	if !s.trusted() {

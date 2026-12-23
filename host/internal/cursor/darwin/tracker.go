@@ -25,7 +25,7 @@ func (t *tracker) read() (cursor.State, error) {
 	}
 	refreshScreen := t.untilFull == 0
 	if refreshScreen {
-		if t.screen, err = t.system.mainDisplay(); err != nil {
+		if t.screen, err = t.system.sharedDisplay(); err != nil {
 			return cursor.State{}, err
 		}
 	}

@@ -27,6 +27,7 @@ const testMachine = "machine_0123456789AB"
 type testHost struct {
 	relay    *relay
 	manager  *Manager
+	monitors *fakeMonitors
 	issuer   trust.SigningKey
 	access   *trust.Access
 	recovery trust.RecoveryKeys
@@ -76,14 +77,15 @@ func startHost(t *testing.T) *testHost {
 	}, func(trust.AccessRecord) error { return nil })
 	h := &testHost{
 		relay: newRelay(t, hostKey.PublicKey()), issuer: issuer, access: access, recovery: recovery,
-		online: make(chan struct{}, 16), prepare: newFakeSource, problems: map[Problem]error{},
+		monitors: newFakeMonitors(), online: make(chan struct{}, 16), prepare: newFakeSource, problems: map[Problem]error{},
 	}
 	log := slog.New(slog.DiscardHandler)
 	var client *signaling.Client
 	h.manager = NewManager(Config{
 		Authority: Authority{MachineID: testMachine, Key: hostKey, Access: access},
 		Log:       log, Send: func(message protocol.Message) error { return client.Send(message) },
-		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor, TuneNetwork: h.tuneNetwork,
+		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor,
+		Monitor: h.monitors.keeper, TuneNetwork: h.tuneNetwork,
 		OnViewer: h.noteViewer, OnAccess: func(error) {}, OnProblem: h.noteProblem,
 	})
 	timing := signaling.DefaultTiming
@@ -94,7 +96,11 @@ func startHost(t *testing.T) *testHost {
 	})
 	ctx, stop := context.WithCancel(context.Background())
 	var running sync.WaitGroup
-	running.Go(func() { h.manager.Run(ctx) })
+	running.Go(func() {
+		h.manager.Run(ctx)
+		h.monitors.stop()
+	})
+	running.Go(h.monitors.run)
 	running.Go(func() { _ = client.Run(ctx) })
 	t.Cleanup(func() {
 		stop()
@@ -238,6 +244,9 @@ func (h *testHost) expectEverythingStopped(t *testing.T) {
 		default:
 			t.Errorf("watcher %d is still running", index)
 		}
+	}
+	if h.monitors.isPresent() {
+		t.Error("a virtual monitor was left behind")
 	}
 	for index, injector := range h.injectors {
 		if !injector.isClosed() {

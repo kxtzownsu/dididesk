@@ -278,10 +278,18 @@ func TestSettingsOfferOnlyWhatIsPossible(t *testing.T) {
 		t.Errorf("open %+v", open)
 	}
 	for enabled, payload := range map[bool]string{true: "false", false: "true"} {
-		first := settingsPage(tray.State{CanStartAtLogin: true, StartAtLogin: enabled}).Cards[0][0]
-		if first.Kind != blockSwitch || first.On != enabled ||
-			first.Buttons[0].Command != commandSetStartAtLogin || first.Buttons[0].Payload != payload {
-			t.Errorf("switch %+v", first)
+		for title, item := range map[string]struct {
+			state   tray.State
+			command command
+		}{
+			"Start at login":  {tray.State{CanStartAtLogin: true, StartAtLogin: enabled}, commandSetStartAtLogin},
+			"Virtual monitor": {tray.State{CanUseVirtualMonitor: true, VirtualMonitor: enabled}, commandSetVirtualMonitor},
+		} {
+			first := settingsPage(item.state).Cards[0][0]
+			if first.Kind != blockSwitch || first.Text != title || first.On != enabled ||
+				first.Buttons[0].Command != item.command || first.Buttons[0].Payload != payload {
+				t.Errorf("switch %+v", first)
+			}
 		}
 	}
 }

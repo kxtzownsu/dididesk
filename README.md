@@ -34,6 +34,8 @@ That writes `build/Dididesk.app`. Open it, and it asks for the address of your s
 
 Closing its window leaves it running in the menu bar. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
+Turn on **Virtual monitor** in its settings to share a separate screen that fits the device you connect from. It relies on an undocumented part of macOS, so an update could break it, and the app then shares your main screen instead.
+
 The app is unsigned, so macOS treats every new build as a different app. After an update you pair the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `DIDIDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
 
 ### Hosted on Cloudflare

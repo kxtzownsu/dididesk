@@ -32,6 +32,7 @@ func (r *recorder) effects() effects {
 			RemoveAccess:        func(id string) { r.events <- "remove " + id },
 			DismissNotice:       record("dismiss notice"),
 			SetStartAtLogin:     func(on bool) { r.events <- "start at login " + strconv.FormatBool(on) },
+			SetVirtualMonitor:   func(on bool) { r.events <- "virtual monitor " + strconv.FormatBool(on) },
 			Quit:                record("quit"),
 		},
 		copy:    func(text string) { r.events <- "copy " + text },
@@ -161,7 +162,7 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	state := tray.State{Access: []tray.Access{{ID: "1"}}}
 	for _, chosen := range []command{
 		commandPair, commandStartOver, commandDisconnect, commandDismissRecoveryCode, commandRenewRecoveryCode,
-		commandRemoveAccess, commandDismissNotice, commandSetStartAtLogin, commandQuit, commandNone,
+		commandRemoveAccess, commandDismissNotice, commandSetStartAtLogin, commandSetVirtualMonitor, commandQuit, commandNone,
 	} {
 		quiet.perform(chosen, "1", state)
 	}

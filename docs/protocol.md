@@ -146,11 +146,13 @@ The host offers one H.264 video track, High or Constrained Baseline profile, pac
 
 Only the host creates data channels. It ends the session with `tampered` when a viewer opens one.
 
-Control messages from the viewer: `key` (`code`, `down`), `text` (`text`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`) and `ping` (`id`, `time`).
+Control messages from the viewer: `key` (`code`, `down`), `text` (`text`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`), `viewport` (`width`, `height`) and `ping` (`id`, `time`).
 
 The viewer forwards keyboard auto-repeat as another `key` message with `down: true`, because operating systems don't repeat keys that software holds down. The host treats `down` for a key that is already held as a repeat. `release` lets go of every held key and button, and input continues to work afterwards.
 
 `text` types 1 to 256 UTF-16 units as they are, whatever keyboard layout the host uses. On-screen keyboards need it, because they report characters and not keys. It can't contain control characters, so Enter and Tab are sent as `key`.
+
+`viewport` is the size of the area where the viewer shows the picture, in CSS pixels, as integers from 1 to 16384. The viewer sends it as soon as the control channel opens and again whenever it changes. A host that shares a virtual monitor shapes it to fit, limits how often it changes, and ignores the message when the grant lacks `control`. Every other host ignores it.
 
 Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`), `notice` (`code`), `cursor-shape` and `cursor`.
 

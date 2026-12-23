@@ -19,14 +19,24 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `changed` is called from one goroutine, first with the current state and then on every change.
 - `Shape` keeps the same pointer while the cursor looks the same. It's nil when the cursor is hidden or on another display.
 - `X` and `Y` use the same 0 to 1 range as `MoveTo`.
-- `DisplayWidth` is the main display's width in points, and is set even when `Shape` is nil.
+- `DisplayWidth` is the shared display's width in points, and is set even when `Shape` is nil.
 
 ## Input
 
-- `MoveTo` takes 0 to 1 across the main display, with the origin at the top left.
+- `MoveTo` takes 0 to 1 across the shared display, with the origin at the top left.
+- When the pointer is on another display, relative movement, clicks and scrolling start from the middle of the shared one, so nothing lands where the viewer can't see it.
 - `MoveBy` takes whole display points.
 - `Wheel` takes DOM pixels. Positive `dy` scrolls down and positive `dx` scrolls right.
 - `Close` releases every held key and button.
+
+## Virtual monitor
+
+- `VirtualMonitor` returns `errors.ErrUnsupported` when the platform can't create one. The settings window then leaves the option out.
+- Capture, the cursor and input have to agree on which display is shared, so on a Mac all three ask the same `Shared` value.
+- The monitor exists while someone watches and for 15 seconds after, so a reconnect finds its windows where they were. Turning the setting off or quitting removes it at once.
+- Its shorter side has at least 800 points and its longer side at most 2560. It changes size at most every 2 seconds, and the last size wins.
+- When it can't be created, or capture can't start on it, the host shows a problem and shares the main display.
+- `Config.MaxSize` turns with the display, so a portrait screen gets the longer limit for its height.
 
 ## Start at login
 

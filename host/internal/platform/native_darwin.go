@@ -9,8 +9,8 @@ import (
 	traydarwin "github.com/lucideproxy/opendesk/host/internal/tray/darwin"
 )
 
-func (native) Injector() (input.Injector, error) {
-	injector, err := inputdarwin.New()
+func (n native) Injector() (input.Injector, error) {
+	injector, err := inputdarwin.New(n.shared)
 	if err != nil {
 		return nil, err
 	}

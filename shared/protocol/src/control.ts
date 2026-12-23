@@ -31,6 +31,15 @@ export const SettingsMessage = v.object({
   maxKbps: v.pipe(v.number(), v.integer(), v.minValue(250), v.maxValue(100_000)),
   maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
 });
+
+export const MAX_VIEWPORT_SIDE = 16_384;
+const ViewportSide = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_VIEWPORT_SIDE));
+export const ViewportMessage = v.object({
+  type: v.literal("viewport"),
+  width: ViewportSide,
+  height: ViewportSide,
+});
+
 export const PingMessage = v.object({ type: v.literal("ping"), id: v.number(), time: Finite });
 
 export const DisplayMessage = v.object({
@@ -95,6 +104,7 @@ export const ControlFromViewer = v.variant("type", [
   WheelMessage,
   ReleaseMessage,
   SettingsMessage,
+  ViewportMessage,
   PingMessage,
 ]);
 export const ControlFromHost = v.variant("type", [

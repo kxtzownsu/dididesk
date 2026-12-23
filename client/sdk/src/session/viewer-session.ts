@@ -25,6 +25,7 @@ import { LiveView } from "./live-view.ts";
 import type { ConnectOptions } from "./options.ts";
 import { endCodeFor, isExpectedEnding, isFinal } from "./retry-policy.ts";
 import { closedBy, type ClosedState, type SessionState } from "./state.ts";
+import { ViewportReporter } from "./viewport-reporter.ts";
 
 export type SessionEvents = {
   state: SessionState;
@@ -41,6 +42,7 @@ export class ViewerSession {
   private readonly events = new Emitter<SessionEvents>();
   private readonly lifetime = new AbortController();
   private readonly playback: Playback;
+  private readonly viewport: ViewportReporter | null;
   private settings: ResolvedSettings;
   private current: SessionState = { status: "connecting", route: null };
   private connection: Connection | null = null;
@@ -57,6 +59,13 @@ export class ViewerSession {
   ) {
     this.settings = resolveSettings(options.settings);
     this.playback = new Playback(options.video, (error) => this.events.emit("error", error));
+    this.viewport = options.viewOnly
+      ? null
+      : new ViewportReporter({
+          video: options.video,
+          isPaused: () => this.live?.keyboard?.isOpen ?? false,
+          send: (message) => this.peerChannels?.sendControl(message),
+        });
     const view = options.video.ownerDocument.defaultView;
     view?.addEventListener("pagehide", () => this.close(), { signal: this.lifetime.signal });
     this.run().catch((error: unknown) => this.finish(toDidideskError(error)));
@@ -183,7 +192,10 @@ export class ViewerSession {
       display: () => this.display,
       statsIntervalMs: this.timing.statsIntervalMs,
       emitStats: (stats) => this.publish(stats),
-      keyboardChanged: (state) => this.events.emit("keyboard", state),
+      keyboardChanged: (state) => {
+        this.events.emit("keyboard", state);
+        this.viewport?.reportSoon();
+      },
       report: (error) => this.events.emit("error", toDidideskError(error)),
     });
     const relayed = report !== null && isRelayed(report);
@@ -207,6 +219,7 @@ export class ViewerSession {
   private useChannels(channels: OpenConnection["peer"]["channels"]): void {
     this.peerChannels = channels;
     channels.sendControl(toSettingsMessage(this.settings));
+    this.viewport?.startOver();
   }
 
   private receive(message: ControlFromHost): void {
@@ -251,6 +264,7 @@ export class ViewerSession {
   private shutDown(state: ClosedState, failure?: DidideskError): void {
     if (this.isClosed()) return;
     this.leaveLive();
+    this.viewport?.dispose();
     this.holdSurface(false);
     this.lifetime.abort();
     this.connection?.end(failure ? endCodeFor(failure.code) : "viewer-left");

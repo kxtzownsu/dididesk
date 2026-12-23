@@ -10,6 +10,8 @@ import "C"
 import (
 	"errors"
 	"time"
+
+	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
 type display struct {
@@ -20,17 +22,17 @@ type display struct {
 
 type system struct {
 	trusted             func() bool
-	mainDisplay         func() (display, error)
+	sharedDisplay       func() (display, error)
 	cursor              func() (point, error)
 	post                func(eventRef)
 	now                 func() time.Time
 	doubleClickInterval time.Duration
 }
 
-func macSystem() system {
+func macSystem(shared *displaydarwin.Shared) system {
 	return system{
 		trusted:             func() bool { return C.AXIsProcessTrusted() != 0 },
-		mainDisplay:         mainDisplay,
+		sharedDisplay:       func() (display, error) { return areaOf(shared) },
 		cursor:              cursorLocation,
 		post:                func(event eventRef) { C.CGEventPost(C.kCGHIDEventTap, event) },
 		now:                 time.Now,
@@ -38,25 +40,9 @@ func macSystem() system {
 	}
 }
 
-func mainDisplay() (display, error) {
-	id := C.CGMainDisplayID()
-	bounds := C.CGDisplayBounds(id)
-	if bounds.size.width <= 0 || bounds.size.height <= 0 {
-		return display{}, errors.New("there is no main display")
-	}
-	scale := 1.0
-	if mode := C.CGDisplayCopyDisplayMode(id); mode != 0 {
-		defer C.CGDisplayModeRelease(mode)
-		if points := C.CGDisplayModeGetWidth(mode); points > 0 {
-			scale = float64(C.CGDisplayModeGetPixelWidth(mode)) / float64(points)
-		}
-	}
-	return display{
-		origin: point{float64(bounds.origin.x), float64(bounds.origin.y)},
-		width:  float64(bounds.size.width),
-		height: float64(bounds.size.height),
-		scale:  scale,
-	}, nil
+func areaOf(shared *displaydarwin.Shared) (display, error) {
+	shown, err := shared.Current()
+	return display{origin: point{shown.X, shown.Y}, width: shown.Width, height: shown.Height, scale: shown.Scale}, err
 }
 
 func cursorLocation() (point, error) {

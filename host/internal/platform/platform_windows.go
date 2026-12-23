@@ -5,6 +5,7 @@ import (
 
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -30,3 +31,5 @@ func (native) Keystore() (keystore.Store, error) { return nil, errors.ErrUnsuppo
 func (native) Tray() (tray.Tray, error) { return nil, errors.ErrUnsupported }
 
 func (native) Autostart() (autostart.Setting, error) { return nil, errors.ErrUnsupported }
+
+func (native) VirtualMonitor() (display.Opener, error) { return nil, errors.ErrUnsupported }

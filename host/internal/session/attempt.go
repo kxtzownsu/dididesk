@@ -13,6 +13,7 @@ import (
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 	"github.com/lucideproxy/opendesk/host/internal/trust"
@@ -45,6 +46,7 @@ type attempt struct {
 	control   *controlChannel
 	pointer   *webrtc.DataChannel
 	input     *remoteInput
+	monitor   *display.Visitor
 	capture   *capture
 	pipeline  *pipeline
 	governor  *bitrateGovernor
@@ -84,6 +86,7 @@ func newAttempt(config Config, request protocol.SessionRequest, viewer viewer) (
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.input = newRemoteInput(a.reportInput)
+	a.monitor = config.Monitor.NewVisitor(viewer.CanControl())
 	a.governor = newBitrateGovernor(a.capture.setBitrate)
 	a.pipeline = newPipeline(a.track, a.keyframes, a.governor.current, a.announceSize)
 	created.estimator.OnTargetBitrateChange(func(int) {
@@ -211,6 +214,8 @@ func (a *attempt) receiveControl(message webrtc.DataChannelMessage) {
 	case protocol.Settings:
 		a.governor.setLimit(parsed.MaxKbps)
 		a.capture.setFrameRate(min(a.maxFPS, parsed.MaxFPS))
+	case protocol.Viewport:
+		a.monitor.Fit(display.Size(parsed))
 	default:
 		a.input.handleControl(parsed)
 	}

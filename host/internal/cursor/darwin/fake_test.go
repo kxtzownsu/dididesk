@@ -35,10 +35,10 @@ func newFakeMac() *fakeMac {
 
 func (f *fakeMac) system() system {
 	return system{
-		mainDisplay: func() (display, error) { return f.screen, nil },
-		location:    f.location,
-		visible:     func() bool { return !f.hidden },
-		readLook:    f.readLook,
+		sharedDisplay: func() (display, error) { return f.screen, nil },
+		location:      f.location,
+		visible:       func() bool { return !f.hidden },
+		readLook:      f.readLook,
 	}
 }
 
