@@ -138,7 +138,7 @@ func homeActions(state tray.State) []button {
 	case tray.StatusConnected:
 		return []button{{Title: "Disconnect", Command: commandDisconnect, Style: styleDanger}}
 	case tray.StatusReady, tray.StatusOffline:
-		return []button{{Title: "Open Dashboard", Command: commandOpenPage, Payload: state.Server, Style: stylePlain}}
+		return []button{{Title: "Open Dashboard", Command: commandOpenPage, Payload: dashboardPage(state.Server, "machines"), Style: stylePlain}}
 	default:
 		return nil
 	}
@@ -229,7 +229,7 @@ func pairingCard(state tray.State) card {
 			{Title: "Try Again", Command: commandPair, Style: stylePrimary},
 		}}}
 	}
-	address := pairingPage(state.Server)
+	address := dashboardPage(state.Server, "pair")
 	return card{
 		heading,
 		{Kind: blockText, Text: "Sign in at " + withoutScheme(address) + " and enter this code."},
@@ -335,8 +335,8 @@ func viewerName(state tray.State) string {
 	return displayName(state.ViewerName)
 }
 
-func pairingPage(server string) string {
-	address, err := url.JoinPath(server, "pair")
+func dashboardPage(server, page string) string {
+	address, err := url.JoinPath(server, url.PathEscape(page))
 	if err != nil {
 		return server
 	}
