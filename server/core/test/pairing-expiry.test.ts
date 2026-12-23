@@ -36,6 +36,7 @@ function createHarness() {
     log: (entry) => logs.push(entry),
     hub: idleHub,
     passwords: scryptPasswords,
+    mailer: null,
     clientAddress: () => "192.0.2.1",
     dashboard: () => Promise.resolve(new Response("")),
   });

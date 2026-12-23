@@ -38,6 +38,11 @@
       "simple": { "limit": 30, "period": 60 },
     },
     {
+      "name": "MAIL_LIMITER",
+      "namespace_id": "7306",
+      "simple": { "limit": 3, "period": 60 },
+    },
+    {
       "name": "PAIRING_CREATE_LIMITER",
       "namespace_id": "7302",
       "simple": { "limit": 10, "period": 60 },
@@ -53,10 +58,12 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
+  "send_email": [{ "name": "EMAIL" }],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "SERVER_NAME": "OpenDesk",
     "PUBLIC_ORIGIN": "",
+    "EMAIL_FROM": "",
     "SIGNUP": "first",
     "ROUTES": "cloudflare,coturn,direct",
     "ROUTE_TIMEOUT_MS": "",

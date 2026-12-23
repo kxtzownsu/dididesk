@@ -9,14 +9,16 @@ let admitted = Promise.withResolvers<null>();
 let removed = Promise.withResolvers<null>();
 
 beforeAll(async () => {
-  server = await startBunServerWith(contractEnvironment, (hub) => ({
-    ...hub,
-    connect: async (request, peer) => {
-      admitted.resolve(null);
-      await removed.promise;
-      return hub.connect(request, peer);
-    },
-  }));
+  server = await startBunServerWith(contractEnvironment, {
+    wrapHub: (hub) => ({
+      ...hub,
+      connect: async (request, peer) => {
+        admitted.resolve(null);
+        await removed.promise;
+        return hub.connect(request, peer);
+      },
+    }),
+  });
 });
 afterAll(() => server.stop());
 

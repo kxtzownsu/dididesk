@@ -14,6 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Link } from "../../components/link.tsx";
 import { Status, type StatusTone } from "../../components/status.tsx";
+import { HOME } from "../../lib/router.ts";
 import { isQuality, QUALITIES, type Quality } from "./quality.ts";
 
 export type ToolbarProps = {
@@ -129,7 +130,7 @@ export function Toolbar(props: ToolbarProps) {
         </NativeSelect>
         <span ref={props.exitRef}>
           <Link
-            href="/"
+            href={HOME}
             title="Disconnect"
             className={buttonVariants({ variant: "destructive", size: "sm" })}
           >

@@ -1,7 +1,7 @@
 import { Logo } from "@opendesk/ui";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { auth, expectAuth } from "../api/auth.ts";
+import { auth, expectAuth, requireSuccess } from "../api/auth.ts";
 import { getServerConfig } from "../api/config.ts";
 import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard } from "../components/page.tsx";
@@ -10,31 +10,70 @@ import { TextField } from "../components/text-field.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
 import { useTask } from "../lib/use-task.ts";
+import { CheckEmail } from "./check-email.tsx";
+import { ForgotPassword, requestReset } from "./forgot-password.tsx";
 
-type Mode = "sign-in" | "sign-up";
+type Step =
+  | { name: "sign-in" }
+  | { name: "sign-up" }
+  | { name: "forgot" }
+  | { name: "check-email"; description: string; resend: () => Promise<void> };
 
 type SignInProps = {
   name: string;
   signupAllowed: boolean;
+  sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
 };
 
 const SIGNUP_CLOSED = "Sign-up has closed on this server. Sign in with an existing account.";
 
-export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
-  const [mode, setMode] = useState<Mode>("sign-in");
+export function SignIn({ name, signupAllowed, sendsEmail, onSignupChanged }: SignInProps) {
+  const [step, setStep] = useState<Step>({ name: "sign-in" });
   const task = useTask();
-  const creating = mode === "sign-up" && signupAllowed;
+  const creating = step.name === "sign-up" && signupAllowed;
+
+  function goTo(next: Step) {
+    task.fail(null);
+    setStep(next);
+  }
+
+  function awaitConfirmation(email: string) {
+    setStep({
+      name: "check-email",
+      description: `Open the link we sent to ${email}.`,
+      resend: () => expectAuth(auth.sendVerificationEmail({ email })),
+    });
+  }
+
+  function awaitReset(email: string) {
+    setStep({
+      name: "check-email",
+      description: `If ${email} has an account, a link is on its way.`,
+      resend: () => requestReset(email),
+    });
+  }
+
+  async function signIn(email: string, password: string) {
+    const result = await auth.signIn.email({ email, password });
+    if (result.error?.code === "EMAIL_NOT_VERIFIED") {
+      await expectAuth(auth.sendVerificationEmail({ email }));
+      awaitConfirmation(email);
+      return;
+    }
+    requireSuccess(result);
+  }
 
   async function createAccount(account: { email: string; password: string; name: string }) {
     try {
       await expectAuth(auth.signUp.email(account));
     } catch (cause) {
       if ((await getServerConfig()).signup) throw cause;
-      setMode("sign-in");
+      setStep({ name: "sign-in" });
       await onSignupChanged();
       throw new UserFacingError(SIGNUP_CLOSED);
     }
+    if (sendsEmail) awaitConfirmation(account.email);
     await onSignupChanged();
   }
 
@@ -46,9 +85,15 @@ export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
     void task.run(() =>
       creating
         ? createAccount({ email, password, name: formText(form, "name").trim() })
-        : expectAuth(auth.signIn.email({ email, password })),
+        : signIn(email, password),
     );
   }
+
+  const backToSignIn = () => goTo({ name: "sign-in" });
+  if (step.name === "check-email") {
+    return <CheckEmail description={step.description} resend={step.resend} onBack={backToSignIn} />;
+  }
+  if (step.name === "forgot") return <ForgotPassword onSent={awaitReset} onBack={backToSignIn} />;
 
   return (
     <>
@@ -58,7 +103,7 @@ export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
           {creating ? <TextField label="Name" name="name" autoComplete="name" required /> : null}
           <TextField label="Email" name="email" type="email" autoComplete="username" required />
           <TextField
-            key={mode}
+            key={step.name}
             label="Password"
             name="password"
             type="password"
@@ -73,18 +118,26 @@ export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
           </PendingButton>
         </form>
       </CenteredCard>
-      {signupAllowed ? (
-        <Button
-          variant="link"
-          className="text-muted-foreground"
-          onClick={() => {
-            task.fail(null);
-            setMode(creating ? "sign-in" : "sign-up");
-          }}
-        >
-          {creating ? "Sign in instead" : "Create an account"}
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap justify-center">
+        {sendsEmail && !creating ? (
+          <Button
+            variant="link"
+            className="text-muted-foreground"
+            onClick={() => goTo({ name: "forgot" })}
+          >
+            Forgot password?
+          </Button>
+        ) : null}
+        {signupAllowed ? (
+          <Button
+            variant="link"
+            className="text-muted-foreground"
+            onClick={() => goTo({ name: creating ? "sign-in" : "sign-up" })}
+          >
+            {creating ? "Sign in instead" : "Create an account"}
+          </Button>
+        ) : null}
+      </div>
     </>
   );
 }

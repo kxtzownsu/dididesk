@@ -12,6 +12,7 @@ export const configurationSection: Section = ({ describe, test }, server) => {
         name: "Contract Desk",
         routes: ["coturn", "direct"],
         signup: true,
+        email: false,
       });
     });
 

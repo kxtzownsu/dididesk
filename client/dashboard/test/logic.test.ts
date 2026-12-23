@@ -42,6 +42,8 @@ describe("last seen", () => {
 describe("routing", () => {
   test("maps paths to screens", () => {
     expect(matchPage("/")).toEqual({ name: "machines" });
+    expect(matchPage("/machines")).toEqual({ name: "machines" });
+    expect(matchPage("/verify-email")).toEqual({ name: "verify-email" });
     expect(matchPage("/machines/abc")).toEqual({ name: "not-found" });
     expect(matchPage("/pair")).toEqual({ name: "pair" });
     expect(matchPage("/reset-password")).toEqual({ name: "reset-password" });

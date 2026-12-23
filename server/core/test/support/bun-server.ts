@@ -3,6 +3,7 @@ import { createApp } from "../../src/app.ts";
 import { scryptPasswords } from "../../src/auth/passwords.ts";
 import { readConfiguration } from "../../src/configuration.ts";
 import { createMemoryRateLimiter } from "../../src/limits/memory-limiter.ts";
+import type { Mailer } from "../../src/mail/mailer.ts";
 import type { SignalingHub } from "../../src/signaling/hub.ts";
 import type { Peer } from "../../src/signaling/peers.ts";
 import { createRoomServices } from "../../src/signaling/services.ts";
@@ -15,12 +16,13 @@ import { createTestDatabase } from "./database.ts";
 const ADDRESS_HEADER = "x-test-address";
 const dashboardFile = Bun.file(new URL("../contract/dashboard/index.html", import.meta.url));
 
-export const startBunServer: StartServer = (environment) =>
-  startBunServerWith(environment, (hub) => hub);
+export const startBunServer: StartServer = (environment) => startBunServerWith(environment);
+
+type Overrides = { wrapHub?: (hub: SignalingHub) => SignalingHub; mailer?: Mailer | null };
 
 export async function startBunServerWith(
   environment: Record<string, string>,
-  wrapHub: (hub: SignalingHub) => SignalingHub,
+  { wrapHub = (hub) => hub, mailer = null }: Overrides = {},
 ): Promise<ContractServer> {
   const services = {
     configuration: readConfiguration(environment),
@@ -35,6 +37,7 @@ export async function startBunServerWith(
     ...services,
     hub: wrapHub(hub),
     passwords: scryptPasswords,
+    mailer,
     clientAddress: (request) => request.headers.get(ADDRESS_HEADER) ?? "unknown",
     dashboard: () =>
       Promise.resolve(new Response(dashboard, { headers: { "content-type": "text/html" } })),

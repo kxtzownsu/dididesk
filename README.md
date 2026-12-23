@@ -68,6 +68,10 @@ bun run wrangler d1 execute opendesk --remote --command "DELETE FROM user"
 
 If you lose your password, `bun run reset-password` prints a link where you choose a new one.
 
+To have people confirm their address and reset their own password, turn on [Email Sending](https://developers.cloudflare.com/email-service/) for a domain in your account and set `EMAIL_FROM` to an address on it, such as `desk@example.com`. Sending to anyone but yourself needs the Workers Paid plan. Accounts made before that confirm their address the next time they sign in.
+
+The landing page in [`client/site`](client/site) can share the domain. Deploy it as its own Worker and add it to the dashboard's `wrangler.jsonc` as a service binding named `SITE`. It then answers at `/`, and the dashboard stays at `/machines`.
+
 To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
 
 ### Self-hosted
