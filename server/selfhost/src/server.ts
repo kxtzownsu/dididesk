@@ -3,6 +3,7 @@ import {
   createMemoryRateLimiter,
   createRoomServices,
   jsonLog,
+  listMachinesWithLeases,
   systemClock,
 } from "@dididesk/server";
 import { scryptPasswords } from "@dididesk/server/passwords";
@@ -49,6 +50,7 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
       return response.status === 101 ? undefined : response;
     },
   });
+  hub.resumeLeases(await listMachinesWithLeases(database));
   const stopCleanup = scheduleCleanup(database, systemClock, jsonLog);
 
   return {

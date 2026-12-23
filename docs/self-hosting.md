@@ -22,19 +22,25 @@ You run one server with Docker Compose. It serves the dashboard, the API and sig
 
    `setup.sh` writes `.env` with fresh secrets and never overwrites values you've already set. Edit `DOMAIN` and choose your routes.
 
-4. **Create your account while sign-up is open.**
+4. **Start it.**
 
    ```sh
-   SIGNUP=true docker compose up -d --build
+   docker compose up -d --build
    ```
 
-5. **Close sign-up** as soon as you've registered at `https://desk.example.com`.
+5. **Create your account** at `https://desk.example.com` straight away. The first account is yours, and sign-up closes behind it.
 
-   ```sh
-   docker compose up -d
-   ```
+## Accounts
 
-Sign-up is closed unless you open it like this, because anyone with an account can use your relay, and a new domain gets noticed quickly once its certificate is issued. To add another person later, repeat steps 4 and 5. Setting `SIGNUP=true` in `.env` leaves registration open to everyone.
+`SIGNUP` in `.env` is `first`, `open` or `closed`. To add someone, set `SIGNUP=open`, run `docker compose up -d`, let them register, then set it back to `first` and run `docker compose up -d` again. While it's `open`, anyone who finds the server can register and use your relay.
+
+If sign-up is already closed when you first visit, someone else registered before you. There's nothing of yours in the database yet, so delete it and start again:
+
+```sh
+docker compose down
+docker volume rm dididesk_data
+docker compose up -d
+```
 
 ## Ports
 

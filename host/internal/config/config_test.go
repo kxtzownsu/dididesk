@@ -1,0 +1,123 @@
+package config
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+func TestParseServer(t *testing.T) {
+	valid := map[string]string{
+		"https://Desk.Example.com":      "https://desk.example.com",
+		"https://desk.example.com/":     "https://desk.example.com",
+		"https://desk.example.com:443":  "https://desk.example.com",
+		"https://desk.example.com:8443": "https://desk.example.com:8443",
+		"http://127.0.0.1:80":           "http://127.0.0.1",
+		"http://[::1]:8080":             "http://[::1]:8080",
+		"http://[::1]":                  "http://[::1]",
+	}
+	for input, want := range valid {
+		if got, err := ParseServer(input); err != nil || got != want {
+			t.Errorf("%s became %s, %v", input, got, err)
+		}
+	}
+	for _, input := range []string{
+		"", "desk.example.com", "ftp://desk.example.com", "https://", "https://a.example/path",
+		"https://user@a.example", "https://a.example?x=1", "https://a.example#x",
+	} {
+		if got, err := ParseServer(input); err == nil {
+			t.Errorf("%q was accepted as %s", input, got)
+		}
+	}
+}
+
+func TestStateSurvivesSaveAndClear(t *testing.T) {
+	folder := Folder(filepath.Join(t.TempDir(), "nested"))
+	if state, err := folder.Load(); err != nil || state != (State{}) {
+		t.Fatalf("%+v %v", state, err)
+	}
+	want := State{Name: "Desk", StartAtLoginAsked: true}
+	for range 2 {
+		if err := folder.Save(want); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if state, err := folder.Load(); err != nil || state != want {
+		t.Fatalf("%+v %v", state, err)
+	}
+	entries, err := os.ReadDir(string(folder))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("left %v behind, %v", entries, err)
+	}
+	if info, err := entries[0].Info(); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("state is readable by others: %v %v", info.Mode(), err)
+	}
+	if err := folder.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := folder.Load(); err != nil || state != (State{}) {
+		t.Fatalf("%+v %v", state, err)
+	}
+}
+
+func TestDamagedStateIsAnError(t *testing.T) {
+	folder := Folder(t.TempDir())
+	if err := os.WriteFile(folder.statePath(), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := folder.Load(); err == nil {
+		t.Fatal("damaged state was treated as empty")
+	}
+}
+
+func TestOnlyOneHostHoldsTheFolder(t *testing.T) {
+	folder := Folder(filepath.Join(t.TempDir(), "nested"))
+	release, err := folder.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := folder.Lock(); !errors.Is(err, ErrRunning) {
+		t.Fatalf("a second lock returned %v", err)
+	}
+	if other, err := Folder(t.TempDir()).Lock(); err != nil {
+		t.Fatalf("another folder is locked too: %v", err)
+	} else if err := other(); err != nil {
+		t.Fatal(err)
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	again, err := folder.Lock()
+	if err != nil {
+		t.Fatalf("the lock was not released: %v", err)
+	}
+	if err := again(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLogsRotateAndStayPrivate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "logs", "host.log")
+	write := func(size int) {
+		t.Helper()
+		file, err := OpenLog(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = file.Write(make([]byte, size))
+		if err := errors.Join(err, file.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(maxLogBytes)
+	write(1)
+	write(2)
+	for name, want := range map[string]int64{path: 2, path + ".old": maxLogBytes + 1} {
+		info, err := os.Stat(name)
+		if err != nil || info.Size() != want || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s: %+v, %v", name, info, err)
+		}
+	}
+}

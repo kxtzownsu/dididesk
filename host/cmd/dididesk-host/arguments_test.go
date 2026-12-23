@@ -1,0 +1,71 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"flag"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lucideproxy/opendesk/host/internal/app"
+)
+
+func TestNoArgumentsRunTheMenuBarApp(t *testing.T) {
+	parsed, err := parse(nil, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := parsed.options
+	if parsed.command != commandRun || options.Headless || !options.StartAtLogin ||
+		options.Source != app.SourceScreen || options.Input != app.InputNative || options.Name == "" {
+		t.Fatalf("parsed %+v", parsed)
+	}
+	if !filepath.IsAbs(string(options.Folder)) {
+		t.Fatalf("the config folder %s depends on the working directory", options.Folder)
+	}
+}
+
+func TestFlagsAreRead(t *testing.T) {
+	folder := t.TempDir()
+	parsed, err := parse([]string{
+		"pair", "--server", "https://Desk.example.com/", "--config-dir", folder, "--source", "pattern",
+		"--input", "log", "--name", "Büro", "--headless", "--log-level", "debug",
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := app.Options{
+		Folder: parsed.options.Folder, Server: "https://desk.example.com", Name: "Büro",
+		Source: app.SourcePattern, Input: app.InputLog, Headless: true,
+	}
+	if parsed.command != commandPair || parsed.logLevel != slog.LevelDebug || parsed.options != want ||
+		string(want.Folder) != folder {
+		t.Fatalf("parsed %+v", parsed)
+	}
+}
+
+func TestBadArgumentsAreRefused(t *testing.T) {
+	for _, arguments := range []string{
+		"start", "run extra", "--source camera", "--input mouse", "--server desk.example.com", "--name=", "--log-level loud",
+		"--unknown",
+	} {
+		if parsed, err := parse(strings.Fields(arguments), io.Discard); err == nil {
+			t.Errorf("%q parsed to %+v", arguments, parsed)
+		}
+	}
+}
+
+func TestHelpDocumentsTheOutput(t *testing.T) {
+	var output bytes.Buffer
+	if _, err := parse([]string{"--help"}, &output); !errors.Is(err, flag.ErrHelp) {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"DIDIDESK_PAIRING_CODE", "DIDIDESK_RECOVERY_CODE", "made up", "input.jsonl", "-headless"} {
+		if !strings.Contains(output.String(), text) {
+			t.Errorf("help lacks %s", text)
+		}
+	}
+}

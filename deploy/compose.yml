@@ -11,7 +11,6 @@ services:
     env_file: .env
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
-      SIGNUP: ${SIGNUP:-false}
       DIDIDESK_TRUSTED_PROXIES: 172.30.57.2
       COTURN_URLS: ${TURN_DOMAIN:+turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=udp,turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=tcp,turns:${TURN_DOMAIN}:${TURN_TLS_PORT:-5349}?transport=tcp}
       COTURN_SECRET: ${TURN_DOMAIN:+${COTURN_SECRET}}

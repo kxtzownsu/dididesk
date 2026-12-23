@@ -4,7 +4,6 @@ package darwin
 
 /*
 #cgo CFLAGS: -mmacosx-version-min=13.0 -fobjc-arc -Wall
-#cgo LDFLAGS: -mmacosx-version-min=13.0
 #cgo LDFLAGS: -framework AppKit -framework CoreGraphics -framework CoreFoundation
 #include "native.h"
 */
