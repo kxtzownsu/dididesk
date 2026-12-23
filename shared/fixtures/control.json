@@ -69,7 +69,8 @@
     {
       "type": "cursor",
       "mode": "shape",
-      "id": 3
+      "id": 3,
+      "displayWidth": 1512
     },
     {
       "type": "cursor",
@@ -121,7 +122,19 @@
   "invalidFromHost": [
     {
       "type": "cursor",
-      "mode": "shape"
+      "mode": "shape",
+      "displayWidth": 1512
+    },
+    {
+      "type": "cursor",
+      "mode": "shape",
+      "id": 3
+    },
+    {
+      "type": "cursor",
+      "mode": "shape",
+      "id": 3,
+      "displayWidth": 0
     },
     {
       "type": "cursor",
@@ -130,7 +143,8 @@
     {
       "type": "cursor",
       "mode": "shape",
-      "id": -1
+      "id": -1,
+      "displayWidth": 1512
     },
     {
       "type": "cursor-shape",

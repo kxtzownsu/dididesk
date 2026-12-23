@@ -61,7 +61,7 @@ export async function buildSignalingFixtures() {
     { ...request, iceServers },
     { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },
     { type: "session.candidate", ...session, attempt: 1, candidate },
-    { type: "session.end", ...session, code: "viewer-left" },
+    { type: "session.end", ...session, attempt: 1, code: "viewer-left" },
   ];
   const toViewer: SignalingMessage[] = [
     { ...ready, role: "viewer" },
@@ -84,12 +84,21 @@ export async function buildSignalingFixtures() {
       signature: offer,
     },
     { type: "session.candidate", ...session, attempt: 1, candidate: null },
-    { type: "session.reject", ...session, code: "busy" },
-    { type: "session.end", ...session, code: "access-removed" },
+    { type: "session.reject", ...session, attempt: 1, code: "busy" },
+    { type: "session.end", ...session, attempt: 1, code: "access-removed" },
   ];
   const invalid: Case[] = [
     { name: "unknown type", to: "host", message: { type: "session.unknown", ...session } },
-    { name: "missing session", to: "host", message: { type: "session.end", code: "viewer-left" } },
+    {
+      name: "missing session",
+      to: "host",
+      message: { type: "session.end", attempt: 1, code: "viewer-left" },
+    },
+    {
+      name: "end without an attempt",
+      to: "host",
+      message: { type: "session.end", ...session, code: "viewer-left" },
+    },
     { name: "zero attempt", to: "host", message: { ...request, attempt: 0 } },
     { name: "fractional attempt", to: "host", message: { ...request, attempt: 1.5 } },
     { name: "unknown route", to: "host", message: { ...request, route: "carrier-pigeon" } },
@@ -103,12 +112,12 @@ export async function buildSignalingFixtures() {
     {
       name: "short session id",
       to: "viewer",
-      message: { type: "session.reject", sessionId: "short", code: "busy" },
+      message: { type: "session.reject", sessionId: "short", attempt: 1, code: "busy" },
     },
     {
       name: "unknown reject code",
       to: "viewer",
-      message: { type: "session.reject", ...session, code: "x" },
+      message: { type: "session.reject", ...session, attempt: 1, code: "x" },
     },
     {
       name: "key with stray bits",
@@ -165,7 +174,7 @@ export function buildControlFixtures() {
     { type: "stats", fps: 59.9, kbps: 18000, encodeMs: 4.2 },
     { type: "notice", code: "screen-permission-missing" },
     cursorShape,
-    { type: "cursor", mode: "shape", id: 3 },
+    { type: "cursor", mode: "shape", id: 3, displayWidth: 1512 },
     { type: "cursor", mode: "hidden" },
     { type: "cursor", mode: "video" },
   ];
@@ -179,9 +188,11 @@ export function buildControlFixtures() {
     { type: "display", width: 1, height: 1 },
   ];
   const invalidFromHost = [
-    { type: "cursor", mode: "shape" },
+    { type: "cursor", mode: "shape", displayWidth: 1512 },
+    { type: "cursor", mode: "shape", id: 3 },
+    { type: "cursor", mode: "shape", id: 3, displayWidth: 0 },
     { type: "cursor", mode: "local" },
-    { type: "cursor", mode: "shape", id: -1 },
+    { type: "cursor", mode: "shape", id: -1, displayWidth: 1512 },
     { ...cursorShape, width: 0 },
     { ...cursorShape, hotspotX: -1 },
     { ...cursorShape, image: "R0lGODlhAQABAAAAACw=" },

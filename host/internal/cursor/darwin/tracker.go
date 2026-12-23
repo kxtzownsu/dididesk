@@ -43,7 +43,7 @@ func (t *tracker) read() (cursor.State, error) {
 		t.untilFull = restingReadsPerFullRead
 	}
 	t.untilFull--
-	return cursor.State{Shape: t.shape, X: x, Y: y}, nil
+	return cursor.State{Shape: t.shape, X: x, Y: y, DisplayWidth: t.screen.width}, nil
 }
 
 func (d display) contains(p point) bool {

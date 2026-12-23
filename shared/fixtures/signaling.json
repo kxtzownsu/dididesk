@@ -79,6 +79,7 @@
     {
       "type": "session.end",
       "sessionId": "session_0123456789AB",
+      "attempt": 1,
       "code": "viewer-left"
     }
   ],
@@ -143,11 +144,13 @@
     {
       "type": "session.reject",
       "sessionId": "session_0123456789AB",
+      "attempt": 1,
       "code": "busy"
     },
     {
       "type": "session.end",
       "sessionId": "session_0123456789AB",
+      "attempt": 1,
       "code": "access-removed"
     }
   ],
@@ -165,6 +168,16 @@
       "to": "host",
       "message": {
         "type": "session.end",
+        "attempt": 1,
+        "code": "viewer-left"
+      }
+    },
+    {
+      "name": "end without an attempt",
+      "to": "host",
+      "message": {
+        "type": "session.end",
+        "sessionId": "session_0123456789AB",
         "code": "viewer-left"
       }
     },
@@ -306,6 +319,7 @@
       "message": {
         "type": "session.reject",
         "sessionId": "short",
+        "attempt": 1,
         "code": "busy"
       }
     },
@@ -315,6 +329,7 @@
       "message": {
         "type": "session.reject",
         "sessionId": "session_0123456789AB",
+        "attempt": 1,
         "code": "x"
       }
     },

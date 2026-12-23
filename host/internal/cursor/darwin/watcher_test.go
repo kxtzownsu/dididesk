@@ -27,7 +27,7 @@ func TestTheFirstStateArrivesAtOnceAndOnlyChangesFollow(t *testing.T) {
 	mac := newFakeMac()
 	withWatch(t, mac, func(t *testing.T, w *watch) {
 		first := w.only()
-		if first.X != 0.25 || first.Y != 0.5 || first.Shape == nil {
+		if first.X != 0.25 || first.Y != 0.5 || first.DisplayWidth != 1000 || first.Shape == nil {
 			t.Fatalf("first state %+v", first)
 		}
 		if shape := first.Shape; shape.Width != 8 || shape.Height != 8 || shape.HotspotX != 1 || shape.HotspotY != 2 {
@@ -41,6 +41,18 @@ func TestTheFirstStateArrivesAtOnceAndOnlyChangesFollow(t *testing.T) {
 		w.pass(settle)
 		if moved := w.only(); moved.X != 0.5 || moved.Shape != first.Shape {
 			t.Errorf("after moving: %+v, first %+v", moved, first)
+		}
+	})
+}
+
+func TestAResizedDisplayReportsItsNewWidth(t *testing.T) {
+	mac := newFakeMac()
+	withWatch(t, mac, func(t *testing.T, w *watch) {
+		shape := w.only().Shape
+		mac.screen.width = 2000
+		w.pass(settle)
+		if resized := w.only(); resized.DisplayWidth != 2000 || resized.X != 0.125 || resized.Shape != shape {
+			t.Errorf("after resizing: %+v", resized)
 		}
 	})
 }

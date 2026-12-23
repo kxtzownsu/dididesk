@@ -102,10 +102,10 @@ A viewer keeps its socket open for the whole session. When it closes, the server
 | `session.offer`     | host   | viewer | `sessionId`, `attempt`, `sdp`, `challenge`, `signature`                                                                               |
 | `session.answer`    | viewer | host   | `sessionId`, `attempt`, `sdp`, `signature`                                                                                            |
 | `session.candidate` | both   | both   | `sessionId`, `attempt`, `candidate` or `null`                                                                                         |
-| `session.reject`    | host   | viewer | `sessionId`, `code`                                                                                                                   |
-| `session.end`       | both   | both   | `sessionId`, `code`                                                                                                                   |
+| `session.reject`    | host   | viewer | `sessionId`, `attempt`, `code`                                                                                                        |
+| `session.end`       | both   | both   | `sessionId`, `attempt`, `code`                                                                                                        |
 
-Receivers ignore messages for an unknown `sessionId` or an old `attempt`.
+Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The server does the same, so a late `session.end` for a failed attempt can't end the next one. The exception is a `session.end` with `access-removed`, which ends the session whatever its `attempt`.
 
 ### Signed descriptions
 
@@ -153,16 +153,16 @@ The host drops pointer packets that are not newer than the last one, comparing s
 
 The viewer can draw the cursor itself, so the pointer moves without waiting for the video. It asks for this with `cursor: "local"` in the `video` part of `session.request`. The default is `"video"`, which keeps the cursor in the picture.
 
-| Message        | Fields                                                                                                                                               |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cursor-shape` | `id`, `width`, `height`, `hotspotX`, `hotspotY` in display points, and `image`, a PNG in base64 of at most 49152 characters and 1024 pixels per side |
-| `cursor`       | `mode`: `shape` with the `id` to show, `hidden` when no cursor is on the display, or `video` when the cursor is part of the picture again            |
+| Message        | Fields                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursor-shape` | `id`, `width`, `height`, `hotspotX`, `hotspotY` in display points, and `image`, a PNG in base64 of at most 49152 characters and 1024 pixels per side                                        |
+| `cursor`       | `mode`: `shape` with the `id` to show and `displayWidth`, the display's width in points, `hidden` when no cursor is on the display, or `video` when the cursor is part of the picture again |
 
 - The host sends each `cursor-shape` before the first `cursor` that uses it. Both sides remember the last 32 shapes sent, oldest dropped first, and the host sends a dropped shape again under a new `id`.
 - Until the first `cursor` message arrives, the viewer assumes the cursor is in the video. A host that can't read the system cursor stays in that mode, and one that loses access mid-session puts the cursor back in the video and sends `video`.
 - The host reports the real cursor position with absolute packets on the `pointer` channel. It sends them when the position changes, at most 60 times a second, and repeats the last one every 500 ms because packets can be lost.
 - While the viewer controls the pointer in absolute mode, it shows the shape as its own mouse cursor. When it only watches, when the pointer is locked, or when the local pointer is outside the video, it draws the shape at the reported position.
-- The viewer always draws a shape at the `width` and `height` from the message and clips it to the video.
+- The viewer always draws a shape at the `width` and `height` from the message and clips it to the video. It scales both by the shown video width divided by `displayWidth`, and the host sends a new `cursor` when that width changes.
 
 ## Timing code
 

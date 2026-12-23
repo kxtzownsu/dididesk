@@ -16,9 +16,10 @@ type Shape struct {
 }
 
 type State struct {
-	Shape *Shape
-	X     float64
-	Y     float64
+	Shape        *Shape
+	X            float64
+	Y            float64
+	DisplayWidth float64
 }
 
 type Watcher interface {

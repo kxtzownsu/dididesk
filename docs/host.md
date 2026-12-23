@@ -19,6 +19,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `changed` is called from one goroutine, first with the current state and then on every change.
 - `Shape` keeps the same pointer while the cursor looks the same. It's nil when the cursor is hidden or on another display.
 - `X` and `Y` use the same 0 to 1 range as `MoveTo`.
+- `DisplayWidth` is the main display's width in points, and is set even when `Shape` is nil.
 
 ## Input
 

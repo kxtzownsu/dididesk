@@ -45,6 +45,7 @@ export const MAX_CURSOR_SHAPES = 32;
 export const MAX_CURSOR_PIXELS = 1024;
 const CursorId = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647));
 const CursorLength = v.pipe(v.number(), v.gtValue(0), v.maxValue(512));
+const DisplayPoints = v.pipe(v.number(), v.minValue(1), v.maxValue(65_535));
 const CursorOffset = v.pipe(v.number(), v.minValue(0), v.maxValue(512));
 
 function hasSafePngSize(image: string): boolean {
@@ -72,7 +73,12 @@ export const CursorShapeMessage = v.object({
   ),
 });
 export const CursorMessage = v.variant("mode", [
-  v.object({ type: v.literal("cursor"), mode: v.literal("shape"), id: CursorId }),
+  v.object({
+    type: v.literal("cursor"),
+    mode: v.literal("shape"),
+    id: CursorId,
+    displayWidth: DisplayPoints,
+  }),
   v.object({ type: v.literal("cursor"), mode: v.picklist(["hidden", "video"]) }),
 ]);
 

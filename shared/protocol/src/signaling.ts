@@ -105,12 +105,14 @@ export const SessionCandidate = v.object({
 export const SessionReject = v.object({
   type: v.literal("session.reject"),
   sessionId: Id,
+  attempt: Attempt,
   code: RejectCode,
 });
 
 export const SessionEnd = v.object({
   type: v.literal("session.end"),
   sessionId: Id,
+  attempt: Attempt,
   code: EndCode,
 });
 
