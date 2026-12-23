@@ -22,6 +22,7 @@ type Event struct {
 	Button *int     `json:"button,omitempty"`
 	Code   string   `json:"code,omitempty"`
 	Down   *bool    `json:"down,omitempty"`
+	Text   string   `json:"text,omitempty"`
 }
 
 type Injector struct {
@@ -60,6 +61,8 @@ func (i *Injector) Wheel(dx, dy float64) error { return i.log(Event{Type: "wheel
 func (i *Injector) Key(code string, down bool) error {
 	return i.log(Event{Type: "key", Code: code, Down: &down})
 }
+
+func (i *Injector) Text(text string) error { return i.log(Event{Type: "text", Text: text}) }
 
 func (i *Injector) Close() error { return errors.Join(i.log(Event{Type: "close"}), i.file.Close()) }
 

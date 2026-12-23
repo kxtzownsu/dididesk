@@ -192,6 +192,7 @@ const cursorShape = {
 export function buildControlFixtures() {
   const fromViewer: ControlFromViewer[] = [
     { type: "key", code: "KeyA", down: true },
+    { type: "text", text: "Zoë 👋🏽" },
     { type: "button", button: 0, down: true, x: 32768, y: 16384 },
     { type: "button", button: 2, down: false },
     { type: "wheel", dx: 0, dy: -120.5 },
@@ -212,6 +213,9 @@ export function buildControlFixtures() {
   const invalidFromViewer = [
     { type: "key", code: "Key A", down: true },
     { type: "key", code: "KeyA" },
+    { type: "text", text: "" },
+    { type: "text", text: "one\ntwo" },
+    { type: "text", text: "a".repeat(257) },
     { type: "button", button: 9, down: true },
     { type: "button", button: 0, down: true, x: 70000, y: 0 },
     { type: "wheel", dx: "1", dy: 0 },

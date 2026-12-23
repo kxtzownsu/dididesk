@@ -5,6 +5,8 @@ package darwin
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -230,5 +232,37 @@ func TestUnknownCodeIsRejected(t *testing.T) {
 	}
 	if len(mac.take()) != 0 {
 		t.Error("an unknown code posted an event")
+	}
+}
+
+func TestTextIsTypedAsWritten(t *testing.T) {
+	injector, mac := newTestInjector(t)
+	must(t, injector.Key("ShiftLeft", true))
+	mac.take()
+	must(t, injector.Text("Zoë 👋🏽"))
+	posted := mac.take()
+	if len(posted) != 2 || posted[0].kind != keyDown || posted[1].kind != keyUp {
+		t.Fatalf("posted %+v", posted)
+	}
+	for _, event := range posted {
+		if event.text != "Zoë 👋🏽" || event.flags != 0 {
+			t.Errorf("typed %q with flags %#x", event.text, event.flags)
+		}
+	}
+}
+
+func TestLongTextIsSplitBetweenCharacters(t *testing.T) {
+	injector, mac := newTestInjector(t)
+	text := strings.Repeat("a", 19) + "👋" + strings.Repeat("b", 30)
+	must(t, injector.Text(text))
+	var typed []string
+	for _, event := range mac.take() {
+		if event.kind == keyDown {
+			typed = append(typed, event.text)
+		}
+	}
+	want := []string{strings.Repeat("a", 19), "👋" + strings.Repeat("b", 18), strings.Repeat("b", 12)}
+	if !slices.Equal(typed, want) {
+		t.Errorf("typed %q, want %q", typed, want)
 	}
 }

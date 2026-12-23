@@ -74,6 +74,22 @@ func (i *Injector) key(code string, down bool) error {
 	return nil
 }
 
+func (i *Injector) Text(text string) error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := i.ready(); err != nil {
+		return err
+	}
+	for _, units := range textChunks(text) {
+		for _, down := range []bool{true, false} {
+			if err := i.post(i.source.text(units, down)); err != nil {
+				return fmt.Errorf("text: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
 func (i *Injector) flags() uint64 {
 	var flags uint64
 	if i.capsLock {

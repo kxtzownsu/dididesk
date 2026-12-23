@@ -109,3 +109,9 @@ func TestInjectorErrorsAreReported(t *testing.T) {
 		t.Fatalf("reported %v", *reports)
 	}
 }
+
+func TestTextIsPassedOnAsWritten(t *testing.T) {
+	remote, injector, _ := attached(t)
+	remote.handleControl(protocol.Text{Text: "Zoë 👋🏽"})
+	expectEvents(t, injector, "text Zoë 👋🏽")
+}

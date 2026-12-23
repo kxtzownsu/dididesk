@@ -7,13 +7,19 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/protocol/fields"
 )
 
-const pointerRange = 65_535
+const (
+	pointerRange  = 65_535
+	maxTextLength = 256
+)
 
 var (
 	keyCodePattern = regexp.MustCompile(`^[A-Za-z0-9]{1,32}$`)
 
+	textPattern = regexp.MustCompile(`^\P{Cc}+$`)
+
 	controlFromViewer = parsers{
 		"key":      parseKey,
+		"text":     parseText,
 		"button":   parseButton,
 		"wheel":    parseWheel,
 		"release":  parseRelease,
@@ -40,6 +46,10 @@ func (p Position) Fractions() (x, y float64) {
 type Key struct {
 	Code string `json:"code"`
 	Down bool   `json:"down"`
+}
+
+type Text struct {
+	Text string `json:"text"`
 }
 
 type Button struct {
@@ -94,6 +104,7 @@ type Notice struct {
 }
 
 func (Key) Type() string      { return "key" }
+func (Text) Type() string     { return "text" }
 func (Button) Type() string   { return "button" }
 func (Wheel) Type() string    { return "wheel" }
 func (Release) Type() string  { return "release" }
@@ -110,6 +121,14 @@ func ParseControlFromHost(data []byte) (Message, error) { return controlFromHost
 
 func parseKey(r *fields.Reader) Message {
 	return Key{Code: r.Match("code", keyCodePattern), Down: r.Bool("down")}
+}
+
+func parseText(r *fields.Reader) Message {
+	text := r.Match("text", textPattern)
+	if fields.Length(text) > maxTextLength {
+		r.Fail("text", "is too long")
+	}
+	return Text{Text: text}
 }
 
 func parseButton(r *fields.Reader) Message {

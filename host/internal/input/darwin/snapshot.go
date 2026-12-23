@@ -7,6 +7,8 @@ package darwin
 */
 import "C"
 
+import "unicode/utf16"
+
 const (
 	keyDown       = C.kCGEventKeyDown
 	keyUp         = C.kCGEventKeyUp
@@ -27,6 +29,7 @@ type snapshot struct {
 	scrollX        int
 	scrollY        int
 	media          int
+	text           string
 }
 
 func takeSnapshot(event eventRef) snapshot {
@@ -41,6 +44,7 @@ func takeSnapshot(event eventRef) snapshot {
 	case keyDown, keyUp, flagsChanged:
 		taken.keyCode = field(C.kCGKeyboardEventKeycode)
 		taken.repeat = field(C.kCGKeyboardEventAutorepeat) != 0
+		taken.text = eventText(event)
 	case scrolled:
 		taken.scrollY = field(C.kCGScrollWheelEventPointDeltaAxis1)
 		taken.scrollX = field(C.kCGScrollWheelEventPointDeltaAxis2)
@@ -54,4 +58,11 @@ func takeSnapshot(event eventRef) snapshot {
 		taken.deltaY = field(C.kCGMouseEventDeltaY)
 	}
 	return taken
+}
+
+func eventText(event eventRef) string {
+	var units [64]uint16
+	var length C.UniCharCount
+	C.CGEventKeyboardGetUnicodeString(event, C.UniCharCount(len(units)), &length, (*C.UniChar)(&units[0]))
+	return string(utf16.Decode(units[:length]))
 }

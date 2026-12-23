@@ -8,7 +8,10 @@ package darwin
 */
 import "C"
 
-import "errors"
+import (
+	"errors"
+	"unicode/utf16"
+)
 
 type eventRef = C.CGEventRef
 
@@ -37,6 +40,8 @@ type mouseEvent struct {
 	deltaX, deltaY int
 	flags          uint64
 }
+
+const maxTextUnits = 20
 
 var errEventCreation = errors.New("CoreGraphics could not create the event")
 
@@ -69,6 +74,31 @@ func (s eventSource) keyboard(key uint16, down, repeat bool, modifiers uint64, i
 		C.CGEventSetIntegerValueField(event, C.kCGKeyboardEventAutorepeat, 1)
 	}
 	return event, nil
+}
+
+func (s eventSource) text(units []uint16, down bool) (eventRef, error) {
+	event, err := s.keyboard(0, down, false, 0, false)
+	if err != nil {
+		return 0, err
+	}
+	C.CGEventKeyboardSetUnicodeString(event, C.UniCharCount(len(units)), (*C.UniChar)(&units[0]))
+	return event, nil
+}
+
+func textChunks(text string) [][]uint16 {
+	var chunks [][]uint16
+	var chunk []uint16
+	for _, character := range text {
+		units := utf16.AppendRune(nil, character)
+		if len(chunk)+len(units) > maxTextUnits {
+			chunks, chunk = append(chunks, chunk), nil
+		}
+		chunk = append(chunk, units...)
+	}
+	if len(chunk) > 0 {
+		chunks = append(chunks, chunk)
+	}
+	return chunks
 }
 
 func (s eventSource) mouse(m mouseEvent) (eventRef, error) {

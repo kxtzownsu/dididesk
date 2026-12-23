@@ -10,6 +10,12 @@ export const KeyMessage = v.object({
   down: v.boolean(),
 });
 
+export const MAX_TEXT_LENGTH = 256;
+export const TextMessage = v.object({
+  type: v.literal("text"),
+  text: v.pipe(v.string(), v.maxLength(MAX_TEXT_LENGTH), v.regex(/^\P{Cc}+$/u)),
+});
+
 export const ButtonMessage = v.object({
   type: v.literal("button"),
   button: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
@@ -84,6 +90,7 @@ export const CursorMessage = v.variant("mode", [
 
 export const ControlFromViewer = v.variant("type", [
   KeyMessage,
+  TextMessage,
   ButtonMessage,
   WheelMessage,
   ReleaseMessage,
