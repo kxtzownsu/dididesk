@@ -4,7 +4,7 @@ import { createDurableHub } from "./durable-hub.ts";
 import type { WorkerEnvironment } from "./environment.ts";
 import { createMailer } from "./mailer.ts";
 import { createServices } from "./services.ts";
-import { belongsToSite, redirectFromWorkersDev } from "./site.ts";
+import { belongsToSite, redirectToPublicOrigin } from "./site.ts";
 
 export { MachineRoom } from "./machine-room.ts";
 
@@ -12,7 +12,7 @@ export default {
   async fetch(request, environment) {
     const url = new URL(request.url);
     const services = createServices(environment);
-    const redirect = redirectFromWorkersDev(url, services.configuration.publicOrigin);
+    const redirect = redirectToPublicOrigin(url, services.configuration.publicOrigin);
     if (redirect) return redirect;
     if (environment.SITE && belongsToSite(url.pathname)) return environment.SITE.fetch(request);
     const app = createApp({

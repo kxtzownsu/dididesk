@@ -54,10 +54,6 @@ pre {
   .cards > * {
     grid-column: span 6;
   }
-
-  .cards > #platforms {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (min-width: 1008px) {

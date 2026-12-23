@@ -63,7 +63,7 @@ describe("home page", () => {
 
   test("says what its pictures of the product show", () => {
     const described = [...open("home").querySelectorAll("img")].map(({ alt }) => alt);
-    expect(described.filter(Boolean)).toHaveLength(3);
+    expect(described.filter(Boolean)).toHaveLength(2);
   });
 
   test("shows the interactive parts before any script runs", () => {

@@ -34,3 +34,11 @@ test("the workers.dev address sends people to the real one and leaves the api al
   expect(response.headers.get("location")).toBe(`${ORIGIN}/pair?x=1`);
   expect((await open(`${old}/api/health`, { SITE })).response.status).toBe(200);
 });
+
+test("plain http moves to https before anything is served", async () => {
+  for (const path of ["/", "/machines", "/api/config"]) {
+    const { response } = await open(`http://opendesk.example${path}`, { SITE });
+    expect(response.status, path).toBe(308);
+    expect(response.headers.get("location")).toBe(`${ORIGIN}${path}`);
+  }
+});
