@@ -7,7 +7,7 @@
   "scripts": {
     "e2e": "bun run.ts",
     "typecheck": "tsc -p .",
-    "test": "bun test probe && cd turn && go test ./..."
+    "test": "bun test probe lib && cd turn && go test ./..."
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

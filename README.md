@@ -121,7 +121,7 @@ This runs formatting, lint, the no-comments rule, type checks, TypeScript and Go
 
 ```sh
 bun run --filter @opendesk/client test:browser
-bun run --filter @opendesk/e2e e2e
+bun run e2e
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup details.
