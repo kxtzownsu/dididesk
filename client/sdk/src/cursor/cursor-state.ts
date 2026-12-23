@@ -16,6 +16,7 @@ export class CursorState {
   onChange: () => void = () => undefined;
   private readonly shapes = new Map<number, CursorShape>();
   private currentAppearance: CursorAppearance = { mode: "video" };
+  private lastDisplayWidth: number | null = null;
   private currentPosition: (Point & { sequence: number }) | null = null;
 
   get appearance(): CursorAppearance {
@@ -26,12 +27,17 @@ export class CursorState {
     return this.currentPosition;
   }
 
+  get displayWidth(): number | null {
+    return this.lastDisplayWidth;
+  }
+
   receive(message: ControlFromHost): void {
     if (message.type === "cursor-shape") {
       this.remember(message.id, toCursorShape(message));
       return;
     }
     if (message.type !== "cursor") return;
+    if (message.mode === "shape") this.lastDisplayWidth = message.displayWidth;
     this.currentAppearance =
       message.mode === "shape"
         ? {

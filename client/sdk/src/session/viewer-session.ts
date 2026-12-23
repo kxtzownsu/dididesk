@@ -7,6 +7,7 @@ import { delay } from "../delay.ts";
 import { Emitter } from "../emitter.ts";
 import { OpenDeskError, toOpenDeskError } from "../errors.ts";
 import type { Size } from "../input/content-box.ts";
+import type { KeyboardState, ModifierKey } from "../input/screen-keyboard.ts";
 import { claimSurface } from "../input/surface-claim.ts";
 import { supportedCodecs } from "../media/codecs.ts";
 import { Playback } from "../media/playback.ts";
@@ -30,6 +31,7 @@ export type SessionEvents = {
   stats: SessionStats;
   display: Size;
   notice: { code: NoticeCode };
+  keyboard: KeyboardState;
   error: OpenDeskError;
 };
 
@@ -74,6 +76,22 @@ export class ViewerSession {
   updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void {
     this.settings = resolveSettings(settings, this.settings);
     this.peerChannels?.sendControl(toSettingsMessage(this.settings));
+  }
+
+  openKeyboard(): void {
+    this.live?.keyboard?.open();
+  }
+
+  closeKeyboard(): void {
+    this.live?.keyboard?.close();
+  }
+
+  pressKey(code: string): void {
+    this.live?.keyboard?.press(code);
+  }
+
+  toggleModifier(modifier: ModifierKey): void {
+    this.live?.keyboard?.toggleModifier(modifier);
   }
 
   close(): void {
@@ -165,6 +183,7 @@ export class ViewerSession {
       display: () => this.display,
       statsIntervalMs: this.timing.statsIntervalMs,
       emitStats: (stats) => this.publish(stats),
+      keyboardChanged: (state) => this.events.emit("keyboard", state),
       report: (error) => this.events.emit("error", toOpenDeskError(error)),
     });
     const relayed = report !== null && isRelayed(report);

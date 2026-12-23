@@ -5,6 +5,8 @@ export {
   type ErrorCode,
   type GetGrant,
   type GrantRequest,
+  type KeyboardState,
+  type ModifierKey,
   type NoticeCode,
   OpenDeskError,
   type Route,

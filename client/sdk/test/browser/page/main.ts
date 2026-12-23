@@ -1,7 +1,13 @@
 import type { ControlFromViewer, PointerPacket } from "@opendesk/protocol";
 import { generateSigningKey, randomId, signGrant, type SigningKey } from "@opendesk/grants";
 import { openDevice } from "../../../src/device/index.ts";
-import { connect, type Session, type SessionState, type SessionStats } from "../../../src/index.ts";
+import {
+  connect,
+  type KeyboardState,
+  type Session,
+  type SessionState,
+  type SessionStats,
+} from "../../../src/index.ts";
 import { FakeHost } from "./fake-host.ts";
 import { createTestCursor, CURSOR } from "./test-picture.ts";
 
@@ -14,6 +20,7 @@ export type Snapshot = {
   packets: PointerPacket[];
   ends: string[];
   violations: string[];
+  keyboard: KeyboardState[];
   answersVerified: number;
   video: { time: number; width: number; height: number; muted: boolean; color: number[] };
 };
@@ -29,18 +36,24 @@ const surface = find("surface", HTMLDivElement);
 
 class Harness {
   readonly openDevice = openDevice;
+  vibrations = 0;
   private host: FakeHost | null = null;
   private session: Session | null = null;
   private viewerKey = "";
   private readonly states: string[] = [];
   private readonly errors: string[] = [];
   private readonly violations: string[] = [];
+  private readonly keyboard: KeyboardState[] = [];
   private stats: SessionStats | null = null;
 
   constructor() {
     document.addEventListener("securitypolicyviolation", ({ violatedDirective }) => {
       this.violations.push(violatedDirective);
     });
+    navigator.vibrate = () => {
+      this.vibrations += 1;
+      return true;
+    };
   }
 
   async start(serverPath: string, permissions: ("view" | "control")[]): Promise<void> {
@@ -63,6 +76,12 @@ class Harness {
     this.session.on("stats", (stats) => {
       this.stats = stats;
     });
+    this.session.on("keyboard", (state) => this.keyboard.push(state));
+  }
+
+  get viewer(): Session {
+    if (!this.session) throw new Error("the session has not started");
+    return this.session;
   }
 
   onState(wanted: string, listener: () => void): void {
@@ -89,6 +108,10 @@ class Harness {
     this.host?.dropPeer();
   }
 
+  forgetInput(): void {
+    this.host?.forgetInput();
+  }
+
   close(): void {
     this.session?.close();
   }
@@ -105,6 +128,7 @@ class Harness {
       packets: host.packets,
       ends: host.ends,
       violations: this.violations,
+      keyboard: this.keyboard,
       answersVerified: host.answersVerified,
       video: {
         time: video.currentTime,

@@ -50,6 +50,16 @@ export class PointerTracker {
     this.syncButtons(event.buttons);
   }
 
+  moveTo(position: Point): void {
+    this.position = position;
+    this.pacer.request();
+  }
+
+  hold(buttons: number, position = this.position): void {
+    this.position = position;
+    this.syncButtons(buttons);
+  }
+
   releaseUnlessLocked(): void {
     if (this.isLocked) return;
     for (const { mask, button } of BUTTONS) {

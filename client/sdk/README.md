@@ -59,19 +59,50 @@ session.close();
 | `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                         |
 | `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps`. Change the last two with `updateSettings` |
 
-| Event     | Value                                                                              |
-| --------- | ---------------------------------------------------------------------------------- |
-| `state`   | `connecting`, `connected`, `reconnecting` or `closed`, each with its details       |
-| `stats`   | Once a second: round trip, frame rate, bitrate, loss, buffering, decode time, size |
-| `display` | The size of the picture the host sends                                             |
-| `notice`  | A problem on the host, such as `input-permission-missing`                          |
-| `error`   | An `OpenDeskError` with a `code`                                                   |
+| Event      | Value                                                                              |
+| ---------- | ---------------------------------------------------------------------------------- |
+| `state`    | `connecting`, `connected`, `reconnecting` or `closed`, each with its details       |
+| `stats`    | Once a second: round trip, frame rate, bitrate, loss, buffering, decode time, size |
+| `display`  | The size of the picture the host sends                                             |
+| `notice`   | A problem on the host, such as `input-permission-missing`                          |
+| `error`    | An `OpenDeskError` with a `code`                                                   |
+| `keyboard` | `open`, and the `modifiers` waiting for the next key                               |
 
 `on` returns a function that removes the listener.
+
+## Phones and tablets
+
+Touch works on the input element without any setup:
+
+| Gesture                | On the computer                         |
+| ---------------------- | --------------------------------------- |
+| Tap, or tap twice      | Click, double-click                     |
+| Swipe                  | Scroll                                  |
+| Hold and let go        | Right-click                             |
+| Hold, then move        | Drag                                    |
+| Pinch with two fingers | Zoom and move the picture, on the phone |
+
+Typing needs a button of yours, because browsers only show the keyboard from inside a tap:
+
+```ts
+keyboardButton.addEventListener("click", () => session.openKeyboard());
+escapeButton.addEventListener("click", () => session.pressKey("Escape"));
+commandButton.addEventListener("click", () => session.toggleModifier("MetaLeft"));
+
+session.on("keyboard", ({ open, modifiers }) => {
+  keyRow.hidden = !open;
+  commandButton.ariaPressed = String(modifiers.includes("MetaLeft"));
+});
+```
+
+A modifier applies to the next key and then lets go. `pressKey` takes the same names as [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code). Call `preventDefault()` on `mousedown` for buttons next to the keyboard, or tapping them closes it. `closeKeyboard()` closes it for you.
+
+## Good to know
 
 - **Games and 3D:** call `requestPointerLock()` on the input element and movement becomes relative.
 - **System shortcuts:** put the input element in fullscreen and keys like Alt+Tab go to the host, in browsers with the Keyboard Lock API.
 - **Your own shortcuts:** while someone controls the computer, keys pressed on the input element don't reach the rest of the page, so Escape won't close the dialog around it. To keep a shortcut, add a `keydown` listener with `capture: true` to the input element or one of its parents, and call `stopImmediatePropagation()`.
+- **Shortcuts from a phone:** they press the keys of a US keyboard, so on a computer set to another layout some letters land on a different key. Typed text isn't affected.
 - **HTTPS:** browsers need a secure page. On plain HTTP, except on localhost, `connect` and `openDevice` fail with `insecure-context`.
 - **Content Security Policy:** allow your server in `connect-src`, and `data:` in `img-src` for the host's cursor shapes. Without `data:`, people see a normal arrow instead.
 - **The host's cursor:** the SDK draws it at the size the host reports and clips it to the video, so a host can't draw over the rest of your page.

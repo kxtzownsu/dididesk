@@ -35,17 +35,26 @@ export function contentBox(video: HTMLVideoElement, display: Size | null): Box |
     video.videoWidth > 0 ? { width: video.videoWidth, height: video.videoHeight } : display;
   if (!picture) return null;
   const outer = video.getBoundingClientRect();
+  const scale = video.offsetWidth > 0 ? outer.width / video.offsetWidth : 1;
   const style = getComputedStyle(video);
   const left = pixels(style.borderLeftWidth) + pixels(style.paddingLeft);
   const right = pixels(style.borderRightWidth) + pixels(style.paddingRight);
   const top = pixels(style.borderTopWidth) + pixels(style.paddingTop);
   const bottom = pixels(style.borderBottomWidth) + pixels(style.paddingBottom);
-  const frame = { width: outer.width - left - right, height: outer.height - top - bottom };
+  const frame = {
+    width: outer.width / scale - left - right,
+    height: outer.height / scale - top - bottom,
+  };
   if (frame.width <= 0 || frame.height <= 0) return null;
   const { width, height } = pictureSize(frame, picture, style.objectFit);
   const room = { width: frame.width - width, height: frame.height - height };
   const offset = pictureOffset(style.objectPosition, room);
-  return { x: outer.left + left + offset.x, y: outer.top + top + offset.y, width, height };
+  return {
+    x: outer.left + (left + offset.x) * scale,
+    y: outer.top + (top + offset.y) * scale,
+    width: width * scale,
+    height: height * scale,
+  };
 }
 
 function toRange(offset: number, length: number): number {

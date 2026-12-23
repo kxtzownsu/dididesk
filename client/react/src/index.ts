@@ -9,6 +9,8 @@ export {
   type ErrorCode,
   type GetGrant,
   type GrantRequest,
+  type KeyboardState,
+  type ModifierKey,
   type NoticeCode,
   OpenDeskError,
   type Route,
@@ -19,6 +21,7 @@ export {
   type TriedRoute,
 } from "./sdk.ts";
 export {
+  type RemoteDesktopControls,
   type RemoteDesktopSession,
   type UseRemoteDesktopOptions,
   useRemoteDesktop,

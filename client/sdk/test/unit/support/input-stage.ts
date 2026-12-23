@@ -7,6 +7,8 @@ import {
 import { is } from "valibot";
 import type { OpenDeskError } from "../../../src/errors.ts";
 import { InputCapture } from "../../../src/input/input-capture.ts";
+import { PictureZoom } from "../../../src/input/picture-zoom.ts";
+import type { KeyboardState, ScreenKeyboard } from "../../../src/input/screen-keyboard.ts";
 import { claimSurface } from "../../../src/input/surface-claim.ts";
 import { defineValue, openPage, type Page } from "./page.ts";
 
@@ -21,16 +23,24 @@ export class InputStage {
   readonly control: ControlFromViewer[] = [];
   readonly packets: PointerPacket[] = [];
   readonly errors: OpenDeskError[] = [];
+  readonly keyboardStates: KeyboardState[] = [];
+  hostWidth: number | null = null;
+  zoom: PictureZoom | null = null;
   private capture: InputCapture | null = null;
+  private time = 1000;
   private releaseSurface: (() => void) | null = null;
   private readonly physicallyDown = new Set<string>();
 
   start(): void {
     this.releaseSurface = claimSurface(this.page.surface);
+    this.zoom = new PictureZoom(this.page.video, () => null);
     this.capture = new InputCapture({
       surface: this.page.surface,
       video: this.page.video,
       display: () => null,
+      hostWidth: () => this.hostWidth,
+      zoom: this.zoom,
+      keyboardChanged: (state) => this.keyboardStates.push(state),
       report: (error) => this.errors.push(error),
       sink: {
         sendControl: (message) => {
@@ -54,6 +64,33 @@ export class InputStage {
 
   dispose(): void {
     this.capture?.dispose();
+    this.zoom?.dispose();
+  }
+
+  get keyboard(): ScreenKeyboard {
+    if (!this.capture) throw new Error("the stage has not started");
+    return this.capture.screenKeyboard;
+  }
+
+  touch(type: string, clientX: number, clientY: number, pointerId = 1, at = this.time): Event {
+    const event = new PointerEvent(type, {
+      pointerId,
+      pointerType: "touch",
+      isPrimary: pointerId === 1,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX,
+      clientY,
+      cancelable: true,
+    });
+    this.time = at;
+    defineValue(event, "timeStamp", at);
+    this.page.surface.dispatchEvent(event);
+    return event;
+  }
+
+  tap(clientX: number, clientY: number, at = this.time): void {
+    this.touch("pointerdown", clientX, clientY, 1, at);
+    this.touch("pointerup", clientX, clientY, 1, at);
   }
 
   pointer(type: string, init: PointerInit = {}): Event {

@@ -26,10 +26,10 @@ export type Page = {
 };
 
 export class FrameClock {
-  private callbacks = new Map<number, () => void>();
+  private callbacks = new Map<number, (now: number) => void>();
   private nextId = 1;
 
-  request = (callback: () => void): number => {
+  request = (callback: (now: number) => void): number => {
     this.callbacks.set(this.nextId, callback);
     this.nextId += 1;
     return this.nextId - 1;
@@ -43,10 +43,10 @@ export class FrameClock {
     return this.callbacks.size;
   }
 
-  tick(): void {
+  tick(now = performance.now()): void {
     const due = [...this.callbacks.values()];
     this.callbacks.clear();
-    for (const callback of due) callback();
+    for (const callback of due) callback(now);
   }
 }
 
@@ -64,8 +64,15 @@ export function defineValue(target: object, name: string, value: unknown): void 
 }
 
 function setRect(element: HTMLElement, width: number, height: number): void {
-  const rect = { left: 0, top: 0, right: width, bottom: height, x: 0, y: 0, width, height };
-  defineValue(element, "getBoundingClientRect", () => rect);
+  defineValue(element, "offsetWidth", width);
+  defineValue(element, "getBoundingClientRect", () => {
+    const [x = 0, y = 0, scale = 1] = Array.from(
+      element.style.transform.matchAll(/-?[\d.]+/g),
+      Number,
+    );
+    const size = { width: width * scale, height: height * scale };
+    return { left: x, top: y, right: x + size.width, bottom: y + size.height, x, y, ...size };
+  });
 }
 
 export function sizeVideo(

@@ -1,9 +1,19 @@
-import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefCallback,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useKeyboardRelease } from "./keyboard-release.ts";
 import {
   type ConnectOptions,
   connect,
   type GetGrant,
+  type KeyboardState,
+  type ModifierKey,
   type NoticeCode,
   OpenDeskError,
   type Route,
@@ -26,30 +36,39 @@ export type UseRemoteDesktopOptions = {
   onStats?: ((stats: SessionStats) => void) | undefined;
   onNotice?: ((code: NoticeCode) => void) | undefined;
   onError?: ((error: OpenDeskError) => void) | undefined;
+  onKeyboardChange?: ((keyboard: KeyboardState) => void) | undefined;
   onKeyboardRelease?: (() => void) | undefined;
 };
 
-export type RemoteDesktopSession = {
-  videoRef: RefCallback<HTMLVideoElement>;
-  inputRef: RefCallback<HTMLElement>;
-  state: SessionState;
-  stats: SessionStats | null;
-  notice: NoticeCode | null;
-  error: OpenDeskError | null;
+export type RemoteDesktopControls = {
   focus: () => void;
   requestPointerLock: () => void;
   reconnect: () => void;
+  openKeyboard: () => void;
+  closeKeyboard: () => void;
+  pressKey: (code: string) => void;
+  toggleModifier: (modifier: ModifierKey) => void;
 };
 
 type Snapshot = {
   state: SessionState;
+  keyboard: KeyboardState;
   stats: SessionStats | null;
   notice: NoticeCode | null;
   error: OpenDeskError | null;
 };
 
+export type RemoteDesktopSession = Snapshot & {
+  videoRef: RefCallback<HTMLVideoElement>;
+  inputRef: RefCallback<HTMLElement>;
+  controls: RemoteDesktopControls;
+};
+
+const CLOSED_KEYBOARD: KeyboardState = { open: false, modifiers: [] };
+
 const IDLE: Snapshot = {
   state: { status: "connecting", route: null },
+  keyboard: CLOSED_KEYBOARD,
   stats: null,
   notice: null,
   error: null,
@@ -72,7 +91,8 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
     latest.current = options;
   });
 
-  useViewOnly(input, options.viewOnly ?? false);
+  const viewOnly = options.viewOnly ?? false;
+  useViewOnly(input, viewOnly);
   useKeyboardRelease(input, options.onKeyboardRelease);
 
   const serverUrl = String(options.serverUrl);
@@ -136,6 +156,10 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
         change({ notice: code });
         latest.current.onNotice?.(code);
       }),
+      session.on("keyboard", (keyboard) => {
+        change({ keyboard });
+        latest.current.onKeyboardChange?.(keyboard);
+      }),
       session.on("error", fail),
     ];
     return () => {
@@ -166,22 +190,28 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
     }
   }, [maxFps, maxKbps, fail]);
 
-  const focus = useCallback(() => input?.focus({ preventScroll: true }), [input]);
-  const requestPointerLock = useCallback(() => {
-    if (!input || latest.current.viewOnly) return;
-    input.focus({ preventScroll: true });
-    Promise.resolve(input.requestPointerLock()).catch((cause: unknown) => {
-      fail(new OpenDeskError("internal", "The browser did not lock the pointer", { cause }));
-    });
-  }, [input, fail]);
-  const reconnect = useCallback(() => setGeneration((value) => value + 1), []);
+  useLayoutEffect(() => {
+    if (viewOnly) current.current?.closeKeyboard();
+  }, [viewOnly]);
 
-  return {
-    videoRef: setVideo,
-    inputRef: setInput,
-    ...snapshot,
-    focus,
-    requestPointerLock,
-    reconnect,
-  };
+  const controls = useMemo((): RemoteDesktopControls => {
+    const controlled = () => (latest.current.viewOnly ? null : current.current);
+    return {
+      focus: () => input?.focus({ preventScroll: true }),
+      requestPointerLock: () => {
+        if (!input || latest.current.viewOnly) return;
+        input.focus({ preventScroll: true });
+        Promise.resolve(input.requestPointerLock()).catch((cause: unknown) => {
+          fail(new OpenDeskError("internal", "The browser did not lock the pointer", { cause }));
+        });
+      },
+      reconnect: () => setGeneration((value) => value + 1),
+      openKeyboard: () => controlled()?.openKeyboard(),
+      closeKeyboard: () => controlled()?.closeKeyboard(),
+      pressKey: (code) => controlled()?.pressKey(code),
+      toggleModifier: (modifier) => controlled()?.toggleModifier(modifier),
+    };
+  }, [input, fail]);
+
+  return { videoRef: setVideo, inputRef: setInput, ...snapshot, controls };
 }
