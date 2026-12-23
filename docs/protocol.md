@@ -113,6 +113,8 @@ The host offers one H.264 video track, High or Constrained Baseline profile, pac
 
 Control messages from the viewer: `key` (`code`, `down`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`) and `ping` (`id`, `time`).
 
+The viewer forwards keyboard auto-repeat as another `key` message with `down: true`, because operating systems don't repeat keys that software holds down. The host treats `down` for a key that is already held as a repeat. `release` lets go of every held key and button, and input continues to work afterwards.
+
 Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`) and `notice` (`code`).
 
 Pointer packets:
