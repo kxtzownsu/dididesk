@@ -24,7 +24,7 @@ type Timing struct {
 	FirstRetry   time.Duration
 	LongestRetry time.Duration
 
-	ReplacedRetry time.Duration
+	StandbyRetry time.Duration
 }
 
 var DefaultTiming = Timing{
@@ -33,7 +33,7 @@ var DefaultTiming = Timing{
 	FirstRetry:   time.Second,
 	LongestRetry: 30 * time.Second,
 
-	ReplacedRetry: 5 * time.Minute,
+	StandbyRetry: 5 * time.Minute,
 }
 
 type Config struct {
@@ -80,7 +80,7 @@ func (c *Client) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		if errors.Is(err, ErrRemoved) || errors.Is(err, ErrUnknownMachine) {
+		if errors.Is(err, ErrRemoved) {
 			c.config.OnOffline(err)
 			return err
 		}

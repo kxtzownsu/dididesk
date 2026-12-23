@@ -12,6 +12,7 @@ const (
 	maxSDPLength       = 65_536
 	maxCandidateLength = 2048
 	maxErrorLength     = 512
+	maxIceURLs         = 16
 )
 
 var (
@@ -184,8 +185,10 @@ func readVideo(r *fields.Reader) VideoRequest {
 func readIceServers(r *fields.Reader) []IceServer {
 	children := r.Objects("iceServers")
 	servers := make([]IceServer, 0, len(children))
+	urls := 0
 	for _, child := range children {
 		server := IceServer{URLs: child.Strings("urls")}
+		urls += len(server.URLs)
 		for _, url := range server.URLs {
 			if !iceURLPattern.MatchString(url) {
 				child.Fail("urls", "contains an unknown scheme")
@@ -199,6 +202,9 @@ func readIceServers(r *fields.Reader) []IceServer {
 		}
 		r.Adopt("iceServers", child)
 		servers = append(servers, server)
+	}
+	if len(servers) > maxIceURLs || urls > maxIceURLs {
+		r.Fail("iceServers", "has too many addresses")
 	}
 	return servers
 }

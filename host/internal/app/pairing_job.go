@@ -21,14 +21,17 @@ type pairingJob struct {
 }
 
 func (h *Host) startPairing(ctx context.Context) error {
+	if err := h.prepareVault(); err != nil {
+		h.board.report(topicPairing, err)
+		h.blocked = true
+		h.retryLater()
+		return err
+	}
+	h.blocked = false
 	if h.server == "" {
 		return ErrNoServer
 	}
-	err := h.vault.SetPendingServer(h.server)
-	h.board.report(topicPairing, err)
-	if err != nil {
-		return err
-	}
+	h.board.change(func(v *view) { v.problems[topicStartup], v.problems[topicPairing] = nil, nil })
 	ctx, cancel := context.WithCancel(ctx)
 	job := &pairingJob{cancel: cancel, done: make(chan pairingResult, 1)}
 	pairer := &pairing.Pairer{
@@ -43,7 +46,21 @@ func (h *Host) startPairing(ctx context.Context) error {
 	return nil
 }
 
+func (h *Host) prepareVault() error {
+	if h.outdated {
+		if err := h.vault.Forget(); err != nil {
+			return err
+		}
+		h.outdated = false
+	}
+	if h.server == "" {
+		return nil
+	}
+	return h.vault.SetPendingServer(h.server)
+}
+
 func (h *Host) stopPairing() {
+	h.blocked = false
 	if h.job == nil {
 		return
 	}
@@ -61,6 +78,10 @@ func (h *Host) finishPairing(result pairingResult) error {
 	h.job = nil
 	h.board.change(func(v *view) { v.pairingCode, v.problems[topicPairing] = "", result.err })
 	if result.err != nil {
+		if errors.Is(result.err, pairing.ErrKeystore) || errors.Is(result.err, pairing.ErrUnsaved) {
+			h.blocked = true
+			h.retryLater()
+		}
 		return result.err
 	}
 	h.adopt(result)
@@ -68,6 +89,7 @@ func (h *Host) finishPairing(result pairingResult) error {
 }
 
 func (h *Host) adopt(result pairingResult) {
+	h.outdated = false
 	h.serve(result.machine)
 	h.board.change(func(v *view) { v.recoveryCode, v.problems[topicPairing] = result.recoveryCode, nil })
 	h.enableStartAtLoginOnce()

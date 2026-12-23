@@ -18,8 +18,9 @@ const folderHashLength = 16
 
 var (
 	ErrUnpaired = errors.New("this computer is not paired")
-	ErrKeystore = errors.New("the saved host key can't be read, unlock the key store or allow access and start again")
-	ErrDamaged  = errors.New("the saved pairing is damaged, reset the host and pair again")
+	ErrUnsaved  = errors.New("the pairing can't be saved, unlock the key store or allow access")
+	ErrKeystore = errors.New("the saved host key can't be read, unlock the key store or allow access")
+	ErrDamaged  = errors.New("the saved pairing is damaged, pair this computer again")
 
 	ErrSuperseded = errors.New("this computer was paired again in the meantime")
 )
@@ -70,6 +71,9 @@ func (v *Vault) SetPendingServer(server string) error {
 	v.saving.Lock()
 	defer v.saving.Unlock()
 	stored, err := v.readAny()
+	if errors.Is(err, ErrDamaged) {
+		stored, err = record{}, nil
+	}
 	if err != nil || stored.PendingServer == server {
 		return err
 	}
@@ -117,7 +121,7 @@ func (v *Vault) Forget() error {
 	v.saving.Lock()
 	defer v.saving.Unlock()
 	if err := v.secrets.Delete(v.recordName()); err != nil && !errors.Is(err, keystore.ErrNotFound) {
-		return fmt.Errorf("remove the pairing: %w", err)
+		return fmt.Errorf("%w: %w", ErrUnsaved, err)
 	}
 	return nil
 }
@@ -214,7 +218,7 @@ func (v *Vault) write(next record) error {
 		return fmt.Errorf("encode the pairing: %w", err)
 	}
 	if err := v.secrets.Set(v.recordName(), data); err != nil {
-		return fmt.Errorf("save the pairing: %w", err)
+		return fmt.Errorf("%w: %w", ErrUnsaved, err)
 	}
 	return nil
 }

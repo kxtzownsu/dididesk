@@ -27,6 +27,7 @@ type Manager struct {
 	active       *attempt
 	pending      []*attempt
 	vacated      <-chan struct{}
+	grants       grantLimiter
 }
 
 func NewManager(config Config) *Manager {
@@ -34,7 +35,7 @@ func NewManager(config Config) *Manager {
 	close(vacant)
 	return &Manager{
 		config: config, events: make(chan func(), eventQueueSize), stopped: make(chan struct{}),
-		routeTimeout: defaultRouteTimeout, vacated: vacant,
+		routeTimeout: defaultRouteTimeout, vacated: vacant, grants: grantLimiter{},
 	}
 }
 
@@ -138,6 +139,11 @@ func (m *Manager) request(request protocol.SessionRequest) {
 		m.send(*enrolled)
 		m.config.OnAccess(nil)
 	}
+	if !m.grants.allow(request.Grant, time.Now()) {
+		m.config.Log.Warn("one grant started too many sessions", "session", request.SessionID)
+		m.reject(requested, protocol.RejectInternal)
+		return
+	}
 	if m.busyFor(admitted) {
 		m.reject(requested, protocol.RejectBusy)
 		return
@@ -163,6 +169,10 @@ func (m *Manager) begin(request protocol.SessionRequest, admitted viewer) error 
 	})
 	a.peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		m.post(func() { m.connectionChanged(a, state) })
+	})
+	a.peer.OnDataChannel(func(*webrtc.DataChannel) {
+		m.post(func() { m.refuseChannel(a) })
+		<-a.finished
 	})
 	offer, err := a.offer()
 	if err != nil {
@@ -238,6 +248,14 @@ func (m *Manager) connectionChanged(a *attempt, state webrtc.PeerConnectionState
 		a.log.Info("the connection was lost")
 		m.drop(a)
 	}
+}
+
+func (m *Manager) refuseChannel(a *attempt) {
+	if m.find(a.id) != a {
+		return
+	}
+	a.log.Warn("the viewer opened a data channel of its own")
+	m.end(a, protocol.EndTampered)
 }
 
 func (m *Manager) captureFailed(a *attempt, err error) {

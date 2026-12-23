@@ -87,7 +87,7 @@ A removed key can come back only through a new pairing, or an enrollment token w
 
 `DELETE /api/machines/:id/sessions` ends whatever is running on a machine without removing anyone's access. The server sends the host `server.disconnect` and closes the viewers' sockets with 4001. The host ends its session with `access-removed` and keeps its issuers. A site uses this when someone's subscription ends, together with refusing to sign new grants. It has to go through the host, because a direct connection keeps working without a viewer's signaling socket.
 
-Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` stops it from reconnecting but removes nothing, because a broken server can answer the same way.
+Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` removes nothing, because a broken server can answer the same way. The host says that the server doesn't know it and tries again every few minutes.
 
 ## Signaling socket
 
@@ -112,6 +112,8 @@ A viewer keeps its socket open for the whole session. When it closes, the server
 | `session.candidate` | both   | both   | `sessionId`, `attempt`, `candidate` or `null`                                                                                         |
 | `session.reject`    | host   | viewer | `sessionId`, `attempt`, `code`                                                                                                        |
 | `session.end`       | both   | both   | `sessionId`, `attempt`, `code`                                                                                                        |
+
+`iceServers` holds at most 16 addresses in total, because the host opens sockets for each of them. A host starts at most 30 sessions a minute with the same grant and rejects more with `internal`.
 
 Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The server does the same, so a late `session.end` for a failed attempt can't end the next one. The exception is a `session.end` with `access-removed`, which ends the session whatever its `attempt`.
 
@@ -141,6 +143,8 @@ The host offers one H.264 video track, High or Constrained Baseline profile, pac
 | --------- | ------------------------------ | --------------------- |
 | `control` | ordered, reliable              | JSON text             |
 | `pointer` | unordered, `maxRetransmits: 0` | Binary, little endian |
+
+Only the host creates data channels. It ends the session with `tampered` when a viewer opens one.
 
 Control messages from the viewer: `key` (`code`, `down`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`) and `ping` (`id`, `time`).
 

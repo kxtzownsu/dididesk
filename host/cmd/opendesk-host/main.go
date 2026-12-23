@@ -8,9 +8,12 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
 	"syscall"
 
 	"github.com/coinbaselarper/opendesk/host/internal/app"
+	"github.com/coinbaselarper/opendesk/host/internal/app/bundle"
+	"github.com/coinbaselarper/opendesk/host/internal/config"
 	"github.com/coinbaselarper/opendesk/host/internal/platform"
 )
 
@@ -19,8 +22,12 @@ func init() { runtime.LockOSThread() }
 func main() { os.Exit(start(os.Args[1:])) }
 
 func start(arguments []string) int {
-	request, err := parse(arguments, os.Stderr)
+	request, err := read(arguments)
 	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
+	if errors.Is(err, errVersion) {
+		fmt.Println("opendesk-host", version())
 		return 0
 	}
 	if err != nil {
@@ -34,6 +41,36 @@ func start(arguments []string) int {
 		return 1
 	}
 	return 0
+}
+
+func read(arguments []string) (request, error) {
+	isApp, err := bundle.Contains()
+	if err != nil {
+		return request{}, err
+	}
+	if !isApp {
+		return parse(arguments, os.Stderr)
+	}
+	if err := pinHome(); err != nil {
+		return request{}, err
+	}
+	return parseForApp(arguments, os.Stderr)
+}
+
+func pinHome() error {
+	home, err := config.AccountHome()
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.Setenv("HOME", home), os.Unsetenv("CFFIXED_USER_HOME"))
+}
+
+func version() string {
+	build, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	return build.Main.Version
 }
 
 func run(ctx context.Context, request request, system platform.Platform) (err error) {

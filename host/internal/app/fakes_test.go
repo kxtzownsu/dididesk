@@ -30,6 +30,7 @@ type fakeSystem struct {
 	tray      *fakeTray
 	setting   *fakeSetting
 	settingOK error
+	trayErr   error
 }
 
 func newFakeSystem() *fakeSystem {
@@ -45,7 +46,7 @@ func (f *fakeSystem) PatternSource() (media.Source, error)  { return nil, media.
 func (f *fakeSystem) Cursor() (cursor.Watcher, error)       { return nil, cursor.ErrUnavailable }
 func (f *fakeSystem) Injector() (input.Injector, error)     { return nil, input.ErrPermission }
 func (f *fakeSystem) Keystore() (keystore.Store, error)     { return f.secrets, nil }
-func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, nil }
+func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, f.trayErr }
 func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }
 
 type fakeSetting struct {
@@ -82,6 +83,7 @@ type fakeSecrets struct {
 	lock   sync.Mutex
 	values map[string][]byte
 	err    error
+	setErr error
 }
 
 func (f *fakeSecrets) Get(name string) ([]byte, error) {
@@ -100,8 +102,8 @@ func (f *fakeSecrets) Get(name string) ([]byte, error) {
 func (f *fakeSecrets) Set(name string, value []byte) error {
 	f.lock.Lock()
 	defer f.lock.Unlock()
-	if f.err != nil {
-		return f.err
+	if err := errors.Join(f.err, f.setErr); err != nil {
+		return err
 	}
 	f.values[name] = value
 	return nil
@@ -110,11 +112,14 @@ func (f *fakeSecrets) Set(name string, value []byte) error {
 func (f *fakeSecrets) Delete(name string) error {
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	if err := errors.Join(f.err, f.setErr); err != nil {
+		return err
+	}
 	if _, ok := f.values[name]; !ok {
 		return keystore.ErrNotFound
 	}
 	delete(f.values, name)
-	return f.err
+	return nil
 }
 
 func (f *fakeSecrets) snapshot() map[string][]byte {
@@ -123,10 +128,10 @@ func (f *fakeSecrets) snapshot() map[string][]byte {
 	return maps.Clone(f.values)
 }
 
-func (f *fakeSecrets) refuse(reason string) {
+func (f *fakeSecrets) lockUp(everything, writes error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
-	f.err = errors.New(reason)
+	f.err, f.setErr = everything, writes
 }
 
 type fakeTray struct {

@@ -1,11 +1,11 @@
-import { IceServer } from "@opendesk/protocol";
+import { IceServers } from "@opendesk/protocol";
 import * as v from "valibot";
 import type { CloudflareTurn } from "../configuration.ts";
 import type { IceProvider } from "./provider.ts";
 
 const API = "https://rtc.live.cloudflare.com/v1/turn/keys";
 const REQUEST_TIMEOUT_MS = 2500;
-const Credentials = v.object({ iceServers: v.pipe(v.array(IceServer), v.minLength(1)) });
+const Credentials = v.object({ iceServers: v.pipe(IceServers, v.minLength(1)) });
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 

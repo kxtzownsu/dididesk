@@ -62,6 +62,46 @@
       ]
     },
     {
+      "type": "session.request",
+      "sessionId": "session_0123456789AB",
+      "attempt": 1,
+      "route": "cloudflare",
+      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+      "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+      "video": {
+        "codecs": [
+          "h264-high",
+          "h264-baseline"
+        ],
+        "maxWidth": 1920,
+        "maxHeight": 1080,
+        "maxFps": 60,
+        "cursor": "local"
+      },
+      "iceServers": [
+        {
+          "urls": [
+            "stun:stun-0.example.com",
+            "stun:stun-1.example.com",
+            "stun:stun-2.example.com",
+            "stun:stun-3.example.com",
+            "stun:stun-4.example.com",
+            "stun:stun-5.example.com",
+            "stun:stun-6.example.com",
+            "stun:stun-7.example.com",
+            "stun:stun-8.example.com",
+            "stun:stun-9.example.com",
+            "stun:stun-10.example.com",
+            "stun:stun-11.example.com",
+            "stun:stun-12.example.com",
+            "stun:stun-13.example.com",
+            "stun:stun-14.example.com",
+            "stun:stun-15.example.com"
+          ]
+        }
+      ]
+    },
+    {
       "type": "session.answer",
       "sessionId": "session_0123456789AB",
       "attempt": 1,
@@ -270,6 +310,175 @@
           "maxFps": 60,
           "cursor": "none"
         }
+      }
+    },
+    {
+      "name": "too many ICE addresses in one server",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60,
+          "cursor": "local"
+        },
+        "iceServers": [
+          {
+            "urls": [
+              "stun:stun-0.example.com",
+              "stun:stun-1.example.com",
+              "stun:stun-2.example.com",
+              "stun:stun-3.example.com",
+              "stun:stun-4.example.com",
+              "stun:stun-5.example.com",
+              "stun:stun-6.example.com",
+              "stun:stun-7.example.com",
+              "stun:stun-8.example.com",
+              "stun:stun-9.example.com",
+              "stun:stun-10.example.com",
+              "stun:stun-11.example.com",
+              "stun:stun-12.example.com",
+              "stun:stun-13.example.com",
+              "stun:stun-14.example.com",
+              "stun:stun-15.example.com",
+              "stun:stun-16.example.com"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "too many ICE addresses across servers",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60,
+          "cursor": "local"
+        },
+        "iceServers": [
+          {
+            "urls": [
+              "stun:stun-0.example.com",
+              "stun:stun-1.example.com",
+              "stun:stun-2.example.com",
+              "stun:stun-3.example.com",
+              "stun:stun-4.example.com",
+              "stun:stun-5.example.com",
+              "stun:stun-6.example.com",
+              "stun:stun-7.example.com",
+              "stun:stun-8.example.com",
+              "stun:stun-9.example.com",
+              "stun:stun-10.example.com",
+              "stun:stun-11.example.com",
+              "stun:stun-12.example.com",
+              "stun:stun-13.example.com",
+              "stun:stun-14.example.com",
+              "stun:stun-15.example.com"
+            ]
+          },
+          {
+            "urls": [
+              "stun:stun-0.example.com"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "too many ICE servers without addresses",
+      "to": "host",
+      "message": {
+        "type": "session.request",
+        "sessionId": "session_0123456789AB",
+        "attempt": 1,
+        "route": "cloudflare",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
+        "video": {
+          "codecs": [
+            "h264-high",
+            "h264-baseline"
+          ],
+          "maxWidth": 1920,
+          "maxHeight": 1080,
+          "maxFps": 60,
+          "cursor": "local"
+        },
+        "iceServers": [
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          },
+          {
+            "urls": []
+          }
+        ]
       }
     },
     {

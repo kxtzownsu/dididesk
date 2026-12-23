@@ -25,7 +25,7 @@ const (
 
 var (
 	ErrUnauthorized   = errors.New("the server refused this computer, check that its clock is right")
-	ErrUnknownMachine = errors.New("the server doesn't know this computer, pair it again")
+	ErrUnknownMachine = errors.New("the server doesn't know this computer, trying again every few minutes")
 	ErrReplaced       = errors.New("another copy of the host is connected as this computer")
 	ErrRemoved        = errors.New("this computer was removed from the server, pair it again")
 	errSubprotocol    = errors.New("the server doesn't speak " + protocol.SignalingVersion)
@@ -94,8 +94,8 @@ func describeClose(err error) error {
 
 func (c *Client) retryDelay(err error, backoff *Backoff) time.Duration {
 	switch {
-	case errors.Is(err, ErrReplaced):
-		return jitter(c.config.Timing.ReplacedRetry)
+	case errors.Is(err, ErrReplaced), errors.Is(err, ErrUnknownMachine):
+		return jitter(c.config.Timing.StandbyRetry)
 	case errors.Is(err, ErrUnauthorized):
 		return jitter(c.config.Timing.LongestRetry)
 	default:
