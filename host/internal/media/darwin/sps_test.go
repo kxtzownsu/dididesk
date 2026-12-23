@@ -18,7 +18,10 @@ type sequenceParameters struct {
 	profile     int
 	constraints int
 	size        media.Size
+	color       colorLabel
 }
+
+type colorLabel struct{ fullRange, primaries, transfer, matrix int }
 
 type bitReader struct {
 	t        *testing.T
@@ -87,5 +90,27 @@ func parseSequenceParameters(t *testing.T, unit []byte) sequenceParameters {
 		height -= 2 * (top + bottom)
 	}
 	parsed.size = media.Size{Width: width, Height: height}
+	if reader.bits(1) == 1 {
+		parsed.color = parseColorLabel(reader)
+	}
 	return parsed
+}
+
+func parseColorLabel(reader *bitReader) colorLabel {
+	const extendedAspectRatio = 255
+	if reader.bits(1) == 1 && reader.bits(8) == extendedAspectRatio {
+		reader.bits(32)
+	}
+	if reader.bits(1) == 1 {
+		reader.bits(1)
+	}
+	if reader.bits(1) == 0 {
+		return colorLabel{}
+	}
+	reader.bits(3)
+	label := colorLabel{fullRange: reader.bits(1)}
+	if reader.bits(1) == 1 {
+		label.primaries, label.transfer, label.matrix = reader.bits(8), reader.bits(8), reader.bits(8)
+	}
+	return label
 }

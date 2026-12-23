@@ -55,7 +55,7 @@ static OSStatus configure(od_encoder *encoder, od_encoder_settings settings) {
                                    kCVImageBufferColorPrimaries_ITU_R_709_2);
   if (!status)
     status = set_optional_property(encoder, kVTCompressionPropertyKey_TransferFunction,
-                                   kCVImageBufferTransferFunction_ITU_R_709_2);
+                                   kCVImageBufferTransferFunction_sRGB);
   if (!status)
     status = set_optional_property(encoder, kVTCompressionPropertyKey_YCbCrMatrix,
                                    kCVImageBufferYCbCrMatrix_ITU_R_709_2);
@@ -108,13 +108,12 @@ OSStatus od_encoder_set_rate(od_encoder *encoder, int kbps, int fps) {
   }
 }
 
-static void label_as_bt709(CVPixelBufferRef surface) {
+static void label_colors(CVPixelBufferRef surface) {
   CVBufferSetAttachment(surface, kCVImageBufferColorPrimariesKey,
                         kCVImageBufferColorPrimaries_ITU_R_709_2,
                         kCVAttachmentMode_ShouldPropagate);
   CVBufferSetAttachment(surface, kCVImageBufferTransferFunctionKey,
-                        kCVImageBufferTransferFunction_ITU_R_709_2,
-                        kCVAttachmentMode_ShouldPropagate);
+                        kCVImageBufferTransferFunction_sRGB, kCVAttachmentMode_ShouldPropagate);
   CVBufferSetAttachment(surface, kCVImageBufferYCbCrMatrixKey,
                         kCVImageBufferYCbCrMatrix_ITU_R_709_2, kCVAttachmentMode_ShouldPropagate);
 }
@@ -154,7 +153,7 @@ OSStatus od_encoder_encode(od_encoder *encoder, CVPixelBufferRef surface, bool f
   @autoreleasepool {
     *unit = (od_access_unit){0};
     replace_output(encoder, noErr, NULL);
-    label_as_bt709(surface);
+    label_colors(surface);
     NSDictionary *options = force_keyframe
                                 ? @{(id)kVTEncodeFrameOptionKey_ForceKeyFrame : @YES}
                                 : nil;

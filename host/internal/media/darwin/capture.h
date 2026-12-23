@@ -1,6 +1,8 @@
 #ifndef OPENDESK_CAPTURE_H
 #define OPENDESK_CAPTURE_H
 
+#include "geometry.h"
+
 #include <CoreVideo/CoreVideo.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -32,17 +34,25 @@ typedef struct {
   bool hide_cursor;
 } od_capture_settings;
 
-bool od_capture_permitted(void);
+typedef struct {
+  uint32_t identifier;
+  int width;
+  int height;
+} od_display_state;
 
-od_failure od_display_find(od_display *display);
+bool od_capture_permitted(void);
+od_display_state od_display_current(void);
+
+od_failure od_display_find(uint32_t identifier, od_display *display);
 void od_display_release(od_display display);
 
 od_capture_settings od_configuration_round_trip(od_capture_settings settings);
 
 od_failure od_capture_start(od_display display, od_capture_settings settings, uintptr_t receiver,
                             void **capture);
-od_failure od_capture_set_frame_rate(void *capture, int fps);
-bool od_capture_display_changed(void *capture);
-void od_capture_stop(void *capture);
+od_failure od_capture_reconfigure(void *capture, od_capture_settings settings);
+void od_capture_detach(void *capture);
+void od_capture_await_stop(void *capture);
+void od_capture_release(void *capture);
 
 #endif

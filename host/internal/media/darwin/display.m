@@ -10,8 +10,18 @@ bool od_capture_permitted(void) {
   return CGPreflightScreenCaptureAccess();
 }
 
-static SCDisplay *main_display(SCShareableContent *content) {
-  CGDirectDisplayID identifier = CGMainDisplayID();
+od_display_state od_display_current(void) {
+  od_display_state state = {.identifier = CGMainDisplayID()};
+  CGDisplayModeRef mode = CGDisplayCopyDisplayMode(state.identifier);
+  if (mode) {
+    state.width = (int)CGDisplayModeGetPixelWidth(mode);
+    state.height = (int)CGDisplayModeGetPixelHeight(mode);
+    CGDisplayModeRelease(mode);
+  }
+  return state;
+}
+
+static SCDisplay *find_display(SCShareableContent *content, CGDirectDisplayID identifier) {
   for (SCDisplay *display in content.displays) {
     if (display.displayID == identifier)
       return display;
@@ -25,15 +35,13 @@ static void measure_pixels(SCContentFilter *filter, od_display *display) {
     display->height = (int)lround(filter.contentRect.size.height * filter.pointPixelScale);
     return;
   }
-  CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display->identifier);
-  display->width = (int)CGDisplayModeGetPixelWidth(mode);
-  display->height = (int)CGDisplayModeGetPixelHeight(mode);
-  CGDisplayModeRelease(mode);
+  od_display_state state = od_display_current();
+  display->width = state.width;
+  display->height = state.height;
 }
 
-od_failure od_display_find(od_display *found) {
+od_failure od_display_find(uint32_t identifier, od_display *found) {
   @autoreleasepool {
-    CGMainDisplayID();
     dispatch_semaphore_t answered = dispatch_semaphore_create(0);
     __block SCShareableContent *content = nil;
     __block NSError *error = nil;
@@ -47,7 +55,7 @@ od_failure od_display_find(od_display *found) {
       return od_failure_with_message("listing displays timed out");
     if (error)
       return od_failure_from_error(error);
-    SCDisplay *display = main_display(content);
+    SCDisplay *display = find_display(content, identifier);
     if (!display)
       return od_failure_no_display();
     SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display

@@ -8,8 +8,10 @@ package darwin
 import "C"
 
 import (
+	"context"
 	"fmt"
 	"runtime/cgo"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -23,6 +25,7 @@ var (
 
 type captureReceiver struct {
 	waiting mailbox
+	watch   *displayWatch
 	stopped chan error
 }
 
@@ -30,29 +33,48 @@ type displayCapture interface {
 	size() media.Size
 	stopped() <-chan error
 	displayChanged() bool
-	setFrameRate(fps int) error
-	stop()
+	reconfigure(ctx context.Context, wanted demand) error
+	detach()
+	finish()
 }
 
 type screenCapture struct {
 	native   unsafe.Pointer
 	handle   cgo.Handle
 	receiver *captureReceiver
+	display  media.Size
+	config   media.Config
 	pixels   media.Size
+	calls    sync.WaitGroup
 }
 
 func screenCapturePermitted() bool { return bool(C.od_capture_permitted()) }
 
-func startScreenCapture(waiting mailbox, config media.Config) (displayCapture, error) {
+func currentDisplay() displayState {
+	state := C.od_display_current()
+	return displayState{
+		identifier: uint32(state.identifier),
+		pixels:     media.Size{Width: int(state.width), Height: int(state.height)},
+	}
+}
+
+func startScreenCapture(waiting mailbox, config media.Config, wanted demand) (displayCapture, error) {
+	watch := newDisplayWatch(currentDisplay)
 	var display C.od_display
-	if err := captureError(C.od_display_find(&display)); err != nil {
+	if err := captureError(C.od_display_find(C.uint32_t(watch.expected.identifier), &display)); err != nil {
 		return nil, fmt.Errorf("find main display: %w", err)
 	}
 	defer C.od_display_release(display)
-	size := fit(media.Size{Width: int(display.width), Height: int(display.height)}, config.MaxSize)
-	receiver := &captureReceiver{waiting: waiting, stopped: make(chan error, 1)}
-	capture := &screenCapture{handle: cgo.NewHandle(receiver), receiver: receiver, pixels: size}
-	failure := C.od_capture_start(display, nativeSettings(size, config), C.uintptr_t(capture.handle), &capture.native)
+	receiver := &captureReceiver{waiting: waiting, watch: watch, stopped: make(chan error, 1)}
+	capture := &screenCapture{
+		handle:   cgo.NewHandle(receiver),
+		receiver: receiver,
+		display:  media.Size{Width: int(display.width), Height: int(display.height)},
+		config:   config,
+	}
+	capture.pixels = fit(capture.display, config.MaxSize, wanted.area)
+	settings := nativeSettings(capture.pixels, wanted.fps, config.HideCursor)
+	failure := C.od_capture_start(display, settings, C.uintptr_t(capture.handle), &capture.native)
 	if err := captureError(failure); err != nil {
 		capture.handle.Delete()
 		return nil, fmt.Errorf("start screen capture: %w", err)
@@ -64,23 +86,39 @@ func (s *screenCapture) size() media.Size { return s.pixels }
 
 func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 
-func (s *screenCapture) displayChanged() bool { return bool(C.od_capture_display_changed(s.native)) }
+func (s *screenCapture) displayChanged() bool { return s.receiver.watch.changed() }
 
-func (s *screenCapture) setFrameRate(fps int) error {
-	return captureError(C.od_capture_set_frame_rate(s.native, C.int(fps)))
+func (s *screenCapture) reconfigure(ctx context.Context, wanted demand) error {
+	settings := nativeSettings(fit(s.display, s.config.MaxSize, wanted.area), wanted.fps, s.config.HideCursor)
+	s.calls.Add(1)
+	return awaitDone(ctx, func() error {
+		defer s.calls.Done()
+		return captureError(C.od_capture_reconfigure(s.native, settings))
+	})
 }
 
-func (s *screenCapture) stop() {
-	C.od_capture_stop(s.native)
+func (s *screenCapture) detach() {
+	C.od_capture_detach(s.native)
 	s.handle.Delete()
 }
 
+func (s *screenCapture) finish() {
+	C.od_capture_await_stop(s.native)
+	s.calls.Wait()
+	C.od_capture_release(s.native)
+}
+
 //export odPictureCaptured
-func odPictureCaptured(receiver C.uintptr_t, buffer *C.struct___CVBuffer, age C.int64_t) {
-	cgo.Handle(receiver).Value().(*captureReceiver).waiting.put(picture{
-		surface:    &surface{buffer: buffer},
-		capturedAt: time.Now().Add(-time.Duration(age)),
+func odPictureCaptured(receiver C.uintptr_t, buffer *C.struct___CVBuffer, age C.int64_t, shown C.od_geometry) {
+	captured := &surface{buffer: buffer}
+	receiving := cgo.Handle(receiver).Value().(*captureReceiver)
+	receiving.watch.pictureShown(captured.size(), geometry{
+		width:        float64(shown.width),
+		height:       float64(shown.height),
+		contentScale: float64(shown.content_scale),
+		displayScale: float64(shown.display_scale),
 	})
+	receiving.waiting.put(picture{surface: captured, capturedAt: time.Now().Add(-time.Duration(age))})
 }
 
 //export odCaptureStopped

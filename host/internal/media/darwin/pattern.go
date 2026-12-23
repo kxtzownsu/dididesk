@@ -15,33 +15,33 @@ import (
 var patternSize = media.Size{Width: 1920, Height: 1080}
 
 type patternFeed struct {
-	painter    *pattern.Painter
-	pool       *surfacePool
-	waiting    mailbox
-	frameRates latestFrameRate
-	failures   chan error
-	stop       context.CancelFunc
-	painting   sync.WaitGroup
+	painter  *pattern.Painter
+	pool     *surfacePool
+	waiting  mailbox
+	demands  latest[demand]
+	failures chan error
+	stop     context.CancelFunc
+	painting sync.WaitGroup
 }
 
 func NewPatternSource() media.Source { return newSource(openPattern, newEncoder) }
 
-func openPattern(ctx context.Context, config media.Config) (feed, error) {
-	size := fit(patternSize, config.MaxSize)
+func openPattern(ctx context.Context, config media.Config, wanted demand) (feed, error) {
+	size := fit(patternSize, config.MaxSize, largestArea)
 	pool, err := newSurfacePool(size)
 	if err != nil {
 		return nil, err
 	}
 	ctx, stop := context.WithCancel(ctx)
 	opened := &patternFeed{
-		painter:    pattern.New(size),
-		pool:       pool,
-		frameRates: newLatestFrameRate(),
-		waiting:    newMailbox(),
-		failures:   make(chan error, 1),
-		stop:       stop,
+		painter:  pattern.New(size),
+		pool:     pool,
+		demands:  newLatest[demand](),
+		waiting:  newMailbox(),
+		failures: make(chan error, 1),
+		stop:     stop,
 	}
-	opened.painting.Go(func() { opened.paintUntilStopped(ctx, config.FPS) })
+	opened.painting.Go(func() { opened.paintUntilStopped(ctx, wanted.fps) })
 	return opened, nil
 }
 
@@ -54,8 +54,8 @@ func (p *patternFeed) paintUntilStopped(ctx context.Context, fps int) {
 		select {
 		case <-ctx.Done():
 			return
-		case fps := <-p.frameRates:
-			schedule.changeRate(fps, frame)
+		case wanted := <-p.demands:
+			schedule.changeRate(wanted.fps, frame)
 		case <-next.C:
 			now := time.Now()
 			frame = schedule.frameAt(now)
@@ -90,7 +90,7 @@ func (p *patternFeed) pictures() <-chan picture { return p.waiting }
 
 func (p *patternFeed) failed() <-chan error { return p.failures }
 
-func (p *patternFeed) setFrameRate(fps int) { p.frameRates.set(fps) }
+func (p *patternFeed) adjust(wanted demand) { p.demands.set(wanted) }
 
 func (p *patternFeed) close() {
 	p.stop()

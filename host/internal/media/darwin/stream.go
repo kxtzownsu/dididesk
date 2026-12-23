@@ -11,11 +11,13 @@ import (
 	"github.com/coinbaselarper/opendesk/host/internal/media"
 )
 
+const sizeReviewInterval = 500 * time.Millisecond
+
 type feed interface {
 	size() media.Size
 	pictures() <-chan picture
 	failed() <-chan error
-	setFrameRate(fps int)
+	adjust(wanted demand)
 	close()
 }
 
@@ -25,6 +27,9 @@ type stream struct {
 	newEncoder encoderFactory
 	deliver    func(media.Frame)
 
+	sizer       *sizer
+	demanded    demand
+	refinement  refinement
 	settings    encoderSettings
 	encoder     videoEncoder
 	recovery    recovery
@@ -38,6 +43,8 @@ type stream struct {
 func (s *stream) run(ctx context.Context) error {
 	s.refresh = time.NewTimer(retryDelay)
 	defer s.release()
+	reviews := time.NewTicker(sizeReviewInterval)
+	defer reviews.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -50,6 +57,10 @@ func (s *stream) run(ctx context.Context) error {
 			if err := s.applyControls(); err != nil {
 				return err
 			}
+			continue
+		case now := <-reviews.C:
+			s.sizer.review(now)
+			s.adjustFeed()
 			continue
 		case <-s.refresh.C:
 			if !s.prepareRefresh() {
@@ -72,7 +83,7 @@ func (s *stream) prepareRefresh() bool {
 		return true
 	default:
 	}
-	if s.current == nil || !s.keyframeDue && !s.undelivered {
+	if s.current == nil || !s.keyframeDue && !s.undelivered && !s.refinement.wanted(time.Now()) {
 		return false
 	}
 	if !s.undelivered {
@@ -104,10 +115,9 @@ func (s *stream) applyControls() error {
 		s.keyframeDue = true
 		s.refresh.Reset(s.refreshDelay())
 	}
-	if latest.fps != s.settings.fps {
-		s.feed.setFrameRate(latest.fps)
-	}
-	if latest == (rate{kbps: s.settings.kbps, fps: s.settings.fps}) {
+	s.sizer.setRate(latest)
+	s.adjustFeed()
+	if latest == s.rate() {
 		return nil
 	}
 	s.settings.kbps, s.settings.fps = latest.kbps, latest.fps
@@ -135,13 +145,10 @@ func (s *stream) encodeCurrent(ctx context.Context) error {
 	encodeTime := time.Since(started)
 	s.recovery.succeeded()
 	if unit.dropped() {
-		s.refresh.Reset(s.refreshDelay())
+		s.pictureDropped()
 		return nil
 	}
-	if unit.keyframe {
-		s.keyframeDue = false
-	}
-	s.undelivered = false
+	s.pictureEncoded(unit, encodeTime)
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -155,6 +162,45 @@ func (s *stream) encodeCurrent(ctx context.Context) error {
 	return nil
 }
 
+func (s *stream) pictureDropped() {
+	if s.undelivered || s.keyframeDue {
+		s.refresh.Reset(s.refreshDelay())
+		return
+	}
+	s.refineAfter(frameInterval(s.settings.fps))
+}
+
+func (s *stream) pictureEncoded(unit accessUnit, encodeTime time.Duration) {
+	now := time.Now()
+	if unit.keyframe {
+		s.keyframeDue = false
+	}
+	s.sizer.encoded(area(s.settings.size), encodeTime, now)
+	if s.undelivered || unit.keyframe {
+		s.undelivered = false
+		s.refinement.changed(len(unit.data), s.rate(), now)
+		s.refineAfter(refineAfter)
+		return
+	}
+	s.refinement.repeated(len(unit.data), s.rate(), now)
+	s.refineAfter(frameInterval(s.settings.fps))
+}
+
+func (s *stream) refineAfter(delay time.Duration) {
+	if s.refinement.wanted(time.Now()) {
+		s.refresh.Reset(delay)
+	}
+}
+
+func (s *stream) adjustFeed() {
+	if wanted := s.sizer.demand(); wanted != s.demanded {
+		s.demanded = wanted
+		s.feed.adjust(wanted)
+	}
+}
+
+func (s *stream) rate() rate { return rate{kbps: s.settings.kbps, fps: s.settings.fps} }
+
 func (s *stream) ensureEncoder(size media.Size) error {
 	if s.encoder != nil && s.settings.size == size || time.Now().Before(s.retryAt) {
 		return nil
@@ -166,6 +212,7 @@ func (s *stream) ensureEncoder(size media.Size) error {
 		return err
 	}
 	s.encoder = encoder
+	s.sizer.encoderReplaced()
 	s.keyframeDue = true
 	return nil
 }
