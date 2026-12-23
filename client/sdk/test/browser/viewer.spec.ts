@@ -1,3 +1,4 @@
+import { inputOnly } from "../input-messages.ts";
 import { Desk, expect, test } from "./harness.ts";
 
 test("plays the host's video over a verified connection", async ({ desk }) => {
@@ -35,6 +36,20 @@ test("reports live stats", async ({ desk }) => {
   expect(stats?.decodeMs).toBeGreaterThan(0);
 });
 
+test("tells the host how much room the picture has", async ({ desk }) => {
+  const viewports = async () =>
+    (await desk.read()).control.filter(({ type }) => type === "viewport");
+  await desk.start();
+  await desk.plays();
+  const before = { type: "viewport", width: 640, height: 480 };
+  expect(await viewports()).toEqual([before]);
+  await desk.page.evaluate(() => {
+    const surface = document.getElementById("surface");
+    if (surface) surface.style.width = "500px";
+  });
+  await expect.poll(viewports).toEqual([before, { ...before, width: 500 }]);
+});
+
 test("delivers mouse, wheel and keyboard input", async ({ desk }) => {
   const { page } = desk;
   await desk.start();
@@ -69,7 +84,7 @@ test("delivers mouse, wheel and keyboard input", async ({ desk }) => {
     .toHaveLength(1);
   const { control } = await desk.read();
   const at = { x: 16_384, y: 16_384 };
-  expect(control.filter(({ type }) => type !== "ping" && type !== "settings")).toEqual([
+  expect(inputOnly(control)).toEqual([
     { type: "button", button: 0, down: true, ...at },
     { type: "button", button: 0, down: false, ...at },
     { type: "button", button: 2, down: true, ...at },
@@ -105,7 +120,7 @@ test("sends no input with a view-only grant", async ({ desk }) => {
   const { state, packets, control } = await desk.read();
   expect(state).toMatchObject({ canControl: false });
   expect(packets).toEqual([]);
-  expect(control.filter(({ type }) => type !== "ping" && type !== "settings")).toEqual([]);
+  expect(inputOnly(control)).toEqual([]);
 });
 
 test("refuses an offer whose fingerprint was swapped", async ({ desk }) => {

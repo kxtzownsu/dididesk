@@ -52,12 +52,12 @@ session.close();
 
 `getGrant` gets a public key that is new for each session. It is called for every new connection and again when a grant is about to expire, so sign a fresh one every time. If it takes longer than 30 seconds, that attempt fails with `grant-failed`.
 
-| Option     | Meaning                                                                                 |
-| ---------- | --------------------------------------------------------------------------------------- |
-| `input`    | The element that takes mouse and keyboard, or `null`. Keep your toolbar outside it      |
-| `viewOnly` | Never send input, even when the grant allows control                                    |
-| `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                         |
-| `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps`. Change the last two with `updateSettings` |
+| Option     | Meaning                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `input`    | The element that takes mouse and keyboard, or `null`. Keep your toolbar outside it                                             |
+| `viewOnly` | Never send input, even when the grant allows control                                                                           |
+| `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                                                                |
+| `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps`. Change the last two with `updateSettings`. A portrait screen swaps the first two |
 
 | Event      | Value                                                                              |
 | ---------- | ---------------------------------------------------------------------------------- |
@@ -99,6 +99,7 @@ A modifier applies to the next key and then lets go. `pressKey` takes the same n
 
 ## Good to know
 
+- **Virtual monitor:** when that setting is on in the Mac app, the Mac shares a separate screen that takes the shape of your `<video>`, so give it all the room you have. `viewOnly` sessions don't change its shape.
 - **Games and 3D:** call `requestPointerLock()` on the input element and movement becomes relative.
 - **System shortcuts:** put the input element in fullscreen and keys like Alt+Tab go to the host, in browsers with the Keyboard Lock API.
 - **Your own shortcuts:** while someone controls the computer, keys pressed on the input element don't reach the rest of the page, so Escape won't close the dialog around it. To keep a shortcut, add a `keydown` listener with `capture: true` to the input element or one of its parents, and call `stopImmediatePropagation()`.

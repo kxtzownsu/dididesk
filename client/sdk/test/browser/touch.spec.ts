@@ -1,6 +1,7 @@
 import type { CDPSession, Page } from "@playwright/test";
 import type { ControlFromViewer } from "@opendesk/protocol";
 import type { ModifierKey } from "../../src/index.ts";
+import { inputOnly } from "../input-messages.ts";
 import { Fingers, type Spot } from "./fingers.ts";
 import { type Desk, expect, test as base } from "./harness.ts";
 
@@ -50,8 +51,7 @@ function click(button: number, at: Spot): ControlFromViewer[] {
 const stroke = (code: string) => [`+${code}`, `-${code}`];
 
 async function input(desk: Desk): Promise<ControlFromViewer[]> {
-  const { control } = await desk.read();
-  return control.filter(({ type }) => type !== "ping" && type !== "settings");
+  return inputOnly((await desk.read()).control);
 }
 
 async function typed(desk: Desk): Promise<string[]> {
