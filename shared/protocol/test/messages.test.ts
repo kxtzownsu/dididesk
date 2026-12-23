@@ -49,6 +49,9 @@ describe("control fixtures", () => {
     for (const message of control.invalidFromViewer) {
       expect(parseMessage(ControlFromViewer, JSON.stringify(message))).toBeNull();
     }
+    for (const message of control.invalidFromHost) {
+      expect(parseMessage(ControlFromHost, JSON.stringify(message))).toBeNull();
+    }
   });
 });
 

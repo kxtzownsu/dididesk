@@ -11,6 +11,7 @@ export const VideoRequest = v.object({
   maxWidth: v.pipe(v.number(), v.integer(), v.minValue(320), v.maxValue(7680)),
   maxHeight: v.pipe(v.number(), v.integer(), v.minValue(240), v.maxValue(4320)),
   maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
+  cursor: v.optional(v.picklist(["video", "local"])),
 });
 export type VideoRequest = v.InferOutput<typeof VideoRequest>;
 

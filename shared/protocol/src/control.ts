@@ -41,6 +41,25 @@ export const StatsMessage = v.object({
 });
 export const NoticeMessage = v.object({ type: v.literal("notice"), code: NoticeCode });
 
+export const MAX_CURSOR_SHAPES = 32;
+const CursorId = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647));
+const CursorLength = v.pipe(v.number(), v.gtValue(0), v.maxValue(512));
+const CursorOffset = v.pipe(v.number(), v.minValue(0), v.maxValue(512));
+
+export const CursorShapeMessage = v.object({
+  type: v.literal("cursor-shape"),
+  id: CursorId,
+  width: CursorLength,
+  height: CursorLength,
+  hotspotX: CursorOffset,
+  hotspotY: CursorOffset,
+  image: v.pipe(v.string(), v.maxLength(49_152), v.regex(/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/)),
+});
+export const CursorMessage = v.variant("mode", [
+  v.object({ type: v.literal("cursor"), mode: v.literal("shape"), id: CursorId }),
+  v.object({ type: v.literal("cursor"), mode: v.picklist(["hidden", "video"]) }),
+]);
+
 export const ControlFromViewer = v.variant("type", [
   KeyMessage,
   ButtonMessage,
@@ -54,6 +73,8 @@ export const ControlFromHost = v.variant("type", [
   PongMessage,
   StatsMessage,
   NoticeMessage,
+  CursorShapeMessage,
+  CursorMessage,
 ]);
 
 export type ControlFromViewer = v.InferOutput<typeof ControlFromViewer>;

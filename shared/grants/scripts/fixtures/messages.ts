@@ -9,6 +9,7 @@ const video = {
   maxWidth: 1920,
   maxHeight: 1080,
   maxFps: 60,
+  cursor: "local" as const,
 };
 const iceServers = [
   { urls: ["stun:stun.example.com:3478"] },
@@ -90,6 +91,11 @@ export async function buildSignalingFixtures() {
     { name: "zero attempt", to: "host", message: { ...request, attempt: 0 } },
     { name: "fractional attempt", to: "host", message: { ...request, attempt: 1.5 } },
     { name: "unknown route", to: "host", message: { ...request, route: "carrier-pigeon" } },
+    {
+      name: "unknown cursor mode",
+      to: "host",
+      message: { ...request, video: { ...video, cursor: "none" } },
+    },
     { name: "malformed grant", to: "host", message: { ...request, grant: "nope" } },
     { name: "short challenge", to: "host", message: { ...request, challenge: "abc" } },
     {
@@ -107,6 +113,17 @@ export async function buildSignalingFixtures() {
   return { toHost, toViewer, invalid };
 }
 
+const cursorShape = {
+  type: "cursor-shape" as const,
+  id: 3,
+  width: 17,
+  height: 23,
+  hotspotX: 4,
+  hotspotY: 4.5,
+  image:
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+};
+
 export function buildControlFixtures() {
   const fromViewer: ControlFromViewer[] = [
     { type: "key", code: "KeyA", down: true },
@@ -122,6 +139,10 @@ export function buildControlFixtures() {
     { type: "pong", id: 7, time: 1234.5 },
     { type: "stats", fps: 59.9, kbps: 18000, encodeMs: 4.2 },
     { type: "notice", code: "screen-permission-missing" },
+    cursorShape,
+    { type: "cursor", mode: "shape", id: 3 },
+    { type: "cursor", mode: "hidden" },
+    { type: "cursor", mode: "video" },
   ];
   const invalidFromViewer = [
     { type: "key", code: "Key A", down: true },
@@ -132,5 +153,15 @@ export function buildControlFixtures() {
     { type: "settings", maxKbps: 1, maxFps: 60 },
     { type: "display", width: 1, height: 1 },
   ];
-  return { fromViewer, fromHost, invalidFromViewer };
+  const invalidFromHost = [
+    { type: "cursor", mode: "shape" },
+    { type: "cursor", mode: "local" },
+    { type: "cursor", mode: "shape", id: -1 },
+    { ...cursorShape, width: 0 },
+    { ...cursorShape, hotspotX: -1 },
+    { ...cursorShape, image: "R0lGODlhAQABAAAAACw=" },
+    { ...cursorShape, image: `iVBORw0KGgo${"A".repeat(49_152)}` },
+    { type: "key", code: "KeyA", down: true },
+  ];
+  return { fromViewer, fromHost, invalidFromViewer, invalidFromHost };
 }

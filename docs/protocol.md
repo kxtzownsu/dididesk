@@ -115,7 +115,7 @@ Control messages from the viewer: `key` (`code`, `down`), `button` (`button`, `d
 
 The viewer forwards keyboard auto-repeat as another `key` message with `down: true`, because operating systems don't repeat keys that software holds down. The host treats `down` for a key that is already held as a repeat. `release` lets go of every held key and button, and input continues to work afterwards.
 
-Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`) and `notice` (`code`).
+Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`), `notice` (`code`), `cursor-shape` and `cursor`.
 
 Pointer packets:
 
@@ -125,6 +125,20 @@ Pointer packets:
 | Relative | `u8 2`, `u32 sequence`, `i32 totalX`, `i32 totalY`. Totals add up over the session, so a lost packet loses no movement |
 
 The host drops pointer packets that are not newer than the last one, comparing sequences modulo 2^32. It ignores all input when the grant lacks `control`, and releases every held key and button when a session ends.
+
+### Cursor
+
+The viewer can draw the cursor itself, so the pointer moves without waiting for the video. It asks for this with `cursor: "local"` in the `video` part of `session.request`. The default is `"video"`, which keeps the cursor in the picture.
+
+| Message        | Fields                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursor-shape` | `id`, `width`, `height`, `hotspotX`, `hotspotY` in display points, and `image`, a PNG in base64 of at most 49152 characters               |
+| `cursor`       | `mode`: `shape` with the `id` to show, `hidden` when no cursor is on the display, or `video` when the cursor is part of the picture again |
+
+- The host sends each `cursor-shape` before the first `cursor` that uses it. Both sides remember the last 32 shapes sent, oldest dropped first, and the host sends a dropped shape again under a new `id`.
+- Until the first `cursor` message arrives, the viewer assumes the cursor is in the video. A host that can't read the system cursor stays in that mode, and one that loses access mid-session puts the cursor back in the video and sends `video`.
+- The host reports the real cursor position with absolute packets on the `pointer` channel. It sends them when the position changes, at most 60 times a second, and repeats the last one every 500 ms because packets can be lost.
+- While the viewer controls the pointer in absolute mode, it shows the shape as its own mouse cursor. When it only watches, when the pointer is locked, or when the local pointer is outside the video, it draws the shape at the reported position.
 
 ## Timing code
 
