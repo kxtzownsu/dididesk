@@ -29,8 +29,8 @@ async function openSwitcher(): Promise<HTMLInputElement> {
       </AppShell>
     </MachinesProvider>,
   );
-  await see("Studio Mac");
   await press(window, "k", true);
+  await see("Studio Mac");
   const input = document.querySelector<HTMLInputElement>('[role="combobox"]');
   if (!input) throw new Error("the switcher did not open");
   return input;
@@ -39,7 +39,7 @@ async function openSwitcher(): Promise<HTMLInputElement> {
 beforeEach(() => {
   resetSdk();
   pinned.clear();
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/settings");
   serve({
     "GET /api/machines": () =>
       json([
@@ -61,11 +61,11 @@ describe("quick switcher", () => {
     expect(window.location.pathname).toBe("/connect/machine-0000000001");
   });
 
-  test("moves with the arrows and opens an offline machine's page", async () => {
+  test("moves with the arrows and leaves an offline machine on the machines page", async () => {
     const input = await openSwitcher();
     await press(input, "ArrowDown");
     await press(input, "Enter");
-    expect(window.location.pathname).toBe("/machines/machine-0000000002");
+    expect(window.location.pathname).toBe("/");
   });
 
   test("says when nothing matches", async () => {

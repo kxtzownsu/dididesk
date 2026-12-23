@@ -21,7 +21,7 @@ export function navigate(to: string, options: { replace?: boolean } = {}): void 
 }
 
 export type Page =
-  | { name: "machines"; machineId: string | null }
+  | { name: "machines" }
   | { name: "pair" }
   | { name: "settings" }
   | { name: "authorize"; machineId: string }
@@ -32,12 +32,11 @@ export function matchPage(pathname: string): Page {
   const [section = "", machineId, ...rest] = pathname.split("/").filter(Boolean);
   if (rest.length > 0) return { name: "not-found" };
   if (machineId) {
-    if (section === "machines") return { name: "machines", machineId };
     if (section === "connect") return { name: "viewer", machineId };
     if (section === "authorize") return { name: "authorize", machineId };
     return { name: "not-found" };
   }
-  if (section === "") return { name: "machines", machineId: null };
+  if (section === "") return { name: "machines" };
   if (section === "pair" || section === "settings") return { name: section };
   return { name: "not-found" };
 }

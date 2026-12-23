@@ -62,8 +62,8 @@ function renderSignedIn(screen: ReactNode): Promise<void> {
   return render(<MachinesProvider userId="user-1">{screen}</MachinesProvider>);
 }
 
-function renderMachines(selectedId: string | null = null): Promise<void> {
-  return renderSignedIn(<Machines userId="user-1" selectedId={selectedId} />);
+function renderMachines(): Promise<void> {
+  return renderSignedIn(<Machines userId="user-1" />);
 }
 
 beforeEach(() => {
@@ -85,18 +85,29 @@ describe("machine list", () => {
   test("offers to connect only to machines that are online", async () => {
     machinesServer([studio, attic]);
     await renderMachines();
-    await see("1 of 2 online");
+    await see("Attic box");
     expect(find("a", "Connect to Studio Mac").getAttribute("href")).toBe(`/connect/${studio.id}`);
     expect(text()).toContain("Offline, last seen 3 days ago");
     expect(button("Connect").disabled).toBe(true);
   });
 
-  test("shows the machine picked in the address", async () => {
-    machinesServer([studio, attic]);
-    await renderMachines(attic.id);
-    await see("1 of 2 online");
-    expect(find("button", "Rename Attic box")).toBeDefined();
-    expect(document.querySelector('[aria-label="Attic box"]')).not.toBeNull();
+  test("names each machine once and keeps its keys out of sight", async () => {
+    machinesServer([studio]);
+    await renderMachines();
+    await see("Studio Mac");
+    expect(text().split("Studio Mac")).toHaveLength(2);
+    expect(text()).not.toContain(HOST_KEY);
+    await click(button("Details"));
+    await see(HOST_KEY);
+    expect(text()).toContain(studio.id);
+  });
+
+  test("offers to disconnect people only from a machine that is online", async () => {
+    machinesServer([attic]);
+    await renderMachines();
+    await see("Attic box");
+    expect(find("button", "More for Attic box")).toBeDefined();
+    expect(text()).not.toContain("Disconnect everyone");
   });
 
   test("asks for authorization when this browser has no pinned key", async () => {
@@ -122,7 +133,7 @@ describe("machine list", () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
-    await click(button("Rename Studio Mac"));
+    await click(button("Rename"));
     const input = document.querySelector<HTMLInputElement>('input[name="name"]');
     if (!input) throw new Error("no rename field");
     await type(input, "  Edit suite ");
@@ -154,7 +165,7 @@ describe("machine list", () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
-    await click(button("Remove Studio Mac"));
+    await click(button("Remove"));
     await see("Remove Studio Mac?");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     await click(button("Remove machine"));

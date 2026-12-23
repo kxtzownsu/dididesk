@@ -1,9 +1,13 @@
-import { LayoutGrid, type LucideIcon, Plus, Settings } from "lucide-react";
+import { LayoutGrid, type LucideIcon, Settings } from "lucide-react";
 
-export type Destination = { href: string; label: string; icon: LucideIcon };
+type Destination = { href: string; label: string };
+
+export const SECTIONS: readonly (Destination & { icon: LucideIcon })[] = [
+  { href: "/", label: "Machines", icon: LayoutGrid },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
 
 export const DESTINATIONS: readonly Destination[] = [
-  { href: "/", label: "Machines", icon: LayoutGrid },
-  { href: "/pair", label: "Pair a machine", icon: Plus },
-  { href: "/settings", label: "Settings", icon: Settings },
+  ...SECTIONS,
+  { href: "/pair", label: "Pair a machine" },
 ];

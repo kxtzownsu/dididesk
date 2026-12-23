@@ -16,7 +16,7 @@ function SwitcherList({ onDone }: { onDone: () => void }) {
 
   const choices: Choice[] = [
     ...machines.map((machine) => ({
-      href: machine.online ? `/connect/${machine.id}` : `/machines/${machine.id}`,
+      href: machine.online ? `/connect/${machine.id}` : "/",
       label: machine.name,
       detail: machine.online ? "Connect" : presence(machine),
       seed: machine.id,
@@ -66,7 +66,7 @@ function SwitcherList({ onDone }: { onDone: () => void }) {
       <div id={listId} role="listbox" aria-label="Results">
         {shown.map((choice, position) => (
           <button
-            key={choice.href}
+            key={choice.seed ?? choice.href}
             id={`${listId}-${position}`}
             type="button"
             role="option"

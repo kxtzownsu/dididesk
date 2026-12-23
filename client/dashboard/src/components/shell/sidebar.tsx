@@ -1,9 +1,7 @@
-import { Button, DitherThumb, Logo, Status } from "@dididesk/ui";
+import { Button, Logo } from "@dididesk/ui";
 import { LogOut, Search } from "lucide-react";
-import { useId } from "react";
-import { useMachines } from "../../lib/machines.tsx";
 import { Link } from "../link.tsx";
-import { DESTINATIONS } from "./navigation.ts";
+import { SECTIONS } from "./navigation.ts";
 
 export type ShellProps = {
   name: string;
@@ -22,34 +20,6 @@ export function Brand({ name }: { name: string }) {
   );
 }
 
-function MachineLinks({ pathname }: { pathname: string }) {
-  const machines = useMachines().data?.machines ?? [];
-  const headingId = useId();
-  if (machines.length === 0) return null;
-  return (
-    <nav className="sidebar-machines" aria-labelledby={headingId}>
-      <h2 id={headingId}>Your machines</h2>
-      <ul>
-        {machines.map((machine) => (
-          <li key={machine.id}>
-            <Link
-              href={`/machines/${machine.id}`}
-              className="nav-row"
-              aria-current={pathname === `/machines/${machine.id}` ? "page" : undefined}
-            >
-              <DitherThumb seed={machine.id} size={22} />
-              <span className="nav-label">{machine.name}</span>
-              <Status tone={machine.online ? "ok" : "idle"}>
-                {machine.online ? "Online" : "Offline"}
-              </Status>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
 export function Sidebar({ name, email, pathname, onSignOut, onSearch }: ShellProps) {
   return (
     <div className="sidebar">
@@ -63,7 +33,7 @@ export function Sidebar({ name, email, pathname, onSignOut, onSearch }: ShellPro
       </button>
       <nav aria-label="Main">
         <ul>
-          {DESTINATIONS.map(({ href, label, icon: Icon }) => (
+          {SECTIONS.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
                 href={href}
@@ -77,7 +47,6 @@ export function Sidebar({ name, email, pathname, onSignOut, onSearch }: ShellPro
           ))}
         </ul>
       </nav>
-      <MachineLinks pathname={pathname} />
       <div className="account-card">
         <span title={email}>{email}</span>
         <Button
