@@ -54,6 +54,7 @@ type block struct {
 	Text    string    `json:"text"`
 	Detail  string    `json:"detail"`
 	On      bool      `json:"on"`
+	Center  bool      `json:"center"`
 	Buttons []button  `json:"buttons,omitempty"`
 }
 
@@ -234,11 +235,10 @@ func pairingCard(state tray.State) card {
 		heading,
 		{Kind: blockText, Text: "Sign in at " + withoutScheme(address) + " and enter this code."},
 		{Kind: blockCode, Text: state.PairingCode},
-		{Kind: blockButtons, Buttons: []button{
+		{Kind: blockButtons, Center: true, Buttons: []button{
 			{Title: "Copy Code", Command: commandCopy, Payload: state.PairingCode, Style: stylePlain, Feedback: "Copied"},
 			{Title: "Open Page", Command: commandOpenPage, Payload: address, Style: stylePrimary},
 		}},
-		{Kind: blockNote, Text: "It works for 5 minutes, then a new one appears here."},
 	}
 }
 
@@ -248,7 +248,7 @@ func recoveryCard(code string) card {
 		{Kind: blockText, Text: "It lets you add another browser later, without anyone at this Mac. " +
 			"It's shown only once and it's a key to this Mac, so keep it somewhere private."},
 		{Kind: blockCode, Text: code},
-		{Kind: blockButtons, Buttons: []button{
+		{Kind: blockButtons, Center: true, Buttons: []button{
 			{Title: "I've Saved It", Command: commandDismissRecoveryCode, Style: stylePlain},
 			{Title: "Copy Code", Command: commandCopy, Payload: code, Style: stylePrimary, Feedback: "Copied"},
 		}},

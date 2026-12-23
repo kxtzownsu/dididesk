@@ -198,11 +198,12 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   return button;
 }
 
-- (NSStackView *)buttonsFrom:(NSArray<NSDictionary *> *)described {
+- (NSStackView *)buttonsFrom:(NSArray<NSDictionary *> *)described
+                     gravity:(NSStackViewGravity)gravity {
   NSStackView *row = [[NSStackView alloc] init];
   row.spacing = 8;
   for (NSDictionary *button in described) {
-    [row addView:[self buttonFrom:button] inGravity:NSStackViewGravityTrailing];
+    [row addView:[self buttonFrom:button] inGravity:gravity];
   }
   return row;
 }
@@ -219,7 +220,7 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
 }
 
 - (NSView *)headerFrom:(NSDictionary *)page {
-  NSStackView *actions = [self buttonsFrom:page[@"actions"]];
+  NSStackView *actions = [self buttonsFrom:page[@"actions"] gravity:NSStackViewGravityTrailing];
   CGFloat room =
       [page[@"actions"] count] ? contentWidth - actions.fittingSize.width - 16 : contentWidth;
   NSStackView *text = column(6);
@@ -274,6 +275,7 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
       label(code, [NSFont monospacedSystemFontOfSize:size weight:NSFontWeightMedium], rgb(0xf5f3fb),
             cardWidth);
   shown.selectable = YES;
+  shown.alignment = NSTextAlignmentCenter;
   return shown;
 }
 
@@ -298,7 +300,9 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
     return [self fieldFrom:block];
   }
   if ([kind isEqual:@"buttons"]) {
-    NSStackView *buttons = [self buttonsFrom:block[@"buttons"]];
+    NSStackViewGravity gravity =
+        [block[@"center"] boolValue] ? NSStackViewGravityCenter : NSStackViewGravityTrailing;
+    NSStackView *buttons = [self buttonsFrom:block[@"buttons"] gravity:gravity];
     fixWidth(buttons, cardWidth);
     return buttons;
   }
