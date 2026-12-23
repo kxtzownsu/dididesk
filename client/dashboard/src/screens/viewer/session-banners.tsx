@@ -30,7 +30,7 @@ export function SessionBanners({ onDismiss, ...rest }: BannerProps) {
   const text = bannerText(rest);
   if (!text) return null;
   return (
-    <Alert className="absolute bottom-3 left-3 z-20 w-[min(26rem,calc(100%-1.5rem))] pr-11">
+    <Alert className="absolute bottom-3 left-3 z-20 pointer-coarse:bottom-18 w-[min(26rem,calc(100%-1.5rem))] pr-11">
       <TriangleAlert aria-hidden="true" className="text-warning" />
       <AlertTitle className="font-normal">{text}</AlertTitle>
       <AlertAction className="top-1 right-1">

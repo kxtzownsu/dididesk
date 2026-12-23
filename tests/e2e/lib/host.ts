@@ -4,7 +4,7 @@ import { artifacts } from "./build.ts";
 import { ManagedProcess } from "./process.ts";
 
 export type InjectedEvent = {
-  type: "move" | "move-by" | "button" | "wheel" | "key";
+  type: "move" | "move-by" | "button" | "wheel" | "key" | "text";
   x?: number;
   y?: number;
   dx?: number;
@@ -12,6 +12,7 @@ export type InjectedEvent = {
   button?: number;
   code?: string;
   down?: boolean;
+  text?: string;
 };
 
 type Logged = { time: number; type: InjectedEvent["type"] | "close" } & Omit<InjectedEvent, "type">;

@@ -1,5 +1,6 @@
 import type { Machine } from "@opendesk/protocol";
 import {
+  type KeyboardState,
   type NoticeCode,
   type OpenDeskError,
   RemoteDesktop,
@@ -8,10 +9,13 @@ import {
   type SessionState,
   type SessionStats,
 } from "@opendesk/react";
+import { Keyboard } from "lucide-react";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { StatusTone } from "../../components/status.tsx";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 import type { ViewerCredentials } from "../../sdk.ts";
+import { KeyRow } from "./key-row.tsx";
 import { QUALITIES, type Quality } from "./quality.ts";
 import { SessionBanners } from "./session-banners.tsx";
 import { StatsPanel } from "./stats-panel.tsx";
@@ -20,6 +24,7 @@ import { StatusOverlay } from "./status-overlay.tsx";
 import { Toolbar } from "./toolbar.tsx";
 import { useAutoHide } from "./use-auto-hide.ts";
 import { useFullscreen } from "./use-fullscreen.ts";
+import { useVisibleArea } from "./use-visible-area.ts";
 
 const REVEAL_EDGE_PX = 8;
 const SAMPLES_KEPT = 40;
@@ -51,8 +56,11 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
   const [viewOnly, setViewOnly] = useState(false);
   const [quality, setQuality] = useState<Quality>("best");
   const [statsOpen, setStatsOpen] = useState(false);
+  const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
   const toolbar = useAutoHide(state.status !== "connected");
   const fullscreen = useFullscreen(stage);
+  const visibleArea = useVisibleArea(keyboard.open);
+  const canType = state.status === "connected" && state.canControl && !viewOnly;
   const copy = describeState(state, machine.name);
   const summary = connectionSummary(state);
 
@@ -78,29 +86,53 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
   return (
     <main
       ref={stage}
-      className="fixed inset-0 overflow-hidden bg-background"
+      style={visibleArea}
+      className="fixed inset-0 flex flex-col overflow-hidden bg-background"
       onPointerMove={(event) => {
         if (event.clientY <= REVEAL_EDGE_PX) toolbar.reveal();
       }}
     >
-      <RemoteDesktop
-        ref={desktop}
-        serverUrl={window.location.origin}
-        machineId={machine.id}
-        hostKey={credentials.hostKey}
-        getGrant={credentials.getGrant}
-        viewOnly={viewOnly}
-        settings={QUALITIES[quality].settings}
-        label={`Screen of ${machine.name}`}
-        onStateChange={follow}
-        onStats={(sample) => setSamples((earlier) => [...earlier.slice(1 - SAMPLES_KEPT), sample])}
-        onNotice={setNotice}
-        onError={setProblem}
-        onKeyboardRelease={() => {
-          toolbar.reveal();
-          exit.current?.querySelector("a")?.focus();
-        }}
-      />
+      <div className="min-h-0 flex-1">
+        <RemoteDesktop
+          ref={desktop}
+          serverUrl={window.location.origin}
+          machineId={machine.id}
+          hostKey={credentials.hostKey}
+          getGrant={credentials.getGrant}
+          viewOnly={viewOnly}
+          settings={QUALITIES[quality].settings}
+          label={`Screen of ${machine.name}`}
+          onStateChange={follow}
+          onStats={(sample) =>
+            setSamples((earlier) => [...earlier.slice(1 - SAMPLES_KEPT), sample])
+          }
+          onNotice={setNotice}
+          onError={setProblem}
+          onKeyboardChange={setKeyboard}
+          onKeyboardRelease={() => {
+            toolbar.reveal();
+            exit.current?.querySelector("a")?.focus();
+          }}
+        />
+      </div>
+      {keyboard.open ? (
+        <KeyRow
+          modifiers={keyboard.modifiers}
+          onPress={(code) => desktop.current?.pressKey(code)}
+          onModifier={(modifier) => desktop.current?.toggleModifier(modifier)}
+          onClose={() => desktop.current?.closeKeyboard()}
+        />
+      ) : null}
+      {canType && !keyboard.open ? (
+        <Button
+          variant="outline"
+          aria-label="Keyboard"
+          className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 hidden size-11 bg-popover pointer-coarse:inline-flex dark:bg-popover"
+          onClick={() => desktop.current?.openKeyboard()}
+        >
+          <Keyboard aria-hidden="true" className="size-5" />
+        </Button>
+      ) : null}
       <Toolbar
         machineName={machine.name}
         connection={summary.word}
@@ -125,7 +157,7 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
         <button
           type="button"
           aria-label="Show controls"
-          className="absolute top-0 left-1/2 z-20 flex h-5 w-20 -translate-x-1/2 cursor-pointer justify-center"
+          className="absolute top-0 left-1/2 z-20 flex h-5 w-20 -translate-x-1/2 cursor-pointer justify-center pointer-coarse:h-9 pointer-coarse:w-28"
           onClick={toolbar.reveal}
         >
           <span aria-hidden="true" className="h-1 w-12 rounded-b-full bg-ring" />

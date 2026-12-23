@@ -1,13 +1,16 @@
-import { expect } from "@playwright/test";
+import { type BrowserContextOptions, devices, expect, type Page } from "@playwright/test";
 import { newCredentials } from "../lib/account.ts";
 import { artifacts } from "../lib/build.ts";
+import type { Host } from "../lib/host.ts";
 import { expectMovingPicture } from "../lib/viewer.ts";
-import { test } from "./lab.ts";
+import { type Lab, test } from "./lab.ts";
 
-test("a new user signs up, pairs a machine and controls it from the dashboard", async ({ lab }) => {
+type Session = { host: Host; page: Page };
+
+async function controlFromDashboard(lab: Lab, options?: BrowserContextOptions): Promise<Session> {
   const server = await lab.server({ routes: ["direct"], dashboard: artifacts().dashboard });
   const host = await lab.host(server);
-  const page = await lab.browserPage(server);
+  const page = await lab.browserPage(server, options);
   const { email, password } = newCredentials();
 
   await page.goto(server.origin);
@@ -23,7 +26,55 @@ test("a new user signs up, pairs a machine and controls it from the dashboard", 
   await host.ready();
   await page.getByRole("link", { name: "Connect" }).click();
   await expectMovingPicture(page);
+  return { host, page };
+}
+
+test("a new user signs up, pairs a machine and controls it from the dashboard", async ({ lab }) => {
+  const { host, page } = await controlFromDashboard(lab);
+  await expect(page.getByRole("button", { name: "Keyboard" })).toBeHidden();
   await page.keyboard.press("KeyQ");
 
   await expect.poll(() => host.events()).toContainEqual(expect.objectContaining({ code: "KeyQ" }));
+});
+
+test("a phone taps, scrolls and types from the dashboard", async ({ lab }) => {
+  const { host, page } = await controlFromDashboard(lab, devices["Pixel 7"]);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const middle = { x: width / 2, y: height / 2 };
+  const seen = async () => (await host.events()).filter(({ type }) => type !== "move");
+
+  await page.touchscreen.tap(middle.x, middle.y);
+  await expect.poll(seen).toMatchObject([
+    { type: "button", button: 0, down: true },
+    { type: "button", button: 0, down: false },
+  ]);
+
+  await page.getByRole("button", { name: "Keyboard" }).tap();
+  await page.keyboard.insertText("Zoë 👋");
+  await page.getByRole("button", { name: "Command" }).tap();
+  await page.keyboard.insertText("c");
+  await page.getByRole("button", { name: "Escape" }).tap();
+  await expect
+    .poll(async () => (await seen()).slice(2))
+    .toMatchObject([
+      { type: "text", text: "Zoë 👋" },
+      { type: "key", code: "MetaLeft", down: true },
+      { type: "key", code: "KeyC", down: true },
+      { type: "key", code: "KeyC", down: false },
+      { type: "key", code: "MetaLeft", down: false },
+      { type: "key", code: "Escape", down: true },
+      { type: "key", code: "Escape", down: false },
+    ]);
+  await page.getByRole("button", { name: "Hide keyboard" }).tap();
+
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: string, y?: number) =>
+    finger.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart",
+      touchPoints: y === undefined ? [] : [{ x: middle.x, y }],
+    });
+  await touch("touchStart", middle.y);
+  await touch("touchMove", middle.y - 40);
+  await touch("touchEnd");
+  await expect.poll(async () => (await seen()).at(-1)).toMatchObject({ type: "wheel" });
 });

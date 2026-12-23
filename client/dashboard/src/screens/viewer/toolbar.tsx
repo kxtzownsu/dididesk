@@ -34,11 +34,21 @@ export type ToolbarProps = {
   onDone: () => void;
 };
 
-type ToolProps = ComponentProps<typeof Button> & { icon: LucideIcon; children: string };
+type ToolProps = Omit<ComponentProps<typeof Button>, "className"> & {
+  icon: LucideIcon;
+  className?: string;
+  children: string;
+};
 
-function Tool({ icon: Icon, children, ...rest }: ToolProps) {
+function Tool({ icon: Icon, className, children, ...rest }: ToolProps) {
   return (
-    <Button variant="ghost" size="sm" className="aria-pressed:bg-muted" title={children} {...rest}>
+    <Button
+      variant="ghost"
+      size="sm"
+      className={cn("aria-pressed:bg-muted", className)}
+      title={children}
+      {...rest}
+    >
       <Icon aria-hidden="true" />
       <span className="max-md:sr-only">{children}</span>
     </Button>
@@ -81,6 +91,7 @@ export function Toolbar(props: ToolbarProps) {
         </Tool>
         <Tool
           icon={MousePointer2}
+          className="pointer-coarse:hidden"
           disabled={watching}
           title="Send mouse movement instead of position. Press Esc to release."
           onClick={props.onPointerLock}
