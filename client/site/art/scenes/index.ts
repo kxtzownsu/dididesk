@@ -8,6 +8,5 @@ export const SCENES: Record<string, Scene> = {
   "desk-medium": desk({ width: 400, height: 265, screen: { width: 240, height: 168, top: 44 } }),
   "desk-narrow": desk({ width: 260, height: 233, screen: { width: 110, height: 144, top: 40 } }),
   phone: phone({ width: 240, height: 130, screen: { width: 82, height: 150, top: 10 } }),
-  app: phone({ width: 320, height: 101, screen: { width: 140, height: 81, top: 10 } }),
   "closed-door": field({ width: 800, height: 160, doors: [{ at: 0.5, open: false }] }),
 };

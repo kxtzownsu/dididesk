@@ -5,7 +5,6 @@ import { SiteHeader } from "../components/site-header.tsx";
 import { Embed } from "../sections/embed.tsx";
 import { Hero } from "../sections/hero.tsx";
 import { Phone } from "../sections/phone.tsx";
-import { Platforms } from "../sections/platforms.tsx";
 import { SelfHost } from "../sections/self-host.tsx";
 
 export function Home({ site }: { site: SiteConfig }) {
@@ -22,7 +21,6 @@ export function Home({ site }: { site: SiteConfig }) {
           <Island name="routes" id="route-demo" />
           <SelfHost site={site} />
           <Embed site={site} />
-          <Platforms site={site} />
         </div>
       </main>
       <SiteFooter site={site} />
