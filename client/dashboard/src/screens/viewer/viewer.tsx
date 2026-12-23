@@ -28,13 +28,13 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
   return (
     <Standalone>
       {error ? (
-        <CenteredCard title="Can't open this machine" description={error}>
+        <CenteredCard scene="horizon" title="Can't open this machine" description={error}>
           <Button onClick={() => void reload()}>Try again</Button>
         </CenteredCard>
       ) : null}
       {!data && !error ? <Loading label="Loading" /> : null}
       {data && !data.machine ? (
-        <CenteredCard title="That machine isn't in your account">
+        <CenteredCard scene="horizon" title="That machine isn't in your account">
           <Link href="/" className={buttonVariants()}>
             Back to machines
           </Link>
@@ -42,15 +42,18 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
       ) : null}
       {data?.machine && !data.credentials ? (
         <CenteredCard
+          scene="horizon"
           title="Authorize this browser first"
           description={`${data.machine.name} doesn't trust it yet.`}
         >
-          <Link href={`/authorize/${machineId}`} className={buttonVariants()}>
-            Authorize this browser
-          </Link>
-          <Link href="/" className={buttonVariants({ variant: "outline" })}>
-            Back to machines
-          </Link>
+          <div className="grid gap-2">
+            <Link href={`/authorize/${machineId}`} className={buttonVariants()}>
+              Authorize this browser
+            </Link>
+            <Link href="/" className={buttonVariants({ variant: "outline" })}>
+              Back to machines
+            </Link>
+          </div>
         </CenteredCard>
       ) : null}
     </Standalone>

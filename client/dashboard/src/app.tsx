@@ -72,7 +72,7 @@ function SignedIn({ config, user, onSignedOut }: SignedInProps) {
         {page.name === "settings" ? <Settings userId={user.id} email={user.email} /> : null}
         {page.name === "not-found" ? (
           <CenteredPage>
-            <CenteredCard title="Page not found">
+            <CenteredCard scene="horizon" title="Page not found">
               <Link href="/" className={buttonVariants()}>
                 Go to your machines
               </Link>
@@ -97,7 +97,7 @@ export function App() {
   if (config.error) {
     return (
       <Standalone>
-        <CenteredCard title="Can't load OpenDesk" description={config.error}>
+        <CenteredCard scene="horizon" title="Can't load OpenDesk" description={config.error}>
           <Button onClick={() => window.location.reload()}>Try again</Button>
         </CenteredCard>
       </Standalone>

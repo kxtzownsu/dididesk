@@ -47,7 +47,7 @@ export function Header({ name, email, pathname, onSignOut, onSearch }: HeaderPro
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-1 px-4">
         <Link href="/" className="mr-4 flex items-center gap-2 font-semibold max-sm:mr-1">
-          <Logo size={20} />
+          <Logo size={20} className="text-brand" />
           <span className="max-sm:sr-only">{name}</span>
         </Link>
         <nav aria-label="Main" className="flex gap-1">

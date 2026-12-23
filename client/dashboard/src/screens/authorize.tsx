@@ -35,6 +35,8 @@ function RecoveryForm({ machine, userId }: { machine: Machine; userId: string })
     return (
       <CenteredCard
         focusTitle
+        scene="doorway"
+        seed={machine.id}
         title="Browser authorized"
         description={`This browser can now connect to ${machine.name}.`}
       >
@@ -48,6 +50,8 @@ function RecoveryForm({ machine, userId }: { machine: Machine; userId: string })
 
   return (
     <CenteredCard
+      scene="doorway"
+      seed={machine.id}
       title="Authorize this browser"
       description={`Enter the recovery code you saved when you paired ${machine.name}. The Mac has to be on.`}
     >
@@ -83,7 +87,7 @@ export function Authorize({ machineId, userId }: { machineId: string; userId: st
       ) : null}
       {!data && !error ? <Loading label="Loading" /> : null}
       {data && !machine ? (
-        <CenteredCard title="That machine isn't in your account">
+        <CenteredCard scene="horizon" title="That machine isn't in your account">
           <Link href="/" className={buttonVariants()}>
             Go to your machines
           </Link>

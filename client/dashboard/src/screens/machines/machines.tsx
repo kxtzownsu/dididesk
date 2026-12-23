@@ -7,7 +7,7 @@ import { ErrorNotice, Loading } from "../../components/notice.tsx";
 import { CenteredPage, Page } from "../../components/page.tsx";
 import { useMachines } from "../../lib/machines.tsx";
 import { DetailsDialog, DisconnectDialog, RemoveDialog, RenameDialog } from "./machine-dialogs.tsx";
-import { MachineRow, type MachineTask } from "./machine-row.tsx";
+import { MachineCard, type MachineTask } from "./machine-card.tsx";
 import { NoMachines } from "./no-machines.tsx";
 
 type OpenTask = { task: MachineTask; machine: Machine };
@@ -48,9 +48,9 @@ export function Machines({ userId }: { userId: string }) {
       ) : null}
       {!data && !error ? <Loading label="Loading your machines" /> : null}
       {data?.machines.length ? (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-4 sm:has-[>:nth-child(2)]:grid-cols-2">
           {data.machines.map((machine) => (
-            <MachineRow
+            <MachineCard
               key={machine.id}
               machine={machine}
               authorized={data.authorized.has(machine.id)}

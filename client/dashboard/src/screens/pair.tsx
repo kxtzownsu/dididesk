@@ -67,6 +67,7 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
       <CenteredPage>
         <CenteredCard
           focusTitle
+          scene="doorway"
           title={`${step.machine.name} is paired`}
           description="Save the recovery code your Mac is showing now. You need it to connect from another browser, and it won't be shown again."
         >
@@ -84,6 +85,7 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
       <CenteredPage>
         <CenteredCard
           focusTitle
+          scene="pointer"
           title={`Pair ${step.machine.name}?`}
           description="Continue only if this is your Mac."
         >
@@ -109,7 +111,11 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
 
   return (
     <CenteredPage>
-      <CenteredCard title="Pair a machine" description="Enter the code OpenDesk shows on your Mac.">
+      <CenteredCard
+        scene="pointer"
+        title="Pair a machine"
+        description="Enter the code OpenDesk shows on your Mac."
+      >
         <form className="grid gap-4" onSubmit={submit} noValidate>
           <CodeField
             label="Pairing code"

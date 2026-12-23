@@ -52,8 +52,8 @@ export function SignIn({ name, signupAllowed, onSignupChanged }: SignInProps) {
 
   return (
     <>
-      <Logo size={32} />
-      <CenteredCard title={creating ? "Create an account" : `Sign in to ${name}`}>
+      <Logo size={32} className="text-brand" />
+      <CenteredCard scene="desk" title={creating ? "Create an account" : `Sign in to ${name}`}>
         <form className="grid gap-4" onSubmit={submit}>
           {creating ? <TextField label="Name" name="name" autoComplete="name" required /> : null}
           <TextField label="Email" name="email" type="email" autoComplete="username" required />

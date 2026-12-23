@@ -9,6 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./dither.css": "./src/styles/dither.css",
     "./fonts.css": "./src/styles/fonts.css",
     "./styles.css": "./src/styles/index.css"
   },

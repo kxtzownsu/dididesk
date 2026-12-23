@@ -17,7 +17,7 @@ export function StatusOverlay({ copy, machineId, onRetry, ...routeList }: Status
       data-overlay
       className="absolute inset-0 z-10 grid place-items-center overflow-y-auto bg-background px-4 py-24"
     >
-      <CenteredCard title={copy.title} description={copy.detail}>
+      <CenteredCard scene="doorway" seed={machineId} title={copy.title} description={copy.detail}>
         <RouteList {...routeList} />
         <div className="grid gap-2">
           {copy.next === "retry" ? (
