@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,7 +38,7 @@ type Host struct {
 func NewHost(options Options, system platform.Platform) *Host {
 	return &Host{
 		options: options, system: system, equipment: chooseEquipment(options, system),
-		server: options.Server, name: options.Name,
+		name:     options.Name,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 	}
 }
@@ -84,9 +85,7 @@ func (h *Host) openInterface() tray.Tray {
 
 func (h *Host) actions(quit func()) tray.Actions {
 	command := func(run func(context.Context) error) {
-		select {
-		case h.commands <- run:
-		default:
+		if !h.queue(run) {
 			h.options.Log.Warn("ignored a menu choice because the host is busy")
 		}
 	}
@@ -97,6 +96,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		}
 	}
 	return tray.Actions{
+		SetServer:           h.setServer,
 		Pair:                func() { command(h.pairAgain) },
 		Disconnect:          func() { command(always(h.disconnect)) },
 		DismissRecoveryCode: func() { command(always(h.dismissRecoveryCode)) },
@@ -105,6 +105,15 @@ func (h *Host) actions(quit func()) tray.Actions {
 		DismissNotice:       func() { command(always(h.dismissNotice)) },
 		SetStartAtLogin:     func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
 		Quit:                quit,
+	}
+}
+
+func (h *Host) queue(run func(context.Context) error) bool {
+	select {
+	case h.commands <- run:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -152,20 +161,39 @@ func (h *Host) start(ctx context.Context) error {
 	if err != nil && !errors.Is(err, pairing.ErrUnpaired) {
 		return err
 	}
-	if machine != nil && h.server != "" && h.server != machine.Server {
-		return ErrOtherServer
+	pending, err := h.vault.PendingServer()
+	if err != nil {
+		return err
+	}
+	h.server = cmp.Or(h.options.Server, pending)
+	if machine != nil {
+		h.server = cmp.Or(h.server, machine.Server)
+		if h.server != machine.Server && len(machine.Access.Issuers()) > 0 {
+			return ErrOtherServer
+		}
 	}
 	h.findStartAtLogin()
-	if machine == nil {
-		return h.pairWhenStarted(ctx)
-	}
-	h.server = machine.Server
-	h.serve(machine)
-	return h.reviewAccess(ctx)
+	h.board.change(func(v *view) { v.started = true })
+	return h.unlessMenuCanFix(h.resume(ctx, machine, pending != ""))
 }
 
-func (h *Host) pairWhenStarted(ctx context.Context) error {
-	if err := h.startPairing(ctx); err != nil && h.options.Headless {
+func (h *Host) resume(ctx context.Context, machine *pairing.Machine, wasPairing bool) error {
+	if machine == nil {
+		h.showServer()
+		return h.startPairing(ctx)
+	}
+	h.serve(machine)
+	if err := h.reviewAccess(ctx); err != nil {
+		return err
+	}
+	if h.job == nil && !h.hasAccess() && (wasPairing || h.server != machine.Server) {
+		return h.startPairing(ctx)
+	}
+	return nil
+}
+
+func (h *Host) unlessMenuCanFix(err error) error {
+	if h.options.Headless {
 		return err
 	}
 	return nil
@@ -175,6 +203,7 @@ func (h *Host) serve(machine *pairing.Machine) {
 	h.disconnectForGood()
 	h.machine, h.name = machine, machine.Name
 	h.showMachine()
+	h.showServer()
 	h.connection = h.connect(machine)
 	h.options.Log.Info("serving", "machine", machine.ID, "server", machine.Server)
 }
@@ -208,6 +237,8 @@ func (h *Host) reviewAccess(ctx context.Context) error {
 	}
 	if h.hasAccess() {
 		h.stopPairing()
+		h.server = h.machine.Server
+		h.showServer()
 	}
 	return nil
 }

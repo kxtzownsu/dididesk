@@ -257,6 +257,49 @@ func TestEachMissingPermissionIsNamedWithWhatStopsWorking(t *testing.T) {
 	}
 }
 
+func TestTheServerCanBeSetChangedOrOnlyNamed(t *testing.T) {
+	const address = "https://desk.example.com:8443"
+	for _, test := range []struct {
+		state tray.State
+		want  item
+	}{
+		{tray.State{NeedsServer: true}, item{title: "Set Server…", command: commandAskServer}},
+		{tray.State{NeedsServer: true, CanChangeServer: true}, item{title: "Set Server…", command: commandAskServer}},
+		{tray.State{Server: address, CanChangeServer: true}, item{title: "Change Server…", command: commandAskServer}},
+		{tray.State{Server: address}, item{title: "Server: desk.example.com"}},
+	} {
+		items := menu(test.state, allGranted)
+		entry, found := find(items, test.want.title)
+		if !found || !reflect.DeepEqual(entry, test.want) {
+			t.Errorf("%+v: menu %v", test.state, titles(items))
+		}
+	}
+	for _, entry := range menu(tray.State{Status: tray.StatusReady}, allGranted) {
+		if strings.Contains(entry.title, "Server") {
+			t.Errorf("mentions a server that is unknown: %q", entry.title)
+		}
+	}
+	if _, found := find(menu(tray.State{NeedsServer: true}, allGranted), "Pair This Mac…"); found {
+		t.Error("offers to pair without a server")
+	}
+}
+
+func TestFirstRunReadsServerThenCodeThenPermissions(t *testing.T) {
+	items := titles(menu(tray.State{
+		Server: "https://desk.example.com", CanChangeServer: true, PairingCode: "CODE",
+	}, access{}))
+	last := -1
+	for _, title := range []string{
+		"Change Server…", "Pairing code: CODE", "Open Screen Recording Settings…", "Open Accessibility Settings…",
+	} {
+		index := slices.Index(items, title)
+		if index <= last {
+			t.Fatalf("%q is out of order in %q", title, items)
+		}
+		last = index
+	}
+}
+
 func TestStartAtLoginAppearsOnlyWhenPossible(t *testing.T) {
 	items := menu(tray.State{Status: tray.StatusReady, StartAtLogin: true}, allGranted)
 	if _, found := find(items, "Start at Login"); found {

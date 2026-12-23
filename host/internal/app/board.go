@@ -26,6 +26,8 @@ const (
 )
 
 type view struct {
+	started      bool
+	server       string
 	machineName  string
 	online       bool
 	connected    bool
@@ -54,6 +56,12 @@ func (b *board) change(apply func(*view)) {
 	b.show(b.view.state())
 }
 
+func (b *board) canChangeServer() bool {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	return b.view.canChangeServer()
+}
+
 func (b *board) report(about topic, err error) {
 	b.change(func(v *view) { v.problems[about] = err })
 }
@@ -63,6 +71,7 @@ func (v *view) state() tray.State {
 		Status: v.status(), MachineName: v.machineName, ViewerName: v.viewerName,
 		Problem: v.problem(), Access: accessList(v.issuers), CanRenewRecoveryCode: v.recoverable,
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
+		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 	}
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
 		state.Notice = notice(issuer)
@@ -72,6 +81,8 @@ func (v *view) state() tray.State {
 	}
 	return state
 }
+
+func (v *view) canChangeServer() bool { return v.started && len(v.issuers) == 0 }
 
 func (v *view) status() tray.Status {
 	switch {

@@ -30,13 +30,9 @@ Building it needs macOS 13 or later, the Go version in [`host/go.mod`](host/go.m
 bash host/packaging/macos/build-app.sh build
 ```
 
-That writes `build/Dididesk.app`. The first time, tell it where your server is, using one of the two servers below:
+That writes `build/Dididesk.app`. Open it, and it asks for the address of your server, which is one of the two below. It then shows a pairing code to type into the server's dashboard, or into your own app if you embed Dididesk.
 
-```sh
-open build/Dididesk.app --args --server https://desk.example.com
-```
-
-It runs in the menu bar and shows a pairing code to type into the server's dashboard, or into your own app if you embed Dididesk. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
+From then on it runs in the menu bar. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
 ### Hosted on Cloudflare
 

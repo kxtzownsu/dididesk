@@ -36,6 +36,8 @@ const (
 
 var (
 	ErrNoServer    = errors.New("no server is set, run dididesk-host pair --server https://your-server once")
+	ErrServerInUse = errors.New("remove everyone's access before changing the server")
+	ErrBusy        = errors.New("the host is busy, try again")
 	ErrOtherServer = errors.New("this computer is paired with another server, run dididesk-host reset first")
 	ErrName        = errors.New("the name must have 1 to 64 characters and no control characters")
 )

@@ -22,6 +22,7 @@ const (
 	commandAllowAccessibility
 	commandSetStartAtLogin
 	commandCopy
+	commandAskServer
 	commandQuit
 )
 
@@ -74,12 +75,13 @@ func menu(state tray.State, granted access) []item {
 		noticeSection(state),
 		statusSection(state),
 		viewerSection(state),
-		screenRecordingSection(granted.screenRecording),
-		accessibilitySection(granted.accessibility),
-		paragraph(state.Problem),
+		serverSection(state),
 		hiddenCodes,
 		pairingSection(state),
 		recoverySection(state.RecoveryCode),
+		screenRecordingSection(granted.screenRecording),
+		accessibilitySection(granted.accessibility),
+		paragraph(state.Problem),
 		accessSection(state),
 		applicationSection(state),
 	)
@@ -130,6 +132,19 @@ func viewerSection(state tray.State) []item {
 	}
 }
 
+func serverSection(state tray.State) []item {
+	switch {
+	case state.NeedsServer:
+		return []item{{title: "Set Server…", command: commandAskServer}}
+	case state.CanChangeServer:
+		return []item{{title: "Change Server…", command: commandAskServer}}
+	case state.Server != "":
+		return []item{label("Server: " + hostName(state.Server))}
+	default:
+		return nil
+	}
+}
+
 func screenRecordingSection(granted bool) []item {
 	if granted {
 		return nil
@@ -157,7 +172,7 @@ func pairingSection(state tray.State) []item {
 		)
 		pairTitle = "Get a New Pairing Code"
 	}
-	if state.Status == tray.StatusUnpaired {
+	if state.Status == tray.StatusUnpaired && !state.NeedsServer {
 		items = append(items, item{title: pairTitle, command: commandPair})
 	}
 	return items

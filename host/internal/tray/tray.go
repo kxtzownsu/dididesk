@@ -30,6 +30,10 @@ type State struct {
 	Notice       string
 	Problem      string
 
+	Server          string
+	NeedsServer     bool
+	CanChangeServer bool
+
 	Access               []Access
 	CanRenewRecoveryCode bool
 
@@ -38,6 +42,7 @@ type State struct {
 }
 
 type Actions struct {
+	SetServer           func(address string) error
 	Pair                func()
 	Disconnect          func()
 	DismissRecoveryCode func()

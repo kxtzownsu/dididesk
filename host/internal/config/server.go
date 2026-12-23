@@ -7,7 +7,18 @@ import (
 	"strings"
 )
 
-var ErrServer = errors.New("server must be an address like https://desk.example.com, without a path")
+var (
+	ErrServer         = errors.New("server must be an address like https://desk.example.com, without a path")
+	ErrInsecureServer = errors.New("server must use https, plain http works only for this computer itself")
+)
+
+func ParseTypedServer(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if !strings.Contains(text, "://") {
+		text = "https://" + text
+	}
+	return ParseServer(text)
+}
 
 func ParseServer(text string) (string, error) {
 	address, err := url.Parse(strings.TrimSpace(text))
@@ -20,6 +31,9 @@ func ParseServer(text string) (string, error) {
 		return "", ErrServer
 	}
 	host := strings.ToLower(address.Hostname())
+	if address.Scheme == "http" && !isLoopback(host) {
+		return "", ErrInsecureServer
+	}
 	port := address.Port()
 	switch {
 	case port != "" && port != defaultPort:
@@ -29,3 +43,5 @@ func ParseServer(text string) (string, error) {
 	}
 	return address.Scheme + "://" + host, nil
 }
+
+func isLoopback(host string) bool { return host == "localhost" || net.ParseIP(host).IsLoopback() }

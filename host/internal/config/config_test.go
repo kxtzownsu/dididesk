@@ -17,6 +17,7 @@ func TestParseServer(t *testing.T) {
 		"http://127.0.0.1:80":           "http://127.0.0.1",
 		"http://[::1]:8080":             "http://[::1]:8080",
 		"http://[::1]":                  "http://[::1]",
+		"http://LocalHost:8787":         "http://localhost:8787",
 	}
 	for input, want := range valid {
 		if got, err := ParseServer(input); err != nil || got != want {
@@ -28,6 +29,33 @@ func TestParseServer(t *testing.T) {
 		"https://user@a.example", "https://a.example?x=1", "https://a.example#x",
 	} {
 		if got, err := ParseServer(input); err == nil {
+			t.Errorf("%q was accepted as %s", input, got)
+		}
+	}
+}
+
+func TestPlainHTTPWorksOnlyForThisComputer(t *testing.T) {
+	for _, input := range []string{
+		"http://desk.example.com", "http://192.168.1.5:8080", "http://0.0.0.0", "http://127.0.0.1.example.com",
+		"http://localhost.example.com", "http://[fe80::1]",
+	} {
+		if got, err := ParseServer(input); !errors.Is(err, ErrInsecureServer) {
+			t.Errorf("%s became %q, %v", input, got, err)
+		}
+	}
+}
+
+func TestTypedServersDefaultToHTTPS(t *testing.T) {
+	for input, want := range map[string]string{
+		" desk.example.com ": "https://desk.example.com", "desk.example.com:8443": "https://desk.example.com:8443",
+		"http://127.0.0.1:8787": "http://127.0.0.1:8787", "https://desk.example.com/": "https://desk.example.com",
+	} {
+		if got, err := ParseTypedServer(input); err != nil || got != want {
+			t.Errorf("%q became %q, %v", input, got, err)
+		}
+	}
+	for _, input := range []string{"", "ftp://a.example", "http://a.example", "a.example/path", "a b"} {
+		if got, err := ParseTypedServer(input); err == nil {
 			t.Errorf("%q was accepted as %s", input, got)
 		}
 	}

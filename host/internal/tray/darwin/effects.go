@@ -22,6 +22,7 @@ type effects struct {
 	copy                   func(text string)
 	openURL                func(url string)
 	confirm                func(confirmation) bool
+	askServer              func(address string)
 	requestScreenRecording func()
 	requestAccessibility   func()
 }
@@ -60,6 +61,8 @@ func (e effects) perform(chosen command, payload string, state tray.State) {
 		startWith(e.actions.SetStartAtLogin, payload == strconv.FormatBool(true))
 	case commandCopy:
 		e.copy(payload)
+	case commandAskServer:
+		e.askServer(state.Server)
 	case commandQuit:
 		start(e.actions.Quit)
 	}

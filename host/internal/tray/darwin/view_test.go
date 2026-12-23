@@ -65,6 +65,7 @@ func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
 		PairingCode: "PAIR", RecoveryCode: "RECOVER", Notice: "New device",
 		Access:               []tray.Access{{ID: "one", Name: "One"}, {ID: "two", Name: "Two"}},
 		CanRenewRecoveryCode: true, CanStartAtLogin: true,
+		Server: "https://desk.example.com", CanChangeServer: true,
 	}
 	target.Update(state)
 	items := menu(state, access{})
@@ -86,12 +87,13 @@ func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
 	got := chooseEverything(t, root, items, r)
 	want := []string{
 		"dismiss notice",
-		"ask for screen recording", "open " + screenRecordingSettings,
-		"ask for accessibility", "open " + accessibilitySettings,
+		"ask server https://desk.example.com",
 		"copy PAIR",
 		"pair",
 		"copy RECOVER",
 		"saved",
+		"ask for screen recording", "open " + screenRecordingSettings,
+		"ask for accessibility", "open " + accessibilitySettings,
 		"remove one",
 		"remove two",
 		"renew",
@@ -140,7 +142,8 @@ func TestOpeningTheMenuReadsPermissionsAgain(t *testing.T) {
 	target := New()
 	granted := access{}
 	target.access = func() access { return granted }
-	target.setRunning(true)
+	target.guide = newGuide(&recordingWindows{})
+	pretendRunning(t, target)
 	var before, after []string
 	onMain(func() {
 		view := newMenuView(target.handle)

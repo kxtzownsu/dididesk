@@ -364,11 +364,100 @@ func TestAnotherServerNeedsAReset(t *testing.T) {
 	})
 }
 
-func TestMissingServerIsExplained(t *testing.T) {
+func TestMissingServerIsAskedFor(t *testing.T) {
+	rig := newRig(t)
+	address := rig.options.Server
+	rig.options.Server = ""
+	stop := rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the question", func(state tray.State) bool { return state.NeedsServer })
+	if !state.CanChangeServer || state.Server != "" || state.Problem != "" {
+		t.Fatalf("shows %+v", state)
+	}
+	if err := menu.actions.SetServer("http://desk.example.com"); !errors.Is(err, config.ErrInsecureServer) {
+		t.Fatalf("answered %v", err)
+	}
+	must(t, menu.actions.SetServer(address))
+	state = menu.await(t, "a code", hasCode)
+	if state.NeedsServer || !state.CanChangeServer || state.Server != address {
+		t.Fatalf("shows %+v", state)
+	}
+	must(t, stop())
+	must(t, config.WriteFile(filepath.Join(string(rig.options.Folder), "host.json"), map[string]string{
+		"server": "https://evil.example.com", "pendingServer": "https://evil.example.com",
+	}))
+
+	rig.start(t)
+	menu = rig.system.tray
+	state = menu.await(t, "a code after the restart", hasCode)
+	if state.Server != address {
+		t.Fatalf("forgot the server: %+v", state)
+	}
+	rig.server.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+	state = menu.await(t, "the host to be ready", isReady)
+	if state.CanChangeServer || state.NeedsServer || state.Server != address {
+		t.Fatalf("shows %+v", state)
+	}
+	if err := menu.actions.SetServer("other.example.com"); !errors.Is(err, ErrServerInUse) {
+		t.Fatalf("moved a paired host: %v", err)
+	}
+	if pending, err := rig.vault().PendingServer(); err != nil || pending != "" {
+		t.Fatalf("still remembers %q, %v", pending, err)
+	}
+}
+
+func TestHeadlessHostNeedsAServer(t *testing.T) {
+	rig := newRig(t)
+	rig.options.Server, rig.options.Headless = "", true
+	if err := NewHost(rig.options, rig.system).Run(t.Context()); !errors.Is(err, ErrNoServer) {
+		t.Fatalf("stopped with %v", err)
+	}
+}
+
+func TestServerCanChangeOnceNobodyHasAccess(t *testing.T) {
 	rig := newRig(t)
 	rig.options.Server = ""
+	old := rig.pairBefore(t, protocol.IssuerDevice)
+	next := newFakeServer(t)
+	stop := rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the host to be ready", isReady)
+	menu.actions.RemoveAccess(state.Access[0].ID)
+	menu.await(t, "access to go", func(state tray.State) bool { return state.CanChangeServer })
+	must(t, menu.actions.SetServer(next.URL))
+	menu.await(t, "a code", hasCode)
+	if len(next.pairings()) == 0 || len(rig.server.pairings()) != 0 {
+		t.Fatal("paired with the old server")
+	}
+	must(t, stop())
+	if machine, err := rig.vault().Load(); err != nil || machine.ID != old.ID {
+		t.Fatalf("lost the recoverable pairing before the new one finished: %v", err)
+	}
+
 	rig.start(t)
-	rig.system.tray.await(t, "the problem", func(state tray.State) bool {
-		return strings.Contains(state.Problem, "No server is set")
-	})
+	menu = rig.system.tray
+	state = menu.await(t, "a code after the restart", hasCode)
+	if state.Server != next.URL {
+		t.Fatalf("went back to %s", state.Server)
+	}
+	next.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+	menu.await(t, "the host to be ready", isReady)
+	if machine, err := rig.vault().Load(); err != nil || machine.Server != next.URL || machine.ID == old.ID {
+		t.Fatalf("kept the old pairing: %v", err)
+	}
+}
+
+func TestServerIsRememberedAfterARemoval(t *testing.T) {
+	rig := newRig(t)
+	rig.options.Server = ""
+	rig.pairBefore(t, protocol.IssuerDevice)
+	stop := rig.start(t)
+	rig.system.tray.await(t, "the host to be ready", isReady)
+	rig.server.change(func(s *fakeServer) { _ = s.conn.Close(closeRemoved, "") })
+	rig.system.tray.await(t, "a code", hasCode)
+	must(t, stop())
+	rig.start(t)
+	if state := rig.system.tray.await(t, "a code after the restart", hasCode); state.Server != rig.server.URL {
+		t.Fatalf("shows %+v", state)
+	}
 }

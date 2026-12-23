@@ -41,6 +41,7 @@ func (r *recorder) effects() effects {
 		},
 		requestScreenRecording: record("ask for screen recording"),
 		requestAccessibility:   record("ask for accessibility"),
+		askServer:              func(address string) { r.events <- "ask server " + address },
 	}
 }
 

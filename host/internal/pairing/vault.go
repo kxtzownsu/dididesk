@@ -39,6 +39,14 @@ type record struct {
 	Server    string             `json:"server"`
 	HostSeed  []byte             `json:"hostSeed"`
 	Access    trust.AccessRecord `json:"access"`
+
+	PendingServer string `json:"pendingServer,omitempty"`
+}
+
+func (r record) isPaired() bool { return r.MachineID != "" && r.Server != "" }
+
+func (r record) isOnlyPending() bool {
+	return r.MachineID == "" && r.Server == "" && r.PendingServer != ""
 }
 
 func (v *Vault) Load() (*Machine, error) {
@@ -51,6 +59,22 @@ func (v *Vault) Load() (*Machine, error) {
 		return nil, err
 	}
 	return v.open(stored, settings.Name)
+}
+
+func (v *Vault) PendingServer() (string, error) {
+	stored, err := v.readAny()
+	return stored.PendingServer, err
+}
+
+func (v *Vault) SetPendingServer(server string) error {
+	v.saving.Lock()
+	defer v.saving.Unlock()
+	stored, err := v.readAny()
+	if err != nil || stored.PendingServer == server {
+		return err
+	}
+	stored.PendingServer = server
+	return v.write(stored)
 }
 
 func (v *Vault) NewCandidate(name string, platform protocol.Platform) (Candidate, error) {
@@ -145,15 +169,23 @@ func (v *Vault) recordName() string {
 }
 
 func (v *Vault) read() (record, error) {
+	stored, err := v.readAny()
+	if err == nil && !stored.isPaired() {
+		return record{}, ErrUnpaired
+	}
+	return stored, err
+}
+
+func (v *Vault) readAny() (record, error) {
 	data, err := v.secrets.Get(v.recordName())
 	switch {
 	case errors.Is(err, keystore.ErrNotFound):
-		return record{}, ErrUnpaired
+		return record{}, nil
 	case err != nil:
 		return record{}, fmt.Errorf("%w: %w", ErrKeystore, err)
 	}
 	var stored record
-	if json.Unmarshal(data, &stored) != nil || stored.MachineID == "" || stored.Server == "" {
+	if json.Unmarshal(data, &stored) != nil || !stored.isPaired() && !stored.isOnlyPending() {
 		return record{}, ErrDamaged
 	}
 	return stored, nil
@@ -168,6 +200,10 @@ func (v *Vault) replace(next record) error {
 	}
 	if current.MachineID != next.MachineID {
 		return ErrSuperseded
+	}
+	next.PendingServer = ""
+	if len(next.Access.Issuers) == 0 {
+		next.PendingServer = current.PendingServer
 	}
 	return v.write(next)
 }
