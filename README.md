@@ -1,4 +1,4 @@
-# dididesk
+# OpenDesk
 
 Open-source remote desktop that runs in the browser. Control your own computers through Cloudflare Workers or your own server, or embed the viewer in your product.
 
