@@ -14,6 +14,7 @@ export const EndCode = v.picklist([
   "host-stopped",
   "replaced",
   "host-disconnected",
+  "access-removed",
   "route-failed",
   "tampered",
   "internal",

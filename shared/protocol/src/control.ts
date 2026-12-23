@@ -42,9 +42,19 @@ export const StatsMessage = v.object({
 export const NoticeMessage = v.object({ type: v.literal("notice"), code: NoticeCode });
 
 export const MAX_CURSOR_SHAPES = 32;
+export const MAX_CURSOR_PIXELS = 1024;
 const CursorId = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647));
 const CursorLength = v.pipe(v.number(), v.gtValue(0), v.maxValue(512));
 const CursorOffset = v.pipe(v.number(), v.minValue(0), v.maxValue(512));
+
+function hasSafePngSize(image: string): boolean {
+  const header = atob(image.slice(0, 32));
+  if (header.slice(12, 16) !== "IHDR") return false;
+  const view = new DataView(Uint8Array.from(header, (byte) => byte.charCodeAt(0)).buffer);
+  return [view.getUint32(16), view.getUint32(20)].every(
+    (side) => side >= 1 && side <= MAX_CURSOR_PIXELS,
+  );
+}
 
 export const CursorShapeMessage = v.object({
   type: v.literal("cursor-shape"),
@@ -53,7 +63,13 @@ export const CursorShapeMessage = v.object({
   height: CursorLength,
   hotspotX: CursorOffset,
   hotspotY: CursorOffset,
-  image: v.pipe(v.string(), v.maxLength(49_152), v.regex(/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/)),
+  image: v.pipe(
+    v.string(),
+    v.minLength(64),
+    v.maxLength(49_152),
+    v.regex(/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/),
+    v.check(hasSafePngSize),
+  ),
 });
 export const CursorMessage = v.variant("mode", [
   v.object({ type: v.literal("cursor"), mode: v.literal("shape"), id: CursorId }),

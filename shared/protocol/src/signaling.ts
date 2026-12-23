@@ -30,11 +30,17 @@ export const ServerReady = v.object({
   hostOnline: v.boolean(),
   routes: v.array(Route),
   routeTimeoutMs: v.pipe(v.number(), v.integer(), v.minValue(500), v.maxValue(60_000)),
+  issuers: v.optional(v.array(PublicKey)),
 });
 
 export const ServerPresence = v.object({
   type: v.literal("server.presence"),
   hostOnline: v.boolean(),
+});
+
+export const ServerRevoked = v.object({
+  type: v.literal("server.revoked"),
+  issuer: PublicKey,
 });
 
 export const ServerError = v.object({
@@ -108,7 +114,13 @@ export const SessionEnd = v.object({
   code: EndCode,
 });
 
-export const FromServer = v.variant("type", [ServerReady, ServerPresence, ServerError, SessionIce]);
+export const FromServer = v.variant("type", [
+  ServerReady,
+  ServerPresence,
+  ServerRevoked,
+  ServerError,
+  SessionIce,
+]);
 export const FromViewer = v.variant("type", [
   SessionRequest,
   SessionAnswer,
@@ -122,8 +134,14 @@ export const FromHost = v.variant("type", [
   SessionReject,
   SessionEnd,
 ]);
-export const ToViewer = v.variant("type", [FromServer, FromHost]);
-export const ToHost = v.variant("type", [ServerReady, ServerError, FromViewer]);
+export const ToViewer = v.variant("type", [
+  ServerReady,
+  ServerPresence,
+  ServerError,
+  SessionIce,
+  FromHost,
+]);
+export const ToHost = v.variant("type", [ServerReady, ServerRevoked, ServerError, FromViewer]);
 
 export type FromServer = v.InferOutput<typeof FromServer>;
 export type FromViewer = v.InferOutput<typeof FromViewer>;

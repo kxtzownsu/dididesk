@@ -55,7 +55,8 @@ export async function buildSignalingFixtures() {
     usernameFragment: "abcd",
   };
   const toHost: SignalingMessage[] = [
-    { ...ready, role: "host" },
+    { ...ready, role: "host", issuers: [ids.device.publicKey, ids.project.publicKey] },
+    { type: "server.revoked", issuer: ids.device.publicKey },
     { type: "server.error", code: "relay-limit", message: "relay limit reached", ...session },
     { ...request, iceServers },
     { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },
@@ -84,6 +85,7 @@ export async function buildSignalingFixtures() {
     },
     { type: "session.candidate", ...session, attempt: 1, candidate: null },
     { type: "session.reject", ...session, code: "busy" },
+    { type: "session.end", ...session, code: "access-removed" },
   ];
   const invalid: Case[] = [
     { name: "unknown type", to: "host", message: { type: "session.unknown", ...session } },
@@ -108,9 +110,32 @@ export async function buildSignalingFixtures() {
       to: "viewer",
       message: { type: "session.reject", ...session, code: "x" },
     },
+    {
+      name: "key with stray bits",
+      to: "host",
+      message: { type: "server.revoked", issuer: `${ids.device.publicKey.slice(0, -1)}F` },
+    },
+    {
+      name: "revoked key without an issuer",
+      to: "host",
+      message: { type: "server.revoked" },
+    },
+    {
+      name: "message meant for hosts",
+      to: "viewer",
+      message: { type: "server.revoked", issuer: ids.device.publicKey },
+    },
     { name: "not an object", to: "viewer", message: "session.reject" },
   ];
   return { toHost, toViewer, invalid };
+}
+
+function claimPngSize(image: string, width: number, height: number): string {
+  const bytes = Uint8Array.fromBase64(image);
+  const header = new DataView(bytes.buffer);
+  header.setUint32(16, width);
+  header.setUint32(20, height);
+  return bytes.toBase64();
 }
 
 const cursorShape = {
@@ -161,6 +186,10 @@ export function buildControlFixtures() {
     { ...cursorShape, hotspotX: -1 },
     { ...cursorShape, image: "R0lGODlhAQABAAAAACw=" },
     { ...cursorShape, image: `iVBORw0KGgo${"A".repeat(49_152)}` },
+    { ...cursorShape, image: `iVBORw0KGgo${"A".repeat(85)}` },
+    { ...cursorShape, image: claimPngSize(cursorShape.image, 1025, 1) },
+    { ...cursorShape, image: claimPngSize(cursorShape.image, 1, 16_000) },
+    { ...cursorShape, image: claimPngSize(cursorShape.image, 0, 1) },
     { type: "key", code: "KeyA", down: true },
   ];
   return { fromViewer, fromHost, invalidFromViewer, invalidFromHost };

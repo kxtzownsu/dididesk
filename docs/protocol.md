@@ -26,6 +26,8 @@ A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`.
 
 An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server also checks grants, but only to turn away unwanted traffic. The host's decision is the one that counts.
 
+People compare keys by their fingerprint: the first 60 bits of the SHA-256 of the raw public key, written as 12 Crockford characters in groups of 4, like `ABCD-EFGH-JKMN`.
+
 ## Pairing
 
 The host shows a 20 character code in Crockford base32, printed as `XXXXX-XXXXX-XXXXX-XXXXX`. The first 5 characters are the lookup, which the server sees. The other 15 are a secret that the server never sees.
@@ -43,11 +45,11 @@ claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" 
 3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
 4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. After a bad proof the host trusts nobody and starts again with a new `machineId`, code and pairing, because the server has already registered the old one.
 
-A pairing lasts 5 minutes and can be claimed once.
+A pairing lasts 5 minutes and can be claimed once. If someone else claims a code first, `claim` answers 409 and the claimer tells the user to remove that access on the host and pair again. After pairing, the host shows who got access, with the fingerprint of the key.
 
 ## Recovery
 
-After pairing, the host creates 16 random bytes and shows them once as 26 Crockford characters. The code never goes to the server.
+After pairing with a `device`, the host creates 16 random bytes and shows them once as 26 Crockford characters. The code never goes to the server. A machine paired by a `project` has no recovery code, because its backend signs every grant.
 
 ```
 seed   = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "sign\n" + machineId, 32 bytes)
@@ -62,7 +64,23 @@ A new browser signs an enrollment token with that key and sends it in `session.r
 proof = HMAC-SHA256(macKey, "enrolled\n" + machineId + "\n" + hostKey + "\n" + deviceKey)
 ```
 
-The browser checks the proof before it pins the host key.
+The browser checks the proof before it pins the host key. The host announces every enrollment to the person using it.
+
+The host can replace the recovery code at any time. The old code stops working, and browsers that already have access keep it.
+
+## Removing access
+
+The host drops an issuer in three cases, ends that issuer's sessions with `access-removed` and forgets its key:
+
+- Someone removes it in the host's own menu.
+- `server.revoked` names it, because its device was removed on the server.
+- It's missing from `issuers` in `server.ready`, which lists every key the server would admit for this machine. This covers removals that happened while the host was offline.
+
+The host only ever uses `issuers` to remove keys, never to add them. A dishonest server can therefore lock people out, which it could do anyway, but it can't let anyone in.
+
+A removed key can come back only through a new pairing, or an enrollment token whose `iat` is later than the removal. The host remembers removals for 10 minutes, which outlasts any enrollment token.
+
+Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` stops it from reconnecting but removes nothing, because a broken server can answer the same way.
 
 ## Signaling socket
 
@@ -74,8 +92,9 @@ A viewer keeps its socket open for the whole session. When it closes, the server
 
 | Message             | From   | To     | Fields                                                                                                                                |
 | ------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`                                                                         |
+| `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`, and `issuers` for hosts                                                |
 | `server.presence`   | server | viewer | `hostOnline`                                                                                                                          |
+| `server.revoked`    | server | host   | `issuer`                                                                                                                              |
 | `server.error`      | server | both   | `code`, `message`, optional `sessionId`                                                                                               |
 | `session.request`   | viewer | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`, optional `enrollment`. The server adds `iceServers` before forwarding |
 | `session.ice`       | server | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                            |
@@ -98,7 +117,7 @@ Receivers ignore messages for an unknown `sessionId` or an old `attempt`.
 
 ### Replacing a session
 
-A host serves one session at a time. If the new viewer has the same `sub`, it replaces the current session, but only after its answer signature has been verified. Otherwise the host rejects it with `busy`.
+A host serves one session at a time. If the new viewer is the same user, it replaces the current session, but only after its answer signature has been verified. Otherwise the host rejects it with `busy`. Two device issuers are always the same user, because every device on a machine belongs to its owner. Two project grants are the same user when both the issuer and `sub` match.
 
 ## Routes
 
@@ -134,15 +153,16 @@ The host drops pointer packets that are not newer than the last one, comparing s
 
 The viewer can draw the cursor itself, so the pointer moves without waiting for the video. It asks for this with `cursor: "local"` in the `video` part of `session.request`. The default is `"video"`, which keeps the cursor in the picture.
 
-| Message        | Fields                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `cursor-shape` | `id`, `width`, `height`, `hotspotX`, `hotspotY` in display points, and `image`, a PNG in base64 of at most 49152 characters               |
-| `cursor`       | `mode`: `shape` with the `id` to show, `hidden` when no cursor is on the display, or `video` when the cursor is part of the picture again |
+| Message        | Fields                                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursor-shape` | `id`, `width`, `height`, `hotspotX`, `hotspotY` in display points, and `image`, a PNG in base64 of at most 49152 characters and 1024 pixels per side |
+| `cursor`       | `mode`: `shape` with the `id` to show, `hidden` when no cursor is on the display, or `video` when the cursor is part of the picture again            |
 
 - The host sends each `cursor-shape` before the first `cursor` that uses it. Both sides remember the last 32 shapes sent, oldest dropped first, and the host sends a dropped shape again under a new `id`.
 - Until the first `cursor` message arrives, the viewer assumes the cursor is in the video. A host that can't read the system cursor stays in that mode, and one that loses access mid-session puts the cursor back in the video and sends `video`.
 - The host reports the real cursor position with absolute packets on the `pointer` channel. It sends them when the position changes, at most 60 times a second, and repeats the last one every 500 ms because packets can be lost.
 - While the viewer controls the pointer in absolute mode, it shows the shape as its own mouse cursor. When it only watches, when the pointer is locked, or when the local pointer is outside the video, it draws the shape at the reported position.
+- The viewer always draws a shape at the `width` and `height` from the message and clips it to the video.
 
 ## Timing code
 

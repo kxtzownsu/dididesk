@@ -1,6 +1,7 @@
 import { encodeRecoveryCode, groupCode, type PairingCode } from "@opendesk/protocol";
 import {
   deriveRecoveryKeys,
+  fingerprint,
   proveClaim,
   proveEnrolled,
   proveHost,
@@ -89,4 +90,13 @@ export async function buildDescriptionFixtures() {
       valid: false,
     })),
   ];
+}
+
+export async function buildFingerprintFixtures() {
+  return await Promise.all(
+    [ids.host, ids.device, ids.project].map(async ({ publicKey }) => ({
+      publicKey,
+      fingerprint: await fingerprint(publicKey),
+    })),
+  );
 }

@@ -35,3 +35,11 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 ## Key storage
 
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing.
+- Everything that decides who gets in lives in the key store and never in a plain file: the host key, trusted issuers, recent removals, the recovery public key and MAC key, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
+
+## Menu
+
+- `Access` lists everyone who can connect. Removing an entry works while the server is unreachable.
+- `Notice` reports a new pairing or enrollment until someone dismisses it.
+- The recovery code never shows while a viewer is connected.
+- The menu reads the system permissions itself, so `Problem` leaves them out.

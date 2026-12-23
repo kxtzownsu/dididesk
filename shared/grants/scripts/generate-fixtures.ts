@@ -4,6 +4,7 @@ import { buildControlFixtures, buildSignalingFixtures } from "./fixtures/message
 import { buildPointerFixtures, buildTimingFixtures } from "./fixtures/packets.ts";
 import {
   buildDescriptionFixtures,
+  buildFingerprintFixtures,
   buildPairingFixtures,
   buildRecoveryFixtures,
 } from "./fixtures/proofs.ts";
@@ -15,6 +16,7 @@ export async function buildFixtures(): Promise<Record<string, unknown>> {
   return {
     "control.json": buildControlFixtures(),
     "descriptions.json": await buildDescriptionFixtures(),
+    "fingerprints.json": await buildFingerprintFixtures(),
     "pairing.json": await buildPairingFixtures(),
     "pointer.json": buildPointerFixtures(),
     "recovery.json": await buildRecoveryFixtures(),

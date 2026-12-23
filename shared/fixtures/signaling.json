@@ -10,7 +10,15 @@
         "direct"
       ],
       "routeTimeoutMs": 4000,
-      "role": "host"
+      "role": "host",
+      "issuers": [
+        "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+        "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      ]
+    },
+    {
+      "type": "server.revoked",
+      "issuer": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
     },
     {
       "type": "server.error",
@@ -136,6 +144,11 @@
       "type": "session.reject",
       "sessionId": "session_0123456789AB",
       "code": "busy"
+    },
+    {
+      "type": "session.end",
+      "sessionId": "session_0123456789AB",
+      "code": "access-removed"
     }
   ],
   "invalid": [
@@ -303,6 +316,29 @@
         "type": "session.reject",
         "sessionId": "session_0123456789AB",
         "code": "x"
+      }
+    },
+    {
+      "name": "key with stray bits",
+      "to": "host",
+      "message": {
+        "type": "server.revoked",
+        "issuer": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5F"
+      }
+    },
+    {
+      "name": "revoked key without an issuer",
+      "to": "host",
+      "message": {
+        "type": "server.revoked"
+      }
+    },
+    {
+      "name": "message meant for hosts",
+      "to": "viewer",
+      "message": {
+        "type": "server.revoked",
+        "issuer": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
       }
     },
     {
