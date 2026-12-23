@@ -43,5 +43,6 @@ type Source interface {
 	RequestKeyframe()
 	SetBitrate(kbps int)
 	SetFrameRate(fps int)
+	Failed() <-chan error
 	Close() error
 }
