@@ -6,55 +6,45 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: Lint and typecheck
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+  changes:
+    name: Detect macOS changes
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      macos: ${{ steps.diff.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bunx biome ci .
-      - run: bun scripts/no-comments.ts
-      - run: bun run typecheck
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          macos=true
+          if [[ $EVENT != workflow_dispatch ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BASE" "$GITHUB_SHA" -- host shared tests/e2e .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts .golangci.yml .clang-format; then
+              macos=false
+            fi
+          fi
+          echo "macos=$macos" | tee -a "$GITHUB_OUTPUT"
 
-  typescript:
-    name: TypeScript tests
-    runs-on: ubuntu-24.04
+  static:
+    name: Format, lint, typecheck and cross vet
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run test
-
-  host:
-    name: Host on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: host
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -62,7 +52,99 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: host/go.mod
-          cache-dependency-path: host/go.sum
-      - run: go vet ./...
-      - run: go test ./...
-      - run: go build ./cmd/opendesk-host
+          cache-dependency-path: |
+            host/go.sum
+            tests/e2e/turn/go.sum
+            scripts/tools.ts
+      - uses: ./.github/actions/setup-workspace
+      - run: bun scripts/check.ts format comments lint:typescript lint:relay lint:shell lint:actions typecheck vet:linux vet:windows
+
+  test:
+    name: Unit tests, Worker tests and dashboard build
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: tests/e2e/turn/go.sum
+      - uses: ./.github/actions/setup-workspace
+      - run: bun scripts/check.ts test:unit test:worker build:dashboard
+
+  host:
+    name: Host on macOS
+    needs: [changes, static]
+    if: needs.changes.outputs.macos == 'true'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: |
+            host/go.sum
+            scripts/tools.ts
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/check.ts format:clang lint:go vet:host test:go
+      - run: bash host/packaging/macos/build-app.sh "$RUNNER_TEMP/app" arm64
+
+  e2e:
+    name: End to end on macOS
+    needs: [changes, static]
+    if: needs.changes.outputs.macos == 'true'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: |
+            host/go.sum
+            tests/e2e/turn/go.sum
+      - uses: ./.github/actions/setup-workspace
+      - run: bun run --filter @opendesk/e2e e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-results
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, static, test, host, e2e]
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e '
+            (.changes.outputs.macos == "false") as $macos_unchanged
+            | to_entries
+            | all(
+                .value.result == "success"
+                or ($macos_unchanged and (.key == "host" or .key == "e2e") and .value.result == "skipped")
+              )
+          ' <<<"$NEEDS" >/dev/null

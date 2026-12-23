@@ -11,6 +11,8 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@opendesk/client": "workspace:*",
     "@opendesk/grants": "workspace:*",
     "@opendesk/protocol": "workspace:*",

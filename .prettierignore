@@ -1,0 +1,5 @@
+bun.lock
+**/drizzle/**
+**/migrations/**
+**/worker-configuration.d.ts
+shared/fixtures/**

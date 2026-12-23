@@ -1,0 +1,183 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      app-version: ${{ steps.read.outputs.app-version }}
+      prerelease: ${{ steps.read.outputs.prerelease }}
+      image: ${{ steps.read.outputs.image }}
+    steps:
+      - id: read
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::release tags look like v1.2.3 or v1.2.3-rc.1"
+            exit 1
+          fi
+          {
+            echo "version=${TAG#v}"
+            echo "app-version=${BASH_REMATCH[1]}"
+            echo "prerelease=$([[ -n ${BASH_REMATCH[2]} ]] && echo true || echo false)"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}"
+          } >>"$GITHUB_OUTPUT"
+
+  apps:
+    name: macOS disk images
+    needs: version
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache: false
+      - env:
+          VERSION: ${{ needs.version.outputs.version }}
+          OPENDESK_VERSION: ${{ needs.version.outputs.app-version }}
+        run: |
+          mkdir dist
+          for arch in arm64 amd64; do
+            bash host/packaging/macos/build-app.sh "build/$arch" "$arch"
+            bash host/packaging/macos/make-dmg.sh "build/$arch/OpenDesk.app" "dist/OpenDesk-$VERSION-$arch.dmg"
+          done
+          cd dist
+          shasum -a 256 -- *.dmg >SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: disk-images
+          path: dist
+          if-no-files-found: error
+
+  image:
+    name: Server image for ${{ matrix.arch }}
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: blacksmith-2vcpu-ubuntu-2404
+          - arch: arm64
+            runner: blacksmith-2vcpu-ubuntu-2404-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d
+        with:
+          cache-key: deploy/Dockerfile-${{ matrix.arch }}
+      - id: build
+        uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ needs.version.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+      - env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir digests
+          touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests
+          if-no-files-found: error
+
+  manifest:
+    name: Publish the server image
+    needs: [version, apps, image]
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: publish
+        env:
+          IMAGE: ${{ needs.version.outputs.image }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          tags=(--tag "$IMAGE:$VERSION")
+          if [[ $PRERELEASE == false ]]; then
+            tags+=(--tag "$IMAGE:latest")
+          fi
+          sources=()
+          for digest in digests/*; do
+            sources+=("$IMAGE@sha256:${digest##*/}")
+          done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+          published=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$published" >>"$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-name: ${{ needs.version.outputs.image }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+  draft:
+    name: Draft the release
+    needs: [version, apps, manifest]
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: disk-images
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: gh release create "$TAG" dist/* --draft --verify-tag --generate-notes --prerelease="$PRERELEASE"

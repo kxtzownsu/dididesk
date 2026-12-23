@@ -4,11 +4,15 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./passwords": "./src/auth/passwords.ts",
+    "./migrations": "./src/database/migrations.ts",
+    "./contract": "./test/contract/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test",
+    "migrations": "drizzle-kit generate"
   },
   "dependencies": {
     "@opendesk/grants": "workspace:*",

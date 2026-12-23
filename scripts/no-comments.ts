@@ -30,7 +30,7 @@ function scanNative(file: string, source: string): Finding[] {
     if (file.endsWith(".go")) {
       if (ALLOWED_GO.some((pattern) => pattern.test(text))) return [];
       const rest = source.slice(match.index + text.length);
-      if (text.startsWith("/*") && /^\nimport "C"/.test(rest))
+      if (text.startsWith("/*") && rest.startsWith('\nimport "C"'))
         return scanCgo(file, source, match.index, text);
     }
     return [{ file, line: lineOf(source, match.index), text }];
@@ -49,7 +49,7 @@ function scanCgo(file: string, source: string, offset: number, block: string): F
 const listed = await $`git ls-files --cached --others --exclude-standard`.quiet().text();
 const files = listed
   .split("\n")
-  .filter((file) => file && !/worker-configuration\.d\.ts$/.test(file));
+  .filter((file) => file && !file.endsWith("worker-configuration.d.ts"));
 const findings: Finding[] = [];
 for (const file of files) {
   if (!SCRIPT.test(file) && !NATIVE.test(file)) continue;
@@ -59,7 +59,7 @@ for (const file of files) {
   findings.push(...(SCRIPT.test(file) ? scanScript(file, source) : scanNative(file, source)));
 }
 for (const { file, line, text } of findings)
-  console.error(`${file}:${line} ${text.split("\n")[0]}`);
+  console.error(`${file}:${line} ${text.split("\n", 1).join("")}`);
 if (findings.length > 0) {
   console.error(`${findings.length} comments found`);
   process.exit(1);

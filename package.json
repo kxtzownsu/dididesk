@@ -14,16 +14,19 @@
   ],
   "scripts": {
     "check": "bun scripts/check.ts",
-    "format": "biome check --write .",
-    "lint": "biome check .",
-    "typecheck": "bun run --filter '*' typecheck",
+    "format": "bun scripts/format.ts",
+    "format:check": "bun scripts/check.ts format",
+    "lint": "bun scripts/check.ts lint comments",
+    "typecheck": "tsc -p scripts && bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
     "fixtures": "bun shared/grants/scripts/generate-fixtures.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
     "@types/bun": "1.5.0",
     "oxc-parser": "0.164.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
     "typescript": "7.1.2"
   }
 }

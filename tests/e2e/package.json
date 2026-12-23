@@ -5,9 +5,16 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "e2e": "playwright test"
+    "e2e": "bun run.ts",
+    "typecheck": "tsc -p .",
+    "test": "bun test probe && cd turn && go test ./..."
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"
+  },
+  "dependencies": {
+    "@opendesk/client": "workspace:*",
+    "@opendesk/grants": "workspace:*",
+    "@opendesk/protocol": "workspace:*"
   }
 }

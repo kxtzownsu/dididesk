@@ -1,0 +1,46 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    gosec:
+      excludes:
+        - G115
+  exclusions:
+    rules:
+      - linters:
+          - gosec
+        path: (_test\.go|internal/config/)
+        text: "G304:"
+      - linters:
+          - gosec
+        path: internal/trust/token\.go
+        text: "G101:"
+      - linters:
+          - gosec
+        path: internal/signaling/backoff\.go
+        text: "G404:"
+      - linters:
+          - bodyclose
+        path: internal/signaling/dial\.go
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

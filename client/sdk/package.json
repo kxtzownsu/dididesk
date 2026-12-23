@@ -1,20 +1,35 @@
 {
   "name": "@opendesk/client",
   "version": "0.1.0",
+  "private": true,
+  "description": "Browser viewer, device keys and pairing for OpenDesk",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coinbaselarper/opendesk.git",
+    "directory": "client/sdk"
+  },
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./device": "./src/device/index.ts",
+    "./pairing": "./src/pairing/index.ts"
   },
   "scripts": {
+    "build": "tsdown",
     "typecheck": "tsc -p .",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test ./test/unit",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@opendesk/grants": "workspace:*",
-    "@opendesk/protocol": "workspace:*"
+    "@opendesk/protocol": "workspace:*",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
-    "happy-dom": "21.0.4"
+    "@playwright/test": "1.66.1",
+    "happy-dom": "21.0.4",
+    "tsdown": "0.23.11"
   }
 }

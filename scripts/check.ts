@@ -1,24 +1,68 @@
-type Task = { name: string; command: string[]; cwd?: string; env?: Record<string, string> };
+import { resolve } from "node:path";
+import {
+  actionlint,
+  clangFormat,
+  goModules,
+  golangciLint,
+  nativeSources,
+  projectFiles,
+  shellcheck,
+} from "./tools.ts";
 
-const goTargets = ["darwin", "linux", "windows"];
-const tasks: Task[] = [
-  { name: "lint", command: ["bunx", "biome", "ci", "."] },
-  { name: "no comments", command: ["bun", "scripts/no-comments.ts"] },
-  { name: "typecheck", command: ["bun", "run", "typecheck"] },
-  { name: "typescript tests", command: ["bun", "run", "test"] },
-  {
-    name: "go format",
-    command: ["bash", "-c", 'test -z "$(gofmt -l . | tee /dev/stderr)"'],
-    cwd: "host",
-  },
-  { name: "go tests", command: ["go", "test", "./..."], cwd: "host" },
-  ...goTargets.map((target) => ({
-    name: `go vet ${target}`,
+type Task = {
+  id: string;
+  command: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+  failOnOutput?: boolean;
+};
+
+const HOST = "host";
+const RELAY = "tests/e2e/turn";
+
+function goLint(id: string, cwd: string): Task {
+  const config = resolve(".golangci.yml");
+  const command = [...golangciLint, "run", "--allow-parallel-runners", "--config", config, "./..."];
+  return { id, command, cwd };
+}
+
+function crossVet(target: "linux" | "windows"): Task {
+  return {
+    id: `vet:${target}`,
     command: ["go", "vet", "./..."],
-    cwd: "host",
-    env: target === process.platform ? {} : { GOOS: target, CGO_ENABLED: "0" },
-  })),
+    cwd: HOST,
+    env: { GOOS: target, CGO_ENABLED: "0" },
+  };
+}
+
+const sources = await nativeSources();
+const scripts = await projectFiles("*.sh");
+
+const tasks: Task[] = [
+  { id: "format:prettier", command: ["bun", "run", "prettier", "--check", "."] },
+  { id: "format:gofmt", command: ["gofmt", "-l", ...(await goModules())], failOnOutput: true },
+  ...(clangFormat && sources.length > 0
+    ? [{ id: "format:clang", command: [...clangFormat, "--dry-run", "-Werror", ...sources] }]
+    : []),
+  { id: "comments", command: ["bun", "scripts/no-comments.ts"] },
+  { id: "lint:typescript", command: ["bun", "run", "oxlint"] },
+  goLint("lint:go", HOST),
+  goLint("lint:relay", RELAY),
+  ...(scripts.length > 0 ? [{ id: "lint:shell", command: [...shellcheck, ...scripts] }] : []),
+  { id: "lint:actions", command: actionlint },
+  { id: "typecheck", command: ["bun", "run", "typecheck"] },
+  { id: "test:unit", command: ["bun", "run", "--filter", "!@opendesk/worker", "test"] },
+  { id: "test:worker", command: ["bun", "run", "--filter", "@opendesk/worker", "test"] },
+  { id: "test:go", command: ["go", "test", "./..."], cwd: HOST },
+  { id: "build:dashboard", command: ["bun", "run", "--filter", "@opendesk/dashboard", "build"] },
+  { id: "vet:host", command: ["go", "vet", "./..."], cwd: HOST },
+  crossVet("linux"),
+  crossVet("windows"),
 ];
+
+function matches(task: Task, selector: string): boolean {
+  return task.id === selector || task.id.startsWith(`${selector}:`);
+}
 
 async function run(task: Task) {
   const started = performance.now();
@@ -33,12 +77,25 @@ async function run(task: Task) {
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  const passed = code === 0 && !(task.failOnOutput && output.trim() !== "");
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
-  console.log(`${code === 0 ? "pass" : "FAIL"}  ${task.name} (${seconds}s)`);
-  return { name: task.name, code, output: `${output}${errors}` };
+  console.log(`${passed ? "pass" : "FAIL"}  ${task.id} (${seconds}s)`);
+  return { id: task.id, passed, output: `${output}${errors}` };
 }
 
-const results = await Promise.all(tasks.map(run));
-const failed = results.filter((result) => result.code !== 0);
-for (const { name, output } of failed) console.error(`\n--- ${name}\n${output.trim()}`);
+const selectors = Bun.argv.slice(2);
+const unknown = selectors.filter((selector) => !tasks.some((task) => matches(task, selector)));
+if (unknown.length > 0) {
+  console.error(`unknown task: ${unknown.join(", ")}`);
+  console.error(`tasks: ${tasks.map((task) => task.id).join(" ")}`);
+  process.exit(1);
+}
+
+const selected =
+  selectors.length === 0
+    ? tasks
+    : tasks.filter((task) => selectors.some((selector) => matches(task, selector)));
+const results = await Promise.all(selected.map(run));
+const failed = results.filter((result) => !result.passed);
+for (const { id, output } of failed) console.error(`\n--- ${id}\n${output.trim()}`);
 process.exit(failed.length === 0 ? 0 : 1);
